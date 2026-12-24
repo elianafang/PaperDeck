@@ -1,0 +1,153 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Reflection;
+[assembly: AssemblyTitle("PaperDeck")]
+[assembly: AssemblyProduct("PaperDeck")]
+[assembly: AssemblyVersion("1.2.12.0")]
+sealed partial class PaperDeck:Form {
+    const string Local="https://paperdeck.local/index.html";
+    readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
+    readonly WebView2 home=new WebView2 {Dock=DockStyle.Fill};
+    CoreWebView2Environment env;
+    Form popup;
+    readonly JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=8000000};
+    [STAThread] static void Main(string[] args){
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        var app=new PaperDeck();app.Shown+=async (sender,e)=>await Cleanup(args);Application.Run(app);
+    }
+    PaperDeck(){
+        Text="PaperDeck";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        StartPosition=FormStartPosition.CenterScreen;
+        ClientSize=new Size(750,810);MinimumSize=new Size(395,510);
+        BackColor=Color.FromArgb(8,8,9);
+        home.DefaultBackgroundColor=BackColor;
+        Controls.Add(home); Shown+=Init;
+    }
+    static void Configure(WebView2 v) {
+        var c=v.CoreWebView2;
+        c.Settings.AreDevToolsEnabled=false;
+        c.Settings.IsWebMessageEnabled=false;
+        c.Settings.AreHostObjectsAllowed=false;
+        c.Settings.IsPasswordAutosaveEnabled=false;
+        c.Settings.IsGeneralAutofillEnabled=false;
+        c.NewWindowRequested+=(s,e)=>e.Handled=true;
+        c.DownloadStarting+=(s,e)=>e.Cancel=true;
+        c.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
+    }
+    async void Init(object sender, EventArgs args){
+        try{
+            var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck","WebView");
+            env=await CoreWebView2Environment.CreateAsync(null,root);
+            await home.EnsureCoreWebView2Async(env);Configure(home);
+            var c=home.CoreWebView2;
+            c.Settings.IsWebMessageEnabled=true;
+            c.WebMessageReceived+=Command;
+            c.SetVirtualHostNameToFolderMapping("paperdeck.local",Path.Combine(assets,"ui"),CoreWebView2HostResourceAccessKind.Deny);
+            c.NavigationStarting+=(s,e)=>{
+                if(e.Uri==Local)return;
+                e.Cancel=true;
+                if(c.Source==Local && popup==null &&
+                  (e.Uri=="https://paperdeck.local/connect/questions"||e.Uri=="https://paperdeck.local/connect/feedback")){
+                    if(e.Uri.EndsWith("/feedback")){BeginInvoke(new Action(Feedback));return;}
+                    string url="https://paperdeck-mac.vercel.app/#questions";
+                    try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});}
+                    catch{MessageBox.Show("请在浏览器中打开 "+url,"PaperDeck");}
+                    return;
+                }
+                string target=Target(e.Uri);
+                if(target!=null && c.Source==Local && popup==null)BeginInvoke(new Action(()=>Portal(target)));
+            };
+            c.Navigate(Local);
+        }catch(Exception){
+            MessageBox.Show("请完整解压文件，并安装 Microsoft Edge WebView2 Runtime 后重试。","PaperDeck");
+            Close();
+        }
+    }
+    async void Feedback(){
+        if(popup!=null)return;
+        const string url="https://paperdeck-mac.vercel.app/feedback/";
+        var f=popup=new Form{Text="PaperDeck · 反馈",ClientSize=new Size(465,530),MinimumSize=new Size(360,410),StartPosition=FormStartPosition.CenterParent};
+        var view=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=Color.FromArgb(21,19,22)};
+        f.Controls.Add(view);
+        f.FormClosed+=(s,e)=>popup=null;
+        f.Show(this);
+        try{
+            await view.EnsureCoreWebView2Async(env);
+            if(f.IsDisposed)return;
+            Configure(view);
+            view.CoreWebView2.NavigationStarting+=(s,e)=>{e.Cancel=e.Uri!=url;};
+            view.CoreWebView2.Navigate(url);
+        }catch{if(!f.IsDisposed){MessageBox.Show(f,"无法打开反馈，请稍后重试。","PaperDeck");f.Close();}}
+    }
+    static string Target(string command){
+        if(command=="https://paperdeck.local/connect/openreview")return "https://openreview.net/";
+        if(command=="https://paperdeck.local/connect/ieee")return "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+        const string prefix="https://paperdeck.local/connect/elsevier/";
+        Guid id;
+        if(command.StartsWith(prefix,StringComparison.Ordinal)&& Guid.TryParseExact(command.Substring(prefix.Length),"D",out id))
+            return "https://track.authorhub.elsevier.com/?uuid="+id;
+        return null;
+    }
+    static bool Allowed(Uri u,string original) {
+        if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="")return false;
+        if(u.Host==original)return true;
+        return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
+    }
+    async void Portal(string target){
+        var host=new Uri(target).Host;
+        var f=popup=new Form{Text="PaperDeck · "+host,Width=1120,Height=800,MinimumSize=new Size(490,410),StartPosition=FormStartPosition.CenterParent};
+        var remote=new WebView2 { Dock=DockStyle.Fill };
+        var bar=new FlowLayoutPanel {Dock=DockStyle.Top,Height=45,Padding=new Padding(4),WrapContents=false};
+        var back=new Button{Text="返回列表",AutoSize=true};
+        var read=new Button{Text="读取投稿",AutoSize=true,Enabled=false};
+        var domain=new Label{AutoSize=true,Padding=new Padding(6,6,0,0)};
+        bar.Controls.AddRange(new Control[]{back,read,domain});
+        f.Controls.Add(remote);f.Controls.Add(bar);
+        f.FormClosed+=(s,e)=>popup=null;
+        f.Show(this);
+        try{
+            await remote.EnsureCoreWebView2Async(env);
+            if(f.IsDisposed)return;
+            Configure(remote);
+            var c=remote.CoreWebView2;
+            c.NavigationStarting+=(s,e)=>{
+                Uri url;
+                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||!Allowed(url,host)){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
+                domain.Text=url.Host;read.Enabled=false;
+            };
+            c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && remote.Source.Host==host;};
+            back.Click+=(s,e)=>c.Navigate(target);
+            read.Click+=async (s,e)=>{
+                if(remote.Source.Host!=host)return;
+                read.Enabled=false;back.Enabled=false;read.Text="读取中…";
+                try{
+                    var script=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
+                    var start=c.Source;
+                    for(int i=0;i<90&&!f.IsDisposed&&c.Source==start;i++){
+                        var result=json.Deserialize<string>(await c.ExecuteScriptAsync(script));
+                        if(f.IsDisposed)return;
+                        if(!String.IsNullOrEmpty(result)){
+                            var data=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(result);
+                            if(data.ContainsKey("error")){MessageBox.Show(f,Convert.ToString(data["error"]),"PaperDeck");return;}
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":"Elsevier")+")");
+                            f.Close();return;
+                        }
+                        await Task.Delay(1000);
+                    }
+                    if(!f.IsDisposed)MessageBox.Show(f,"请检查登录状态，待投稿列表加载完毕后重试。");
+                }catch{if(!f.IsDisposed)MessageBox.Show(f,"未读到投稿，请检查官网页面。");}
+                finally{if(!f.IsDisposed){read.Text="读取投稿";read.Enabled=remote.Source.Host==host;back.Enabled=true;}}
+            };
+            c.Navigate(target);
+        }catch{if(!f.IsDisposed){f.Close();MessageBox.Show("无法启动登录窗口。");}}
+    }
+}

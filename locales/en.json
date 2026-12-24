@@ -1,0 +1,222 @@
+{
+  "main": {
+    "language": "Language",
+    "menu": "Navigation",
+    "install": "Install",
+    "download": "Download",
+    "home": "Home",
+    "choose": "Choose your device",
+    "hero1": "Your papers.",
+    "hero2": "One clear view.",
+    "lead": "Check conference review scores, track journal review progress and filter papers by your author role.",
+    "openHelp": "Can’t find “Open Anyway”?"
+  },
+  "faq": {
+    "upgrades": "How do I update Windows or Android?",
+    "login": "How does automatic sign-in work?",
+    "macOpen": "Where is “Open Anyway” on Mac?",
+    "extension": "Do I need a browser extension?",
+    "macLogin": "How do I connect accounts on Mac?",
+    "privacy": "Where do my passwords go?",
+    "limit": "What if a site limits requests?",
+    "ieee": "Does IEEE include co-authored papers?",
+    "update": "Do I need to reinstall on Mac?",
+    "compare": "How do the platforms differ?",
+    "trackedAuthor": "How do I change the tracked author?",
+    "feedback": "How do I send feedback?"
+  },
+  "faqA": {
+    "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
+    "login": "On Windows and Android, open Settings next to OpenReview or IEEE and save your credentials. If a session expires, PaperDeck tries once. Complete any extra verification on the official site. Refresh defaults to 30 minutes. Android catches up when you return.",
+    "macOpen": "Open PaperDeck from Applications once. If macOS cannot verify it, confirm you trust the download, then look under System Settings → Privacy & Security → Security. Skip this if it opens normally.",
+    "extension": "No. Mac version 1.2.0 and later uses separate in-app sessions for OpenReview and IEEE. You can remove the old extension.",
+    "macLogin": "In Preferences, enter your OpenReview or IEEE account, enable automatic sign-in and save. Enter your details once after upgrading. PaperDeck reuses sessions and submits once on expiry. Complete security checks on the official site.",
+    "privacy": "Mac encrypts accounts locally with your PaperDeck password. Turn off saving to keep them only until you quit. Existing Keychain entries are left untouched. Only the selected submission site receives credentials.",
+    "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
+    "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
+    "update": "PaperDeck 1.2.8 checks at launch and every 12 hours while running. It verifies and installs updates when idle, then restarts. Right-click the update control to opt out. Unlock saved accounts after restart.",
+    "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. The iOS web app supports manual entry and backup import. Devices do not sync with each other.",
+    "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
+    "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work."
+  },
+  "actions": {
+    "demo": "Interactive preview",
+    "check": "Updates",
+    "expand": "Expand all",
+    "collapse": "Collapse all",
+    "reset": "Reset",
+    "refresh": "Refresh",
+    "mini": "Minimize",
+    "restore": "Restore",
+    "clear": "Clear filter",
+    "tryAgain": "Replay",
+    "next": "Next",
+    "prev": "Back",
+    "skip": "Skip to end",
+    "show": "See demo",
+    "chooseStep": "Choose a step",
+    "openWeb": "Open web app",
+    "openApp": "Open app"
+  },
+  "roles": {
+    "first": "First author",
+    "second": "Second author",
+    "last": "Last author",
+    "pending": "In review",
+    "accepted": "Accepted",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrawn",
+    "total": "Total",
+    "conferences": "Conferences",
+    "journals": "Journals",
+    "conference": "Conference",
+    "title": "Title",
+    "status": "Status",
+    "score": "Mean rating",
+    "overall": "Overall assessment",
+    "submitted": "Submitted",
+    "history": "History · excluded from totals",
+    "corresponding": "Corresponding author"
+  },
+  "review": {
+    "scores": "Reviews",
+    "due": "Rebuttal due",
+    "meta": "Meta-review",
+    "tz": "Time zone unspecified",
+    "submitted": "Pending",
+    "editor": "With editor",
+    "external": "Under review",
+    "accepted": "Accepted",
+    "tables": "Beijing",
+    "manuscripts": "All"
+  },
+  "indicators": {
+    "updated": "Updated",
+    "latest": "Up to date",
+    "checking": "Checking…",
+    "refreshing": "Refreshing…",
+    "ok": "OK",
+    "restored": "Reset",
+    "accepted": "New acceptance",
+    "scroll": "Scroll for papers",
+    "tap": "Select a paper",
+    "restore": "Tap to restore",
+    "filter": "Filter",
+    "clear": "Tap again to clear",
+    "demo": "Feature demo",
+    "example": "Sample data",
+    "new": "Sent for review"
+  },
+  "device": {
+    "detected": "This device",
+    "universal": "Apple silicon and Intel",
+    "portable": "Portable ZIP",
+    "apk": "Universal APK",
+    "web": "Web app",
+    "manual": "Manual entry and backup import",
+    "unknown": "Choose a platform to continue.",
+    "mac": "Install PaperDeck on Mac",
+    "windows": "Run PaperDeck on Windows",
+    "android": "Install PaperDeck on Android",
+    "ios": "Add PaperDeck to your iPhone"
+  },
+  "mac": {
+    "unzip": "Move the app to Applications",
+    "gate": "Open Anyway",
+    "login": "Enter your name and sign in",
+    "refresh": "Refresh your papers"
+  },
+  "macA": {
+    "unzip": "Extract the ZIP, drag PaperDeck.app to Applications and open it.",
+    "gate": "If macOS cannot verify the developer, first check that the download is trustworthy. In System Settings → Privacy & Security → Security, click Open Anyway and confirm Open.",
+    "login": "Use the name on your papers. Separate name variants with commas. Enter your author name and account in Preferences. Save with a PaperDeck password of at least 4 characters. Unlock once each time you launch the app.",
+    "refresh": "Click the top-right refresh icon. Expand a conference or journal to see scores and decisions."
+  },
+  "win": {
+    "unzip": "Extract the ZIP",
+    "open": "Open PaperDeck.exe",
+    "login": "Enter your name and sign in"
+  },
+  "winA": {
+    "unzip": "Right-click the downloaded ZIP and select Extract All. Keep the DLL files and assets folder together.",
+    "open": "Double-click PaperDeck.exe in the extracted folder. Requires .NET Framework 4.8 and Microsoft Edge WebView2.",
+    "login": "On first launch, save your name. Change it later under ⋯. Choose Settings next to the platform, enter your credentials and save. Adjust refresh under ⋯."
+  },
+  "android": {
+    "file": "Open the APK",
+    "install": "Confirm installation",
+    "login": "Enter your name and sign in"
+  },
+  "androidA": {
+    "file": "Open Downloads and tap the APK from the official PaperDeck site.",
+    "install": "Verify the source and app name before tapping Install. Stop if a security warning or device policy blocks installation.",
+    "login": "On first launch, save your name. Change it later under ⋯. Use Settings beside the platform to sign in. Refresh runs in the foreground and catches up when you return."
+  },
+  "ios": {
+    "share": "Share in Safari",
+    "home": "Add to Home Screen",
+    "add": "Confirm and launch"
+  },
+  "iosA": {
+    "share": "Open the iOS web app in Safari. Tap Share, under More on some devices.",
+    "home": "Scroll down the share sheet and tap Add to Home Screen. If missing, check Edit Actions.",
+    "add": "Enable Open as Web App if shown. Tap Add, then open PaperDeck from your Home Screen. On first launch, save your name. Change it later under ⋯."
+  },
+  "system": {
+    "install": "Install PaperDeck",
+    "apps": "Applications",
+    "settings": "System Settings",
+    "privacy": "Privacy & Security",
+    "security": "Security",
+    "anyway": "Open Anyway",
+    "open": "Open",
+    "prefs": "Preferences",
+    "author": "Please enter your name",
+    "account": "Account or email",
+    "save": "Save and sign in",
+    "setup": "Settings",
+    "downloads": "Downloads",
+    "today": "Today",
+    "complete": "Downloaded",
+    "cancel": "Cancel",
+    "installApp": "Install app?",
+    "extract": "Extract All",
+    "explorer": "File Explorer"
+  },
+  "mobile": {
+    "submissions": "My papers",
+    "share": "Share",
+    "copy": "Copy",
+    "home": "Add to Home Screen",
+    "add": "Add",
+    "asApp": "Open as Web App",
+    "added": "Added",
+    "connected": "Connected"
+  },
+  "labels": {
+    "simulation": "Demo",
+    "step": "Step",
+    "current": "Current",
+    "filterStatus": "Filter by status",
+    "filterRole": "Filter by role",
+    "list": "Paper list",
+    "refreshList": "Refresh list",
+    "checks": "Check for updates",
+    "unknown": "Choose platform",
+    "select": "Select device",
+    "guide": "Installation guide",
+    "skipHelp": "Already open?",
+    "demoOnly": "Demo only · No settings changed"
+  },
+  "mini": {
+    "一作": "First",
+    "二作": "Second",
+    "通讯": "Corr.",
+    "尾作": "Last",
+    "有评分": "Rated",
+    "审稿中": "In review",
+    "有审回": "Reviewed",
+    "暂无匹配稿件": "No matching papers",
+    "保存": "Save"
+  }
+}

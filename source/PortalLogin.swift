@@ -1,0 +1,396 @@
+import AppKit
+import WebKit
+
+enum Portal: String, Sendable {
+    case openReview = "OpenReview", ieee = "IEEE"
+    var storeID: UUID { UUID(uuidString: self == .ieee ? "64C27807-E586-4631-BEE9-76238160D8B5" : "9B99F252-E02B-4DFB-BF7C-37D1538E35D9")! }
+    func permits(_ url:URL) -> Bool {
+        guard url.scheme=="https", url.user == nil, url.password == nil, url.port == nil || url.port == 443,
+              let host=url.host else { return false }
+        if self == .openReview { return host == "openreview.net" }
+        return host == "ieee.org" || host.hasSuffix(".ieee.org") ||
+            ["auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
+    }
+    func passwordPage(_ url:URL) -> Bool {
+        guard permits(url) else { return false }
+        return self == .ieee ? url.host=="services10.ieee.org" && url.path=="/idp/SSO.saml2" :
+                               url.host=="openreview.net" && url.path=="/login"
+    }
+}
+
+struct AccountSecret: Codable, Sendable, Equatable {
+    let account: String
+    let password: String
+
+    static func ==(lhs: Self, rhs: Self) -> Bool {
+        lhs.account.utf8.elementsEqual(rhs.account.utf8) && lhs.password.utf8.elementsEqual(rhs.password.utf8)
+    }
+
+}
+
+@MainActor
+final class PortalLogin: NSObject, WKUIDelegate {
+    private let defaults: UserDefaults
+    private let clock: () -> Date
+    private var submissionInFlight = false
+    let portal: Portal
+    private var enabledKey:String { portal == .ieee ? "ieeeLocalAutoLogin" : "openReviewLocalAutoLogin" }
+    private var pausedKey:String { portal == .ieee ? "ieeeAutoLoginPaused" : "openReviewAutoLoginPaused" }
+    init(_ portal: Portal, defaults: UserDefaults = .standard, clock: @escaping () -> Date = Date.init) {
+        self.portal = portal
+        self.defaults = defaults
+        self.clock = clock
+        super.init()
+        migrateLimit()
+    }
+    private var window: NSWindow?
+    private var hostObservation: NSKeyValueObservation?
+    private var attemptedAt: TimeInterval?
+    private(set) var needsAttention = false
+    private var openedSignIn = false
+    private var loginPageSince: TimeInterval?
+    private lazy var dataStore = WKWebsiteDataStore(forIdentifier: portal.storeID)
+    var enabled: Bool { defaults.bool(forKey: enabledKey) }
+    var paused: Bool { defaults.bool(forKey: pausedKey) }
+    var attempted: Bool { attemptedAt != nil }
+    var visible: Bool { window?.isVisible == true }
+
+    func makeBrowser() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = dataStore
+        // Login providers use deferred JavaScript for the federated redirects.
+        config.preferences.inactiveSchedulingPolicy = .none
+        let web = WKWebView(frame: NSRect(x:0,y:0,width:1010,height:730), configuration:config)
+        web.uiDelegate = self
+        return web
+    }
+
+    func begin() {
+        #if LOCAL_WIDGET
+        defaults.removeObject(forKey:portal.rawValue+".lastSignIn")
+        #endif
+        needsAttention = false
+        recoveredDashboard = false
+        attemptedAt = nil
+        openedSignIn = false
+        loginPageSince = nil
+    }
+
+    func signedIn() {
+        #if LOCAL_WIDGET
+        defaults.set(attempted ? "automatic" : "session", forKey:portal.rawValue+".lastSignIn")
+        #endif
+        submissionInFlight = false
+        clearPause()
+    }
+
+    func hide() { window?.orderOut(nil) }
+
+    func show(_ web: WKWebView) {
+        if window == nil {
+            let w = NSWindow(contentRect: web.frame, styleMask:[.titled,.resizable,.closable,.miniaturizable],
+                             backing:.buffered, defer:false)
+            w.isReleasedWhenClosed = false
+            w.contentView = web
+            let name = portal.rawValue
+            hostObservation = web.observe(\.url,options:[.initial,.new]) { [weak w] view, _ in
+                let host = view.url?.host ?? "投稿登录"
+                DispatchQueue.main.async { w?.title = name + " · " + host }
+            }
+            w.center()
+            window = w
+        }
+        window?.title = portal.rawValue + " · " + (web.url?.host ?? "投稿登录")
+        NSApp.activate(ignoringOtherApps:true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if action.targetFrame == nil, let url = action.request.url, portal.permits(url) {
+            webView.load(action.request)
+        }
+        return nil
+    }
+
+
+    var onRetryReady: (() -> Void)? {
+        didSet { scheduleRetryNotice() }
+    }
+    private var notice: Timer?
+    private func scheduleRetryNotice() {
+        notice?.invalidate()
+        notice = nil
+        guard let until, limited, onRetryReady != nil else { return }
+        // Refresh the label only. Never schedule a network request.
+        let timer = Timer(fire: until, interval: 0, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.until == until else { return }
+                guard !self.limited else { self.scheduleRetryNotice(); return }
+                self.clearExpiredLimit()
+                self.onRetryReady?()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        notice = timer
+    }
+
+    private var limitKey: String { portal.rawValue + ".loginLimit" }
+    private var fallbackKey: String { limitKey + ".estimated" }
+    var until: Date? { defaults.object(forKey: limitKey) as? Date }
+    var limited: Bool { (until ?? .distantPast) > clock() }
+    var limitMessage: String {
+        if savingPreferences { return "正在保存账号，请稍后重试" }
+        guard let until, until > clock() else { return "等待已结束，点击刷新重试" }
+        let reason = defaults.bool(forKey: fallbackKey) ?
+            "官网限流，未提供恢复时间 · 建议北京时间 " : "官网限流中 · 北京时间 "
+        return reason + SubmissionUpdateTime.format(until) + " 后点刷新重试"
+    }
+
+    // An old version combined throttling with the credential-submission pause.
+    // Keep independent security pauses intact on all new responses.
+    private func migrateLimit() {
+        guard defaults.object(forKey: limitKey) != nil else { return }
+        if defaults.object(forKey: fallbackKey) == nil {
+            defaults.removeObject(forKey: pausedKey)
+            defaults.set(false, forKey: fallbackKey)
+        }
+        if !limited { clearExpiredLimit() }
+    }
+    private func clearExpiredLimit() {
+        notice?.invalidate()
+        notice = nil
+        defaults.removeObject(forKey: limitKey)
+        defaults.removeObject(forKey: fallbackKey)
+    }
+
+    var savingPreferences=false
+    func canStartRequest() -> Bool {
+        guard !savingPreferences else { return false }
+        guard !limited else { return false }
+        if defaults.object(forKey: limitKey) != nil { clearExpiredLimit() }
+        return true
+    }
+
+    static func retryDate(_ value: String?, now: Date) -> Date? {
+        guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        if value.allSatisfy({ $0.isASCII && $0.isNumber }), let seconds = TimeInterval(value),
+           seconds.isFinite, seconds >= 0 {
+            return now.addingTimeInterval(seconds)
+        }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss z"
+        return f.date(from: value)
+    }
+    func limit(_ value: String? = nil) {
+        let now = clock()
+        let supplied = Self.retryDate(value, now: now)
+        // No timer initiates a new request. An unspecified retry time gets a five-minute local backoff.
+        let retry = supplied.map { max($0, now.addingTimeInterval(1)) } ?? now.addingTimeInterval(300)
+        if !limited || (supplied != nil && (defaults.bool(forKey: fallbackKey) || retry > (until ?? now))) {
+            defaults.set(retry, forKey: limitKey)
+            defaults.set(supplied == nil, forKey: fallbackKey)
+            scheduleRetryNotice()
+        }
+        if submissionInFlight {
+            defaults.removeObject(forKey: pausedKey)
+            submissionInFlight = false
+        }
+    }
+
+    func checkLimit() throws {
+        if limited { throw SubmissionReadError(limitMessage) }
+    }
+    // Credentials belong to this portal only. Completing a refresh clears the
+    // attempt state, not the credentials supplied for this app session.
+    private(set) var sessionAccount: AccountSecret?
+    func finish() { submissionInFlight=false }
+    // Older builds persisted a pause even before the form was clicked.
+    // Only an explicit retry may clear such an ambiguous marker.
+    func retryLegacyIEEE() {
+        guard portal == .ieee, enabled, paused, sessionAccount != nil, !limited,
+              !defaults.bool(forKey: pausedKey+".confirmed") else { return }
+        enable()
+    }
+    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && sessionAccount != nil }
+    private func clearPause() {
+        defaults.removeObject(forKey:pausedKey)
+        defaults.removeObject(forKey:pausedKey+".confirmed")
+    }
+    var recoveredDashboard = false
+    func enable() {
+        defaults.set(true, forKey:enabledKey)
+        clearPause()
+    }
+    func pause() {
+        submissionInFlight = false
+        defaults.set(true,forKey:pausedKey)
+        defaults.set(true,forKey:pausedKey+".confirmed")
+    }
+    func disable() { defaults.set(false,forKey:enabledKey) }
+    func apply(_ record: AccountSecret?, automatic: Bool) {
+        sessionAccount=record
+        if automatic && record != nil {
+            enable()
+        } else {
+            disable()
+            if record == nil { clearPause() }
+        }
+    }
+    func restoreSession(_ record: AccountSecret?) { sessionAccount=record }
+    func credential() throws -> AccountSecret {
+        guard enabled, !paused, !limited, let sessionAccount else {
+            throw SubmissionReadError("请在 PaperDeck 首选项中填写或解锁账号")
+        }
+        return sessionAccount
+    }
+    func clear(_ views:[WKWebView]) async {
+        hide()
+        window?.contentView = nil
+        hostObservation = nil
+        window = nil
+        views.forEach { $0.stopLoading() }
+        await dataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince:.distantPast)
+    }
+    // Only classifications leave the web view. Never copy page text, URLs with
+    // query strings, authentication tokens or input values into diagnostic output.
+    static let classify = #"""
+    const text = (document.body?.innerText || '').toLowerCase();
+    if (/too many (?:requests|attempts|login|access)|rate[ -]?limit|(?:access|request|login|attempt) limit|temporarily (?:blocked|locked)|try again (?:later|in [0-9])|访问次数过多|请求过于频繁|请求次数过多|操作频繁/.test(text)) return 'limit';
+    const visible = e => !!e?.getClientRects().length;
+    if (/incorrect (?:email|password|username)|invalid (?:credentials|username|password|email|user name)|password is incorrect|authentication failed|account (?:is )?locked|wrong password|sign in unsuccessful|password combination.{0,50}does not match|unable to sign in|username or password (?:is|are) (?:incorrect|invalid)/.test(text)) return 'denied';
+    if (/\bcaptcha\b|人机验证|验证码|one.time (?:passcode|password)|verification code|enter (?:the |a )?code|two.factor authentication|multi.factor authentication|verify (?:your|the) identity|additional verification|security code|check your (?:email|inbox)|verify it.s you|authenticator app/.test(text)
+      || [...document.querySelectorAll('input[autocomplete="one-time-code"],iframe[title*="captcha" i],iframe[title*="challenge" i]')].some(visible)) return 'verify';
+    if (/access denied|request blocked|forbidden|not authorized|browser (?:is )?not supported/.test(text)) return 'blocked';
+    if (/session (?:has )?expired|unexpected error|something went wrong|unable to process|bad request|system error/.test(text)) return 'expired';
+    if (visible(document.querySelector('input[type=password]'))) return 'form';
+    if (document.querySelector('input[name=SAMLResponse],input[name=SAMLRequest]')) return 'handoff';
+    if ([...document.querySelectorAll('button,input[type=submit],a')].some(e => visible(e) && /^(?:continue|proceed|next|accept)$/i.test((e.innerText || e.value || '').trim()))) return 'action';
+    if (document.querySelector('iframe')) return 'frame';
+    if (!text.trim()) return 'blank';
+    return 'redirect';
+    """#
+    static let validate = #"""
+    const isOR = provider === 'OpenReview';
+    const trusted = () => window===window.top && !location.username && !location.password &&
+      (isOR ? location.origin==='https://openreview.net' && location.pathname==='/login'
+            : provider==='IEEE' && location.origin==='https://services10.ieee.org' && location.pathname==='/idp/SSO.saml2');
+    if (!trusted()) return 'manual';
+    const classify = () => {
+    """# + "\n" + classify + "\n" + #"""
+    };
+    const visible = e => !!e?.getClientRects().length && !e.disabled && !e.readOnly;
+    const user = document.querySelector(isOR ? '#email-input' : 'input[name="pf.username"]');
+    const secret = document.querySelector(isOR ? '#password-input' : 'input[name="pf.pass"]');
+    if (!visible(user) || !visible(secret) || secret.type!=='password' || user.form!==secret.form) return 'wait';
+    const form=secret.form;
+    const submit = [...(form || document).querySelectorAll('button,input[type="submit"],input[type="image"],input[type="button"]')].find(e => {
+       if (!e.getClientRects().length || e.form !== form) return false;
+       const label=(e.innerText || (e.type==='image' ? e.alt : e.value) || e.getAttribute?.('aria-label') || e.title || '').trim();
+       return isOR ? /^login to openreview$/i.test(label) : /^sign\s*in$/i.test(label);
+    });
+    const valid = () => trusted() && classify()==='form' && user.isConnected && secret.isConnected &&
+      secret.form===form && user.form===form && submit?.isConnected && submit.form===form &&
+      (isOR ? submit.type==='button' && (!form || !form.hasAttribute('action')) :
+       form?.method.toLowerCase()==='post' && new URL(form.action).origin===location.origin) &&
+      (!submit.hasAttribute('formaction') || new URL(submit.formAction).origin===location.origin) &&
+      (!submit.hasAttribute('formmethod') || submit.formMethod.toLowerCase()==='post');
+    if (!valid() || secret.value) return 'manual';
+    """# + "\n"
+    static let fill = #"""
+    if (user.value && (user.value !== account || document.activeElement===user || document.activeElement===secret)) return 'manual';
+    const put = (field,value) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,value);
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    put(user,account);
+    if (!valid() || secret.value || user.value!==account) return 'manual';
+    put(secret,password);
+    await new Promise(resolve => setTimeout(resolve,180));
+    if (!valid() || !visible(submit) || user.value!==account || secret.value!==password) {
+        put(secret,''); return 'manual';
+    }
+    submit.click();
+    return 'submitted';
+    """#
+    func advance(_ web:WKWebView) async throws {
+        guard let url=web.url,portal.permits(url) else { return }
+        try checkLimit()
+        let now=ProcessInfo.processInfo.systemUptime
+        if loginPageSince == nil { loginPageSince=now }
+        let site=portal.rawValue
+        let manual=SubmissionReadError(site+" 需要确认，请点 ↗ 完成后刷新")
+        if portal == .ieee, !attempted, ["www.ieee.org","ieee.org"].contains(url.host),
+           url.path == "/profile/public/createwebaccount/showCreateAccount.html" {
+            if openedSignIn { return }
+            let js = #"""
+            if (!['https://www.ieee.org','https://ieee.org'].includes(location.origin) ||
+                location.pathname !== '/profile/public/createwebaccount/showCreateAccount.html') return false;
+            const link = [...document.querySelectorAll('a')].find(a => /^sign in(?:\s|$)/i.test(a.innerText.trim()) && a.getClientRects().length);
+            if (!link) return false;
+            link.click(); return true;
+            """#
+            openedSignIn = (try? await web.callAsyncJavaScript(js,arguments:[:],in:nil,contentWorld:.defaultClient)) as? Bool == true
+            return
+        }
+        let state = (try? await web.callAsyncJavaScript(Self.classify,arguments:[:],in:nil,contentWorld:.defaultClient) as? String) ?? "loading"
+        guard web.url == url,!web.isLoading else { return }
+        switch state {
+        case "limit": limit(); throw SubmissionReadError(limitMessage)
+        case "denied":
+            if enabled { pause() }
+            throw SubmissionReadError(site+" 拒绝登录，请在首选项中检查账号或密码")
+        case "verify","blocked":
+            needsAttention = true
+            if enabled { pause() }
+            throw SubmissionReadError(site+" 要求安全验证，请在官网窗口完成")
+        default: break
+        }
+        if let attemptedAt {
+            let elapsed=now-attemptedAt
+            if state=="form", elapsed>10 {
+                throw SubmissionReadError(site+" 仍停留在登录表单，请检查官网提示")
+            }
+            if state=="action", elapsed>6 { throw manual }
+            if portal == .ieee, !recoveredDashboard, elapsed>12, ["blank","redirect","expired","handoff"].contains(state) {
+                // Resume from the relying party, without replaying the SSO POST.
+                recoveredDashboard=true
+                web.load(URLRequest(url:IEEEStore.dashboard,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:40))
+                return
+            }
+            if elapsed>46 { throw SubmissionReadError(site+" 登录跳转未完成，请点 ↗ 查看官网提示") }
+            return
+        }
+        guard portal.passwordPage(url) else {
+            if now-(loginPageSince ?? now)>35 { throw manual }
+            return
+        }
+        guard enabled else { throw SubmissionReadError("请在首选项填写 "+site+" 账号或点 ↗ 登录") }
+        guard !paused else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
+        let args=["provider":site]
+        let ready = try? await web.callAsyncJavaScript(Self.validate+"return 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String
+        guard ready=="ready" else {
+            if now-(loginPageSince ?? now)>20 { throw manual }
+            return
+        }
+        let credential = try credential()
+        try checkLimit()
+        try Task.checkCancellation()
+        guard web.url==url,!web.isLoading,(!visible || portal == .ieee),canSignIn,!attempted else { throw manual }
+        attemptedAt=ProcessInfo.processInfo.systemUptime
+        // attemptedAt already limits this refresh to one submission. Only an
+        // explicit refusal or security challenge should survive an IEEE restart.
+        if portal != .ieee { pause() }
+        submissionInFlight = true
+        let result = try? await web.callAsyncJavaScript(Self.validate+Self.fill,
+            arguments:["account":credential.account,"password":credential.password,"provider":site],in:nil,contentWorld:.defaultClient) as? String
+        if result=="manual" || result=="wait" {
+            submissionInFlight=false
+            attemptedAt=nil
+            throw manual
+        }
+    }
+}

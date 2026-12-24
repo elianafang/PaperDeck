@@ -1,0 +1,222 @@
+{
+  "main": {
+    "language": "Sprache",
+    "menu": "Menü",
+    "install": "Installation",
+    "download": "Download",
+    "home": "Startseite",
+    "choose": "Gerät wählen",
+    "hero1": "Alle Beiträge",
+    "hero2": "im Blick.",
+    "lead": "Sehen Sie die Bewertungen Ihrer Konferenzbeiträge, verfolgen Sie den Stand der Begutachtung bei Fachzeitschriften und filtern Sie nach Ihrer Autorenrolle.",
+    "openHelp": "„Dennoch öffnen“ fehlt?"
+  },
+  "faq": {
+    "upgrades": "Wie aktualisiere ich Windows und Android?",
+    "login": "Wie funktioniert die automatische Anmeldung?",
+    "macOpen": "Wo ist „Dennoch öffnen“ auf dem Mac?",
+    "extension": "Brauche ich eine Browsererweiterung?",
+    "macLogin": "Wie verbinde ich Konten auf dem Mac?",
+    "privacy": "Wo werden Passwörter gespeichert?",
+    "limit": "Was tun bei zu vielen Anfragen?",
+    "ieee": "Zeigt IEEE auch gemeinsame Beiträge?",
+    "update": "Muss ich die Mac-App neu installieren?",
+    "compare": "Wie unterscheiden sich die Versionen?",
+    "trackedAuthor": "Wie ändere ich den Autorennamen?",
+    "feedback": "Wie sende ich Feedback?"
+  },
+  "faqA": {
+    "upgrades": "Bei 1.0.0 die ZIP unter Windows in einen neuen Ordner entpacken oder unter Android die neue APK darüber installieren. 1.2.8 prüft beim Start und alle 12 Stunden. Automatische Installation ist voreingestellt. Android prüft auch bei Rückkehr und fragt ggf. nach.",
+    "login": "Unter Windows und Android die Zugangsdaten neben OpenReview oder IEEE in den Einstellungen speichern. Nach Sitzungsende erfolgt ein Anmeldeversuch. Zusätzliche Prüfungen auf der offiziellen Website abschließen. Die Aktualisierung erfolgt alle 30 Minuten. Android holt sie bei der Rückkehr nach.",
+    "macOpen": "PaperDeck einmal im Ordner Programme öffnen. Wenn macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Öffnen Sie dann Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit. Bei normalem Start entfällt dieser Schritt.",
+    "extension": "Nein. Seit Mac-Version 1.2.0 nutzt die App getrennte Sitzungen für OpenReview und IEEE. Alte Erweiterungen können Sie entfernen.",
+    "macLogin": "In den Einstellungen das OpenReview- oder IEEE-Konto eingeben, die automatische Anmeldung aktivieren und speichern. Nach dem Update einmal neu eingeben. Bei Sitzungsablauf erfolgt ein Anmeldeversuch. Zusätzliche Prüfungen auf der offiziellen Website abschließen.",
+    "privacy": "Der Mac verschlüsselt Konten lokal mit dem PaperDeck-Passwort. Ohne Speicherung gelten sie nur bis zum Beenden. Alte Schlüsselbundeinträge bleiben unverändert. Zugangsdaten gehen nur an das jeweilige Portal.",
+    "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
+    "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
+    "update": "Version 1.2.8 prüft beim Start und alle 12 Stunden auf Updates. Im Leerlauf prüft sie die Signatur, installiert das Update und startet neu. Per Rechtsklick abschaltbar. Danach Konten entsperren.",
+    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Die iOS-Web-App bietet manuelle Eingabe und den Import von Sicherungen. Geräte synchronisieren sich nicht.",
+    "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
+    "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben."
+  },
+  "actions": {
+    "demo": "Interaktive Vorschau",
+    "check": "Updates",
+    "expand": "Alle öffnen",
+    "collapse": "Alle schließen",
+    "reset": "Zurücksetzen",
+    "refresh": "Aktualisieren",
+    "mini": "Minimieren",
+    "restore": "Wiederherstellen",
+    "clear": "Filter löschen",
+    "tryAgain": "Wiederholen",
+    "next": "Weiter",
+    "prev": "Zurück",
+    "skip": "Zum letzten Schritt",
+    "show": "Demo ansehen",
+    "chooseStep": "Schritt wählen",
+    "openWeb": "Web-App öffnen",
+    "openApp": "App öffnen"
+  },
+  "roles": {
+    "first": "Erstautor",
+    "second": "Zweitautor",
+    "last": "Letztautor",
+    "pending": "In Prüfung",
+    "accepted": "Angenommen",
+    "rejected": "Abgelehnt",
+    "withdrawn": "Zurückgezogen",
+    "total": "Gesamt",
+    "conferences": "Konferenzen",
+    "journals": "Zeitschriften",
+    "conference": "Konferenz",
+    "title": "Titel",
+    "status": "Status",
+    "score": "Ø Bewertung",
+    "overall": "Gesamturteil",
+    "submitted": "Eingereicht",
+    "history": "Archiv · nicht mitgezählt",
+    "corresponding": "Korrespondenzautor"
+  },
+  "review": {
+    "scores": "Gutachten",
+    "due": "Replik bis",
+    "meta": "Metagutachten",
+    "tz": "Zeitzone unbekannt",
+    "submitted": "Offen",
+    "editor": "Redaktion",
+    "external": "Begutachtung",
+    "accepted": "Angenommen",
+    "tables": "Peking",
+    "manuscripts": "Alle"
+  },
+  "indicators": {
+    "updated": "Stand",
+    "latest": "Aktuell",
+    "checking": "Prüfung…",
+    "refreshing": "Laden…",
+    "ok": "OK",
+    "restored": "Zurückgesetzt",
+    "accepted": "Ein Beitrag angenommen",
+    "scroll": "Zum Scrollen wischen",
+    "tap": "Beitrag auswählen",
+    "restore": "Zum Öffnen tippen",
+    "filter": "Filtern",
+    "clear": "Erneut tippen zum Löschen",
+    "demo": "Funktionsdemo",
+    "example": "Beispieldaten",
+    "new": "Externe Prüfung"
+  },
+  "device": {
+    "detected": "Ihr Gerät",
+    "universal": "Apple Silicon und Intel",
+    "portable": "Portable ZIP",
+    "apk": "Universelle APK",
+    "web": "Web-App",
+    "manual": "Manuelle Eingabe und Import von Sicherungen",
+    "unknown": "Bitte eine Plattform auswählen.",
+    "mac": "PaperDeck auf dem Mac installieren",
+    "windows": "PaperDeck unter Windows starten",
+    "android": "PaperDeck auf Android installieren",
+    "ios": "PaperDeck auf den iPhone-Home-Bildschirm legen"
+  },
+  "mac": {
+    "unzip": "In Programme verschieben",
+    "gate": "Dennoch öffnen",
+    "login": "Name und Anmeldung",
+    "refresh": "Beiträge aktualisieren"
+  },
+  "macA": {
+    "unzip": "ZIP-Datei entpacken, PaperDeck.app in den Ordner Programme ziehen und öffnen.",
+    "gate": "Falls macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Nur bei Vertrauen in Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit auf „Dennoch öffnen“ und dann auf „Öffnen“ klicken.",
+    "login": "Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas. In den Einstellungen Autorenname und Konto eingeben und mit einem PaperDeck-Passwort von mindestens 4 Zeichen speichern. Bei jedem Start einmal entsperren.",
+    "refresh": "Oben rechts aktualisieren. Eine Konferenz oder Zeitschrift öffnen, um Bewertungen und Entscheidungen zu sehen."
+  },
+  "win": {
+    "unzip": "ZIP entpacken",
+    "open": "PaperDeck.exe starten",
+    "login": "Name und Anmeldung"
+  },
+  "winA": {
+    "unzip": "Per Rechtsklick auf die ZIP-Datei „Alle extrahieren“ wählen. DLL-Dateien und den Ordner assets zusammenlassen.",
+    "open": "Im entpackten Ordner PaperDeck.exe doppelklicken. Erfordert .NET Framework 4.8 und Microsoft Edge WebView2.",
+    "login": "Speichere beim ersten Start deinen Namen. Unter ⋯ kannst du ihn ändern. Zugangsdaten neben dem Portal unter Einstellungen speichern. Das Intervall lässt sich unter ⋯ ändern."
+  },
+  "android": {
+    "file": "APK öffnen",
+    "install": "Installation bestätigen",
+    "login": "Name und Anmeldung"
+  },
+  "androidA": {
+    "file": "Unter Downloads die APK von der offiziellen PaperDeck-Website antippen.",
+    "install": "Quelle und Namen prüfen, dann auf „Installieren“ tippen. Bei einer Sicherheitswarnung oder Gerätesperre abbrechen.",
+    "login": "Speichere beim ersten Start deinen Namen. Unter ⋯ kannst du ihn ändern. Neben dem Portal unter Einstellungen anmelden. Die App aktualisiert im Vordergrund und holt verpasste Abfragen beim Öffnen nach."
+  },
+  "ios": {
+    "share": "In Safari teilen",
+    "home": "Zum Home-Bildschirm",
+    "add": "Hinzufügen und öffnen"
+  },
+  "iosA": {
+    "share": "Die iOS-Web-App in Safari öffnen und auf Teilen tippen, ggf. unter Mehr.",
+    "home": "Im Teilen-Menü nach unten scrollen und „Zum Home-Bildschirm“ wählen. Bei Bedarf „Aktionen bearbeiten“ öffnen.",
+    "add": "„Als Web-App öffnen“ aktivieren, falls verfügbar. Auf „Hinzufügen“ tippen und PaperDeck vom Home-Bildschirm starten. Speichere beim ersten Start deinen Namen. Unter ⋯ kannst du ihn ändern."
+  },
+  "system": {
+    "install": "PaperDeck installieren",
+    "apps": "Programme",
+    "settings": "Systemeinstellungen",
+    "privacy": "Datenschutz & Sicherheit",
+    "security": "Sicherheit",
+    "anyway": "Dennoch öffnen",
+    "open": "Öffnen",
+    "prefs": "Einstellungen",
+    "author": "Bitte gib deinen Namen ein",
+    "account": "Konto oder E-Mail",
+    "save": "Speichern und anmelden",
+    "setup": "Einstellungen",
+    "downloads": "Downloads",
+    "today": "Heute",
+    "complete": "Heruntergeladen",
+    "cancel": "Abbrechen",
+    "installApp": "App installieren?",
+    "extract": "Alle extrahieren",
+    "explorer": "Explorer"
+  },
+  "mobile": {
+    "submissions": "Meine Beiträge",
+    "share": "Teilen",
+    "copy": "Kopieren",
+    "home": "Zum Home-Bildschirm",
+    "add": "Hinzufügen",
+    "asApp": "Als Web-App öffnen",
+    "added": "Hinzugefügt",
+    "connected": "Verbunden"
+  },
+  "labels": {
+    "simulation": "Demo",
+    "step": "Schritt",
+    "current": "Aktuell",
+    "filterStatus": "Nach Status filtern",
+    "filterRole": "Nach Rolle filtern",
+    "list": "Beiträge",
+    "refreshList": "Liste aktualisieren",
+    "checks": "Nach Updates suchen",
+    "unknown": "Plattform wählen",
+    "select": "Gerät wählen",
+    "guide": "Installationsanleitung",
+    "skipHelp": "App schon geöffnet?",
+    "demoOnly": "Demo · Keine Änderungen am Gerät"
+  },
+  "mini": {
+    "一作": "Erst",
+    "二作": "Zweit",
+    "通讯": "Korr.",
+    "尾作": "Letzt",
+    "有评分": "Bewertet",
+    "审稿中": "In Prüfung",
+    "有审回": "Gutachten",
+    "暂无匹配稿件": "Keine Treffer",
+    "保存": "Speichern"
+  }
+}

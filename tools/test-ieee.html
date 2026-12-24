@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8">
+<title>IEEE filter regression tests</title>
+<h1>My Submissions</h1>
+<div id="controls"></div>
+<div id="cards"></div>
+<pre id="results"></pre>
+<script>
+(async()=>{
+  const source = await (await fetch('../source/IEEEPortal.js')).text();
+  const read = new Function('return '+source);
+  const targets = ['All Publications','All Submission Statuses','All Author Roles'];
+  const labels = ['Publication','Submission Status','Author Role'];
+  const restricted = ['IEEE TMM','Under Review','Submitting Author Only'];
+  const controls = document.querySelector('#controls'), cards=document.querySelector('#cards');
+  let time=50000;
+  Date.now = () => time;
+  const tick = () => {time+=450;return read()};
+  const assert = (v,msg) => {if(!v) throw Error(msg)};
+  const report = msg => document.querySelector('#results').textContent+=msg+'\n';
+  function reset() {
+    delete document[Symbol.for('paperdeck.ieee.filters')];
+    controls.replaceChildren();
+    cards.innerHTML='<ul><li>IEEE TMM<h2>Short list</h2><div>Manuscript ID: 001</div><div>Submission Status: Submitted</div></li></ul>';
+  }
+  function setup(native, selected, missing=false) {
+    reset();
+    let changes=0;
+    const draw=()=>{
+      controls.replaceChildren();
+      targets.forEach((target,i)=>{
+        const field=document.createElement('div');
+        field.innerHTML='<label for="field'+i+'">'+labels[i]+'</label>';
+        controls.append(field);
+        const update=()=>{changes++;selected[i]=true;draw()};
+        if(native) {
+          const box=document.createElement('select');
+          box.id='field'+i;
+          box.append(new Option(restricted[i]),new Option(target));
+          box.selectedIndex=selected[i]?1:0;
+          box.onchange=()=>{if(box.selectedIndex===1)update()};
+          field.append(box);
+        } else {
+          const menuId='menu'+i;
+          const current = selected[i]?target:restricted[i];
+          field.insertAdjacentHTML('beforeend','<div><span aria-live="polite">'+target+'</span><div><span class="singleValue">'+current+'</span><input id="field'+i+'" aria-label="'+labels[i]+'" role="combobox" aria-expanded="false"></div></div>');
+          const box=field.querySelector('input');
+          const open=()=>{
+            if(field.querySelector('[role=listbox]'))return;
+            box.setAttribute('aria-expanded','true');
+            box.setAttribute('aria-controls',menuId);
+            const menu=document.createElement('div');
+            menu.id=menuId;menu.setAttribute('role','listbox');
+            menu.innerHTML='<div role="option">'+(missing?'Other':target)+'</div>';
+            menu.firstChild.onclick=update;
+            field.append(menu);
+          };
+          box.onkeydown=e=>{if(e.key==='ArrowDown' && i!==1)open()};
+          box.onmousedown=open;
+        }
+      });
+    };
+    draw();return ()=>changes;
+  }
+  function exercise(native, selected, name) {
+    const expected = selected.filter(v=>!v).length;
+    const changes = setup(native,selected);
+    for(let i=0;i<25 && !selected.every(Boolean);i++)assert(tick().startsWith('filtered:'),'premature list');
+    assert(selected.every(Boolean) && changes()===expected,'not all selected');
+    assert(tick()==='','read before stable');
+    cards.setAttribute('aria-busy','true');
+    for(let i=0;i<8;i++)assert(tick()==='','read during loading');
+    cards.removeAttribute('aria-busy');
+    cards.querySelector('ul').insertAdjacentHTML('beforeend','<li>IEEE TIP<h2>Second paper</h2><div>Manuscript ID: 002</div><div>Submission Status: With Editor</div></li>');
+    let data;
+    for(let i=0;i<10 && !data;i++)data=tick();
+    assert(JSON.parse(data).length===2,'wrong list');
+    report('PASS '+name+' · '+changes()+' changes');
+  }
+  try {
+    exercise(false,[true,true,false],'Submitting Author Only');
+    exercise(false,[false,false,false],'all three restricted, re-render after each choice');
+    exercise(false,[true,true,true],'already all');
+    exercise(true,[false,false,false],'native select');
+    setup(true,[true,true,true]);
+    const board='https://ieee.submission.researchexchange.com/submission/submissionBoard/';
+    const sample=(i,number)=>'<li>IEEE TMM<h2>Paper '+i+'</h2>'+ (number?'<div>Manuscript ID: '+number+'</div>':'')+
+       '<div>Submission Status</div><div>Submitted</div><div>Submitted On</div><div>23 December 2026</div>'+
+       '<a href="'+board+'sample-'+i+'/finalReview">Submission overview</a></li>';
+    cards.innerHTML='<ul>'+Array.from({length:27},(_,i)=>sample(i,i===1?null:'MM-'+i)).join('')+'</ul>';
+    function readStable() {
+        for(let i=0;i<10;i++) {const text=tick(); if(text)return JSON.parse(text);}
+        return [];
+    }
+    const initial=readStable();
+    assert(initial.length===27 && initial.some(p=>p.number==='pending:sample-1'),'new submission was dropped');
+    cards.querySelector('li:nth-child(2)').outerHTML=sample(1,'MM-1');
+    const numbered=readStable();
+    assert(numbered.length===27 && numbered.every(p=>!p.number.startsWith('pending:')),'assigned ID counted twice');
+    cards.querySelector('li:nth-child(2)').outerHTML=sample(1,null).replace('Submitted</div>','Draft</div>');
+    assert(readStable().length===0,'incomplete page must not overwrite snapshot');
+    report('PASS 26 numbered + 1 newly submitted, ID assignment and incomplete list');
+    const changes=setup(false,[true,true,false],true);
+    for(let i=0;i<50;i++)assert(tick()==='filtered:作者角色','missing option accepted');
+    assert(changes()===0,'unrelated option clicked');
+    report('PASS missing All option never returns filtered rows');
+    controls.replaceChildren();
+    assert(tick()==='filtered:期刊','missing controls');
+    report('PASS absent filters never return a list');
+    report('DONE');
+  } catch(e) {report('FAIL '+e.stack)}
+})()
+</script>

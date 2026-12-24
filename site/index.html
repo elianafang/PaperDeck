@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/language.js"></script>
+<meta name="theme-color" content="#000000">
+<title>PaperDeck · 论文投稿追踪 · 多平台下载</title>
+<meta name="description" content="查看会议评审分数，跟踪期刊审稿进度，也可按作者身份筛选论文。下载 PaperDeck macOS、Windows、Android 测试版，或在 iPhone 上使用网页 App。">
+<link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<script src="/release.js" defer></script><script src="/catalog.js" defer></script><script src="/app.js" defer></script>
+<link rel="alternate" hreflang="zh" href="https://paperdeck-mac.vercel.app/zh/">
+<link rel="alternate" hreflang="en" href="https://paperdeck-mac.vercel.app/en/">
+<link rel="alternate" hreflang="ko" href="https://paperdeck-mac.vercel.app/ko/">
+<link rel="alternate" hreflang="ja" href="https://paperdeck-mac.vercel.app/ja/">
+<link rel="alternate" hreflang="hi" href="https://paperdeck-mac.vercel.app/hi/">
+<link rel="alternate" hreflang="ru" href="https://paperdeck-mac.vercel.app/ru/">
+<link rel="alternate" hreflang="de" href="https://paperdeck-mac.vercel.app/de/">
+<link rel="alternate" hreflang="fr" href="https://paperdeck-mac.vercel.app/fr/">
+<link rel="alternate" hreflang="x-default" href="https://paperdeck-mac.vercel.app/">
+<link rel="stylesheet" href="/language.css">
+</head>
+<body id="top">
+<header><a href="#top" class="brand"><img src="/mark.svg" width="35" height="35" alt="">PaperDeck</a><nav aria-label="主导航"><label class="language"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20"/></svg><select id="language" aria-label="语言"><option lang="zh" value="zh">简体中文</option><option lang="en" value="en">English</option><option lang="ko" value="ko">한국어</option><option lang="ja" value="ja">日本語</option><option lang="hi" value="hi">हिन्दी</option><option lang="ru" value="ru">Русский</option><option lang="de" value="de">Deutsch</option><option lang="fr" value="fr">Français</option></select></label><a href="#install">如何安装</a><a class="faq-link" href="#questions" title="常见问题">F&amp;Q</a><a href="#platforms" data-mac-url="/releases/PaperDeck-1.2.12-mac.zip" class="nav-btn mac-download">Download<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v16m-6-6 6 6 6-6"/></svg></a></nav></header>
+<main>
+<section id="questions" tabindex="-1" aria-labelledby="faq-heading">
+<div class="faq-title">
+<a href="#top" class="faq-back"><span aria-hidden="true">←</span> 返回首页</a>
+<h1 id="faq-heading">F&amp;Q</h1>
+<p>常见问题 · 下载、登录与更新</p>
+</div>
+<div class="faq-list">
+<details><summary>Windows 和 Android 旧版怎么升级？</summary><p>1.0.0 需要手动升级一次。Windows 用户先退出应用，把新版 ZIP 完整解压到独立文件夹，再运行 PaperDeck.exe。Android 用户直接安装新版 APK，无需先卸载。建议先在「设置与备份」中备份投稿。1.2.8 在启动时及运行期间每 12 小时检查一次，默认空闲时自动安装签名更新。「···」里可手动检查或关闭自动安装。Android 返回前台时补查，可能需要系统确认。</p></details>
+<details><summary>Windows 和 Android 如何自动登录和刷新？</summary><p>在投稿平台旁选「设置」，填写 OpenReview 或 IEEE 账号，点「保存并登录」。Windows 使用当前用户的系统数据保护功能，Android 使用系统密钥库加密保存。会话过期后尝试自动登录一次，遇到额外验证请到官网完成。默认每 30 分钟刷新，可在「···」中调整。Android 在前台刷新，回到应用时补做已到期的刷新。</p></details>
+<details><summary>找不到「仍要打开」怎么办？</summary><p>请先在「应用程序」里双击一次 PaperDeck。如果提示无法验证开发者，关闭提示，再到「系统设置 → 隐私与安全性」的「安全性」区域查找 PaperDeck。若能正常打开，可以跳过这一步。<a class="see-update" href="#install" data-go="1">查看操作演示</a></p></details>
+<details><summary>还需要浏览器扩展吗？</summary><p>Mac 版从 1.2.0 起，OpenReview 和 IEEE 各自使用独立的 App 内窗口。无需安装扩展，也不会读取外部浏览器的账号。升级后可从 Chrome 或 Edge 的扩展管理页移除旧版 PaperDeck 扩展。</p></details>
+<details><summary>如何更改跟踪的作者姓名？</summary><p>在 Mac 菜单栏点击小猫，打开「首选项」。其他平台点右上角的「···」。在「跟踪的作者姓名」里输入论文署名，多个名字用逗号分隔。保存后会按已有作者信息重新统计，信息不全的稿件需刷新或补充作者信息。</p></details>
+<details><summary>Mac 版如何设置自动登录？</summary><p>点菜单栏的小猫，打开「首选项」，填写 OpenReview 或 IEEE 账号和密码，勾选「自动登录」，点「保存」或按 ⌘S。升级后需要重新填写一次。PaperDeck 优先复用官网会话，过期后自动填入并提交一次。遇到安全验证，请在官网窗口完成。</p></details>
+<details><summary>Mac 版如何保存密码？</summary><p>默认使用 PaperDeck 的 App 密码在本机加密保存。重启后解锁一次即可。关闭加密保存后，账号密码仅在本次运行中有效。新版不再读取系统钥匙串，旧记录保留。账号密码只提交给对应投稿平台。</p></details>
+<details><summary>网站提示访问次数过多怎么办？</summary><p>限流期间保留旧记录，其他平台仍可刷新。面板会用北京时间显示官网给出的重试时间。官网未提供时间时，建议等待 5 分钟。到时直接点刷新即可重试。若官网仍在限流，面板会更新提示。</p></details>
+<details><summary>IEEE 包含共同作者的投稿吗？</summary><p>刷新时会自动将期刊、投稿状态和作者角色三个筛选项都设为 All。切换失败时会保留上次的投稿记录。</p></details>
+<details><summary>Mac 版如何更新，旧版需要重装吗？</summary><p>旧用户可点击面板顶部的“检查更新”，也可以重新打开应用等待提示。1.2.8 启动时及运行期间每 12 小时检查一次。默认在空闲时验证签名、安装并重启，保留投稿和设置。右键“检查更新”可关闭自动安装。重启后需用 App 密码解锁已保存的账号。</p></details>
+<details><summary>各平台有哪些区别？</summary><p>macOS 提供桌面组件、自动登录和更新检查。Windows x64 和 Android 从 1.1.0 起支持自动登录、定时刷新和签名更新。iOS 是网页 App，支持手动记录和备份导入，联网打开及前台每 12 小时检查更新，关闭编辑窗口后应用新版。所有版本独立保存数据，不会跨设备自动同步。</p></details>
+<details><summary>如何提交软件反馈？</summary><p>在 Mac 菜单栏点击小猫图标，其他平台点「···」，选择「反馈」。Web3Forms 会保存你提交的内容和选填联系方式，并通过邮件转交开发者。请勿填写密码、验证码或未公开的论文信息。</p></details>
+</div>
+</section>
+<section class="hero">
+<div class="intro">
+<div class="platform" aria-live="polite"><span></span> <strong id="system-name">选择你的设备</strong> <i></i> <b class="version"></b></div>
+<h1>论文投到哪一步，<br><em>一眼就能看清。</em></h1>
+<p class="lead">查看会议评审分数，跟踪期刊审稿进度，也可按作者身份筛选论文。</p>
+<div id="platforms" role="group" aria-label="选择下载平台" hidden><button type="button" data-device="mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.2 12.7c0-2.4 1.9-3.7 2.1-3.8a5.2 5.2 0 0 0-4-2.2c-1.7-.2-3.2 1-4 1-.9 0-2.2-1-3.6-.9-2.7 0-5.1 2.4-5.1 6.1 0 2.3.9 4.8 2.1 6.6 1 1.4 1.8 2.7 3.2 2.6 1.3-.1 1.8-.9 3.6-.9s2.2.9 3.7.9c1.4 0 2.3-1.3 3.1-2.6a12 12 0 0 0 1.6-3.2 4.4 4.4 0 0 1-2.7-3.6ZM15.8 1.6c-2.4.2-4.6 2.4-4.5 4.8 2.6.1 4.6-2.4 4.5-4.8Z"/></svg>macOS</button><button type="button" data-device="windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></svg>Windows</button><button type="button" data-device="android"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="m5 4 2.8 5m11-5L16 9"/><path fill="currentColor" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0zM6 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0m10 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/></svg>Android</button><button type="button" data-device="ios"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5.5" y="1.5" width="13" height="21" rx="3"/><path d="M10 4h4m-3.5 15.5h3"/></g></svg>iOS</button></div>
+<noscript>请启用 JavaScript 以选择下载平台。</noscript>
+<a class="primary mac-download" href="#platforms" data-mac-url="/releases/PaperDeck-1.2.12-mac.zip"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</a>
+<div class="hint">选择平台后查看版本和安装说明</div>
+<a class="see" href="#install">查看安装引导 <span>↘</span></a><a class="see open-help" hidden href="#install" data-go="1">找不到「仍要打开」？</a>
+</div>
+<div class="scene">
+<article class="demo" aria-label="小组件交互示例">
+<div class="bar">
+<button id="compact" aria-controls="inventory" aria-expanded="true" aria-label="最小化，显示缩略总览"><svg class="size-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path class="shrink" d="M2.5 2.5 8 8M2.5 8H8V2.5M17.5 17.5 12 12M17.5 12H12V17.5"/><path class="restore" d="M8 8 2.5 2.5M2.5 8V2.5H8M12 12 17.5 17.5M12 17.5H17.5V12"/></svg><img src="/mark.svg" width="24" height="24" alt=""><span id="compact-title">PaperDeck</span></button>
+<div id="mini-totals" hidden></div>
+<button id="check-update" title="模拟检查 PaperDeck 更新">检查更新</button>
+<button id="expand" aria-controls="submissions" aria-expanded="false">全部展开</button>
+<button id="refresh" aria-label="模拟刷新" title="模拟刷新投稿状态"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l4 4-4 4M16 6h-4a8 8 0 1 0 8 8"/></svg></button>
+</div>
+<div id="mini" hidden></div>
+<div id="inventory">
+<div class="summary" role="group" aria-label="按状态筛选"></div>
+<div class="legend" role="group" aria-label="按作者身份筛选"></div>
+<div id="submissions" role="region" aria-label="投稿列表，可滚动" tabindex="0"></div>
+</div>
+<div class="demo-foot"><div><div id="sync-times"></div><span id="stamp" role="status"></span></div><button id="reset" title="重置演示">重置</button></div>
+</article>
+<div class="caption">功能演示 · 点击分组或数字 · 示例数据</div>
+</div>
+</section>
+<section class="guide" id="install">
+<div class="eyebrow">安装引导</div>
+<div id="choose-guide" hidden><h2>请选择安装平台</h2><a href="#platforms">选择设备 ↑</a></div>
+<div id="device-guide">
+<div class="tour-heading"><h2 id="guide-title">把 PaperDeck 装到 Mac</h2></div>
+<p id="tour-brief">解压 ZIP，把 PaperDeck 拖到「应用程序」并打开。若系统无法验证开发者，确认来源可信后，前往「系统设置 → 隐私与安全性」，在「安全性」中点「仍要打开」，再确认「打开」。</p>
+<div id="walkthrough" aria-labelledby="guide-title" role="region">
+<div class="tour-stage" hidden>
+<div class="tour-scene" data-scene="0" hidden>
+  <div class="mock-window finder" aria-hidden="true">
+    <div class="mock-head"><i></i>安装 PaperDeck</div>
+    <div class="finder-icons">
+      <div><img src="/mark.svg" alt=""><span>PaperDeck.app</span></div>
+      <svg viewBox="0 0 60 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h49" stroke-dasharray="2 6"/><path d="m46 3 8 7-8 7"/></svg>
+      <div><svg viewBox="0 0 88 76"><defs><linearGradient id="folder" x2="0" y2="1"><stop stop-color="#a6e6ff"/><stop offset="1" stop-color="#49a4ee"/></linearGradient></defs><path fill="#329add" d="M2 66V12q0-7 7-7h19q5 0 9 6h42q7 0 7 7v48Z"/><rect x="7" y="15" width="74" height="32" rx="4" fill="#eaf9ff"/><rect x="2" y="18" width="84" height="53" rx="7" fill="url(#folder)"/><path d="m34 56 12-22m-5 0 13 22M30 49h28" stroke="#2078b9" stroke-width="4.2" stroke-linecap="round"/></svg><span>应用程序</span></div>
+      <div class="drag-copy"><img src="/mark.svg" alt=""><i class="pointer"></i></div>
+    </div>
+  </div>
+</div>
+<div class="tour-scene" data-scene="1" hidden>
+  <div class="mock-window settings">
+    <div class="mock-head"><i></i>系统设置</div>
+    <div class="settings-content">
+      <div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 3.5 5v6.5q.6 6.1 8.5 10.5 7.9-4.4 8.5-10.5V5Z"/><path d="m8 12 3 3 5-6"/></svg>隐私与安全性</div>
+      <div class="security"><strong>安全性</strong>
+        <div class="permission"><img src="/mark.svg" alt=""><span>PaperDeck</span>
+          <button id="try-open" aria-label="模拟点击仍要打开">仍要打开<i class="pointer" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </div>
+    <div class="mock-confirm" hidden><img src="/mark.svg" alt=""><strong>打开 PaperDeck？</strong><button id="confirm-open" aria-label="模拟确认打开 PaperDeck">打开</button></div>
+  </div>
+</div>
+<div class="tour-scene" data-scene="2" hidden>
+  <div class="mock-window setup" aria-hidden="true">
+    <div class="mock-head"><i></i>首选项</div>
+    <div class="setup-body"><strong><img src="/mark.svg" alt="">PaperDeck</strong>
+      <div class="mock-field author-field">请填写你的名字</div><div class="mock-field">账号或邮箱</div><div class="mock-field">••••••••</div>
+      <span class="fake-action">保存<i class="pointer"></i></span>
+    </div>
+  </div>
+</div>
+<div class="tour-scene" data-scene="3" hidden>
+  <div class="mini-widget">
+    <strong><img src="/mark.svg" alt="">PaperDeck<button id="try-refresh" aria-label="模拟刷新论文列表"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l4 4-4 4M16 6h-4a8 8 0 1 0 8 8"/></svg></button></strong>
+    <div><span>会议投稿</span><b>7 篇</b></div><div><span>期刊投稿</span><b>5 篇</b></div>
+    <small role="status" id="tour-result">共 12 篇 · 点击右上角刷新</small>
+  </div>
+</div>
+<small class="illustration-label">操作演示 · 不会更改设备设置</small>
+</div>
+<div class="tour-copy">
+<div class="tour-top" hidden><span id="tour-count"></span><button id="tour-skip">跳至最后一步</button></div>
+<div class="tour-track" hidden role="group" aria-label="选择安装步骤"></div>
+<ol id="tour-steps" aria-live="polite" aria-atomic="true">
+<li><strong>把 App 拖到「应用程序」</strong><p>解压下载的 ZIP 文件，把 <b>PaperDeck.app</b> 拖到「应用程序」文件夹，再双击打开。</p><p>如果已成功打开，可以直接跳到<a href="#connect" data-go="2">连接账号</a>。</p></li>
+<li><strong>在系统设置中点<span>「仍要打开」</span></strong><p>若 Mac 提示无法验证 App，请先确认来源可信。打开<b>系统设置 → 隐私与安全性</b>，向下滚动到「安全性」。</p><p>在 PaperDeck 旁点<b>「仍要打开」</b>。按提示验证身份，再点<span>「打开」</span>。</p></li>
+<li id="connect"><strong>填写姓名并连接账号</strong><p>打开「首选项」，在「跟踪的作者姓名」中填写论文署名。多个名字用逗号分隔。填写投稿账号后点「保存」。</p><p>首次加密保存时，设置至少 4 个字符的 PaperDeck App 密码。重启后用它解锁一次，请妥善保管。</p></li>
+<li><strong>刷新桌面上的投稿列表</strong><p>在桌面找到 PaperDeck，点击右上角的刷新按钮。展开会议或期刊，查看论文状态和评审分数。</p><p>以后可从菜单栏的小猫图标打开「首选项」修改姓名。</p></li>
+</ol>
+<div class="tour-actions" hidden><button id="tour-back">上一步</button><button id="tour-next">下一步</button></div>
+</div>
+</div>
+</div>
+</section>
+
+</main>
+<footer><a class="brand" href="#top"><img src="/mark.svg" width="26" height="26" alt="">PaperDeck</a><a href="#install">安装指南 ↑</a></footer>
+
+</body></html>

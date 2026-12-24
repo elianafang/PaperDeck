@@ -1,0 +1,11 @@
+:root{color-scheme:dark;background:#151316;color:#faf7f9;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:540px;margin:auto;padding:22px}header,div{display:flex;align-items:center;gap:10px}
+header{padding-bottom:14px;border-bottom:1px solid #47313b;margin-bottom:20px}b{font-size:21px;letter-spacing:-.8px}header span{margin-left:auto;color:#ffa6c7;font-weight:600}
+label{display:block;font-weight:560}label span,output,p{font-size:13px;color:#c9b9c2;font-weight:400}output{float:right;font-variant-numeric:tabular-nums}
+input,textarea{display:block;width:100%;font:inherit;font-size:16px;background:#241d22;color:white;border:1px solid #503d46;border-radius:11px;padding:11px 12px;margin:8px 0 16px}
+textarea{height:clamp(112px,29vh,230px);line-height:1.5;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid #ff79ab;outline-offset:2px}
+p{margin:6px 0 16px;line-height:1.55}strong{font-size:13px;line-height:1.45;font-weight:500;color:#ffc593}strong.ok{color:#ffa6c7}
+button{margin-left:auto;flex-shrink:0;background:#ff79ab;color:#190711;border:0;border-radius:10px;padding:12px 20px;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.56;cursor:default}button:hover:not(:disabled){background:#ffa6c7}
+@media(max-width:390px){main{padding:16px}}

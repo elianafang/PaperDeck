@@ -1,0 +1,101 @@
+import AppKit
+import CommonCrypto
+import CryptoKit
+import Security
+
+// One encrypted envelope per app; the unlock key exists only in this process.
+// No automatic import of old Keychain items. A missing file means session-only.
+struct AccountVault: Sendable {
+    static let minimumPasswordLength = 4
+    static func acceptsNewPassword(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumPasswordLength
+    }
+
+    struct Accounts: Codable, Sendable, Equatable {
+        var review: AccountSecret?
+        var ieee: AccountSecret?
+        var empty: Bool { review == nil && ieee == nil }
+    }
+    private static let header = Data("PaperDeckAccounts.v1".utf8)
+    static var location:URL {
+        let id = Bundle.main.bundleIdentifier ?? "app.paperdeck.mac"
+        return FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent(id,isDirectory:true).appendingPathComponent("accounts.v1")
+    }
+    let file: URL
+    private let salt: Data
+    private let key: SymmetricKey
+    private let snapshot: Data?
+
+    private init(file:URL, salt:Data, key:SymmetricKey, snapshot:Data?) {
+        self.file=file;self.salt=salt;self.key=key;self.snapshot=snapshot
+    }
+    private static func derive(_ text:String, salt:Data) throws -> SymmetricKey {
+        guard !text.isEmpty, salt.count==16 else { throw SubmissionReadError("请输入 App 密码") }
+        var output = [UInt8](repeating:0,count:32)
+        defer { output.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
+        let status=text.withCString { input in
+            salt.withUnsafeBytes { bytes in
+                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2),input,text.utf8.count,
+                    bytes.bindMemory(to:UInt8.self).baseAddress,16,CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                    600_000,&output,32)
+            }
+        }
+        guard status==kCCSuccess else { throw SubmissionReadError("暂时无法保护登录信息") }
+        return SymmetricKey(data:output)
+    }
+    static func create(_ password:String, at file:URL, replacing old:Self?=nil) throws -> Self {
+        guard acceptsNewPassword(password) else {
+            throw SubmissionReadError("请设置至少 \(minimumPasswordLength) 个字符的 App 密码")
+        }
+        var bytes=[UInt8](repeating:0,count:16)
+        guard SecRandomCopyBytes(kSecRandomDefault,bytes.count,&bytes)==errSecSuccess else {
+            throw SubmissionReadError("无法设置 App 密码")
+        }
+        let salt=Data(bytes)
+        return Self(file:file,salt:salt,key:try derive(password,salt:salt),snapshot:old?.snapshot)
+    }
+    static func unlock(_ password:String, at file:URL) throws -> (Self, Accounts) {
+        let data=try Data(contentsOf:file)
+        guard data.starts(with:header),data.count>=header.count+16+28 else {
+            throw SubmissionReadError("本机账号文件格式异常，原文件已保留")
+        }
+        let salt=Data(data.dropFirst(header.count).prefix(16))
+        let vault=Self(file:file,salt:salt,key:try derive(password,salt:salt),snapshot:data)
+        do { return (vault,try vault.decode(data)) }
+        catch { throw SubmissionReadError("App 密码不正确或账号文件损坏，未改动原文件") }
+    }
+    private func decode(_ data:Data) throws -> Accounts {
+        let box=try AES.GCM.SealedBox(combined:data.dropFirst(Self.header.count+16))
+        let clear=try AES.GCM.open(box,using:key,authenticating:Self.header+salt)
+        return try JSONDecoder().decode(Accounts.self,from:clear)
+    }
+    private func checkCurrent() throws {
+        if let snapshot {
+            guard try Data(contentsOf:file)==snapshot else { throw SubmissionReadError("账号文件已更新，请重启 PaperDeck 后再试") }
+        } else if FileManager.default.fileExists(atPath:file.path) {
+            throw SubmissionReadError("已有加密账号，请先解锁，未覆盖原文件")
+        }
+    }
+    func saving(_ accounts:Accounts) throws -> Self {
+        let box=try AES.GCM.seal(JSONEncoder().encode(accounts),using:key,authenticating:Self.header+salt)
+        guard let combined=box.combined else { throw SubmissionReadError("加密失败，未保存") }
+        let bytes=Self.header+salt+combined
+        guard try decode(bytes)==accounts else { throw SubmissionReadError("加密核对失败，未保存") }
+        let fm=FileManager.default
+        let directory=file.deletingLastPathComponent()
+        try fm.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        let temp=directory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at:temp) }
+        guard fm.createFile(atPath:temp.path,contents:bytes,attributes:[.posixPermissions:0o600]),
+              try Data(contentsOf:temp)==bytes else { throw SubmissionReadError("未能写入本机账号，请检查磁盘空间和权限") }
+        try checkCurrent()
+        if snapshot == nil { try fm.moveItem(at:temp,to:file) }
+        else if rename(temp.path,file.path) != 0 { throw SubmissionReadError("未能更新本机账号，仍保留原文件") }
+        return Self(file:file,salt:salt,key:key,snapshot:bytes)
+    }
+    func remove() throws {
+        try checkCurrent()
+        if snapshot != nil { try FileManager.default.removeItem(at:file) }
+    }
+}

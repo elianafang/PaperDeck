@@ -1,0 +1,541 @@
+import AppKit
+
+@MainActor
+final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
+    @MainActor private final class Row {
+        let login: PortalLogin
+        let original: AccountSecret?
+        let fields=NSView()
+        let user = EntryField()
+        let password: PasswordEntry
+        let automatic = NSButton(checkboxWithTitle:"自动登录",target:nil,action:nil)
+        let remove = NSButton(title:"删除",target:nil,action:nil)
+        let title = NSTextField(labelWithString:"")
+        var deleting = false
+        var selected: Bool { automatic.state == .on }
+        var changed: Bool {
+            return deleting || user.stringValue != (original?.account ?? "") ||
+            !password.stringValue.utf8.elementsEqual((original?.password ?? "").utf8) ||
+            selected != (original == nil || login.enabled)
+        }
+        @MainActor init(_ login:PortalLogin, area:NSView, y:CGFloat, owner:Preferences) {
+            self.login=login
+            original=login.sessionAccount
+            let name=login.portal.rawValue
+            fields.frame=NSRect(x:0,y:y-2,width:412,height:63)
+            area.addSubview(fields)
+            password=PasswordEntry(name:name,y:2,area:fields)
+            title.frame=NSRect(x:0,y:y+67,width:215,height:22)
+            title.font = .boldSystemFont(ofSize:13)
+            automatic.frame=NSRect(x:235,y:y+66,width:100,height:25)
+            automatic.state = original == nil || login.enabled ? .on : .off
+            automatic.target=owner
+            automatic.action=#selector(Preferences.mark)
+            automatic.setAccessibilityLabel(name+" 自动登录")
+            remove.frame=NSRect(x:340,y:y+64,width:74,height:28)
+            remove.target=owner
+            remove.action=#selector(Preferences.toggleDeletion(_:))
+            remove.setAccessibilityLabel("删除 "+name+" 登录信息")
+            user.frame=NSRect(x:0,y:35,width:408,height:26)
+            user.placeholderString=name+" 账号或邮箱"
+            user.setAccessibilityLabel(name+" 账号")
+            user.stringValue=original?.account ?? ""
+            user.delegate=owner
+            password.stringValue=original?.password ?? ""
+            password.onEdit={ [weak owner] in owner?.mark() }
+            for view:NSView in [title,automatic,remove] { area.addSubview(view) }
+            fields.addSubview(user)
+            Editing.addPaste(user,to:fields)
+            update()
+        }
+        func update() {
+            remove.isHidden=original == nil
+            let state = deleting ? "待删除" : login.limited ? "官网限流" : changed ? "未保存" :
+                original == nil ? "未填写" : login.paused && selected ? "已保存 · 待验证" : "已保存"
+            title.stringValue=login.portal.rawValue+"   "+state
+            remove.title=deleting ? "撤销" : "删除"
+            automatic.isEnabled = !deleting
+            user.isEnabled = !deleting
+            password.active.isEnabled = !deleting
+            password.eye.isEnabled = !deleting
+        }
+        @MainActor func draft() throws -> AccountSecret? {
+            if deleting { return nil }
+            let name=user.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
+            if name.isEmpty && password.stringValue.isEmpty && original == nil { return nil }
+            guard !name.isEmpty && !password.stringValue.isEmpty else {
+                throw SubmissionReadError("请补全 "+login.portal.rawValue+" 账号和密码。要移除记录，请点「删除」。")
+            }
+            return AccountSecret(account:name,password:password.stringValue)
+        }
+    }
+
+    private final class AccountPanel:NSPanel {
+        var save: (() -> Void)?
+        override func performKeyEquivalent(with event:NSEvent) -> Bool {
+            if event.modifierFlags.intersection([.shift,.option,.command,.control]) == .command {
+                switch event.charactersIgnoringModifiers?.lowercased() {
+                case "s": save?(); return true
+                case "w": performClose(nil); return true
+                default: break
+                }
+            }
+            return super.performKeyEquivalent(with:event)
+        }
+    }
+    private let panel = AccountPanel(contentRect:.zero,styleMask:[.titled,.closable],backing:.buffered,defer:false)
+    private let hint = NSTextField(labelWithString:"")
+    private let intro = NSTextField(labelWithString:"")
+    private let guidance = NSTextField(labelWithString:"")
+    private let initialZone = ConferenceClock.normalized(UserDefaults.standard.string(forKey: ConferenceClock.key))
+    private let zonePicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private var selectedZone: String { zonePicker.selectedItem?.representedObject as? String ?? initialZone }
+    private let author = EntryField()
+    private var papers:()->[Correspondence.Item] = {[]}
+    private let ruleButton=NSButton(title:"自定义通讯规则",target:nil,action:nil)
+    private let ruleSummary=NSTextField(labelWithString:"")
+    private let initialName = AuthorRole.trackedNames
+    private var rows = [Row]()
+    private let review: PaperStore
+    private let ieee: IEEEStore
+    private static var current:Preferences?
+    private static var vault:AccountVault?
+    private static var opening=false
+    static var inUse:Bool { opening || current != nil }
+    private var initiallyRemembered=true
+    private var saving=false
+    private var finished=false
+    private var changeRequested=false
+    private let remember=NSButton(checkboxWithTitle:"用 App 密码加密保存，重启后仍可使用",target:nil,action:nil)
+    private let changeButton=NSButton(title:"修改密码",target:nil,action:nil)
+    private let storageHint=NSTextField(labelWithString:"")
+    private let save=NSButton(title:"保存",target:nil,action:nil)
+    private let cancel=NSButton(title:"取消",target:nil,action:nil)
+    private var dirty:Bool {
+        selectedZone != initialZone || author.stringValue != initialName || rows.contains { $0.changed } ||
+        (remember.state == .on) != initiallyRemembered || changeRequested
+    }
+    private init(_ review:PaperStore,_ ieee:IEEEStore) { self.review=review; self.ieee=ieee; super.init() }
+
+    // Only one unlock prompt per process. Cancelling leaves the file locked and untouched.
+    private static func unlock(_ review:PaperStore,_ ieee:IEEEStore) async -> Bool {
+        if vault != nil { return true }
+        let file=AccountVault.location
+        guard FileManager.default.fileExists(atPath:file.path) else { return true }
+        NSApp.activate(ignoringOtherApps:true)
+        guard let text=prompt(new:false) else { return false }
+        do {
+            let (key,accounts)=try await Task.detached(priority:.userInitiated) {
+                try AccountVault.unlock(text,at:file)
+            }.value
+            vault=key
+            review.login.restoreSession(accounts.review)
+            ieee.login.restoreSession(accounts.ieee)
+            return true
+        } catch {
+            NSAlert(error:error).runModal()
+            return false
+        }
+    }
+
+    static func startup(_ review:PaperStore,_ ieee:IEEEStore) {
+        guard !opening,current == nil else { return }
+        opening=true
+        Task { @MainActor in
+            defer { opening=false }
+            guard await unlock(review,ieee) else { return }
+            if review.login.enabled && !review.login.paused && !review.login.limited { review.refresh() }
+            if ieee.login.enabled && !ieee.login.paused && !ieee.login.limited { ieee.refresh() }
+        }
+    }
+
+    static func show(_ review:PaperStore,_ ieee:IEEEStore, papers:@escaping ()->[Correspondence.Item] = {[]}) {
+        NSApp.activate(ignoringOtherApps:true)
+        if let current { current.panel.makeKeyAndOrderFront(nil); return }
+        guard !opening else { return }
+        opening=true
+        Task { @MainActor in
+            defer { opening=false }
+            guard await unlock(review,ieee) else { return }
+            let prefs=Preferences(review,ieee)
+            prefs.papers=papers
+            current=prefs
+            prefs.present()
+        }
+    }
+
+    private static func prompt(new:Bool) -> String? {
+        let alert=NSAlert()
+        alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "解锁 PaperDeck 投稿账号"
+        alert.informativeText=new ? "至少 \(AccountVault.minimumPasswordLength) 个字符，建议使用更长的独立密码。请妥善保管，忘记后无法恢复已加密的账号。" :
+            "输入你为 PaperDeck 设置的 App 密码。本次运行期间只需解锁一次。"
+        let area=NSView(frame:NSRect(x:0,y:0,width:315,height:new ? 62 : 26))
+        let first=SecretField(frame:NSRect(x:0,y:new ? 34 : 0,width:315,height:26))
+        let again=SecretField(frame:NSRect(x:0,y:0,width:315,height:26))
+        first.placeholderString="PaperDeck 的 App 密码"
+        again.placeholderString="再次输入 App 密码"
+        area.addSubview(first)
+        if new { area.addSubview(again);first.nextKeyView=again }
+        defer { first.stringValue="";again.stringValue="" }
+        alert.accessoryView=area
+        alert.addButton(withTitle:new ? "确认" : "解锁")
+        alert.addButton(withTitle:"取消")
+        alert.window.initialFirstResponder=first
+        while alert.runModal() == .alertFirstButtonReturn {
+            if new && !AccountVault.acceptsNewPassword(first.stringValue) {
+                alert.informativeText="请设置至少 \(AccountVault.minimumPasswordLength) 个字符的 App 密码。"
+            } else if new && !first.stringValue.utf8.elementsEqual(again.stringValue.utf8) {
+                alert.informativeText="两次输入不一致，请重新输入。"
+            } else if !first.stringValue.isEmpty { return first.stringValue }
+            else { alert.informativeText="请输入 PaperDeck 的 App 密码。" }
+        }
+        return nil
+    }
+
+    private func present() {
+        let first = !UserDefaults.standard.bool(forKey:"accountSetup12")
+        let area=NSView(frame:NSRect(x:20,y:62,width:408,height:298))
+        let logins=[review.login,ieee.login]
+        remember.frame=NSRect(x:0,y:30,width:308,height:24)
+        initiallyRemembered = Self.vault != nil || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
+        remember.state=initiallyRemembered ? .on : .off
+        remember.target=self
+        remember.action=#selector(mark)
+        changeButton.frame=NSRect(x:307,y:27,width:104,height:28)
+        changeButton.target=self
+        changeButton.action=#selector(toggleChange)
+        storageHint.frame=NSRect(x:2,y:6,width:405,height:19)
+        storageHint.font = .systemFont(ofSize:11)
+        storageHint.textColor = .secondaryLabelColor
+        for view:NSView in [remember,changeButton,storageHint] { area.addSubview(view) }
+        author.stringValue=initialName
+        let label=NSTextField(labelWithString:"跟踪的作者姓名")
+        label.font = .boldSystemFont(ofSize:13)
+        label.frame=NSRect(x:0,y:375,width:115,height:21)
+        let aliases=NSTextField(labelWithString:"多个署名可用逗号分隔")
+        aliases.font = .systemFont(ofSize:11)
+        aliases.textColor = .secondaryLabelColor
+        aliases.frame=NSRect(x:119,y:376,width:275,height:18)
+        area.addSubview(label)
+        area.addSubview(aliases)
+        author.frame=NSRect(x:0,y:342,width:408,height:26)
+        author.placeholderString="请填写你的名字"
+        author.setAccessibilityLabel("跟踪的作者姓名")
+        author.delegate=self
+        area.addSubview(author)
+        Editing.addPaste(author,to:area)
+        ruleButton.target=self
+        ruleButton.action=#selector(editCorrespondence)
+        ruleButton.frame=NSRect(x:-6,y:298,width:148,height:34)
+        ruleButton.contentTintColor=NSColor(srgbRed:1,green:0.65,blue:0.78,alpha:1)
+        ruleSummary.font = .systemFont(ofSize:12)
+        ruleSummary.textColor = .secondaryLabelColor
+        ruleSummary.frame=NSRect(x:150,y:305,width:254,height:20)
+        area.addSubview(ruleButton)
+        area.addSubview(ruleSummary)
+        updateSummary()
+        area.frame.size.height += 103
+        let zoneLabel = NSTextField(labelWithString: "会议时区")
+        zoneLabel.font = .boldSystemFont(ofSize: 13)
+        zoneLabel.frame = NSRect(x: 0, y: 407, width: 102, height: 21)
+        zonePicker.frame = NSRect(x: 105, y: 403, width: 306, height: 30)
+        zonePicker.setAccessibilityLabel("会议时区")
+        zonePicker.toolTip = "用于 Rebuttal 和 Notification 时间。未注明时区的日程保留原日期。"
+        let menu = NSMenu()
+        for (index, choice) in ConferenceClock.choices.enumerated() {
+            if index == ConferenceClock.common.count { menu.addItem(.separator()) }
+            let item = menu.addItem(withTitle: choice.label, action: nil, keyEquivalent: "")
+            item.representedObject = choice.id
+        }
+        zonePicker.menu = menu
+        zonePicker.selectItem(at: zonePicker.indexOfItem(withRepresentedObject: initialZone))
+        zonePicker.target = self
+        zonePicker.action = #selector(mark)
+        area.addSubview(zoneLabel)
+        area.addSubview(zonePicker)
+        area.frame.size.height += 37
+        if first {
+            area.addSubview(SetupGuide(y:area.frame.height+2))
+            area.frame.size.height += 64
+        }
+        panel.title="PaperDeck · 首选项"
+        panel.appearance=NSAppearance(named:.darkAqua)
+        save.contentTintColor=NSColor(srgbRed:1,green:0.65,blue:0.78,alpha:1)
+        remember.contentTintColor=save.contentTintColor
+        panel.isReleasedWhenClosed=false
+        panel.hidesOnDeactivate=false
+        panel.save={ [weak self] in self?.saveChanges() }
+        panel.delegate=self
+        panel.setContentSize(NSSize(width:448,height:area.frame.maxY+60))
+        let root=panel.contentView!
+        root.addSubview(area)
+        intro.frame=NSRect(x:20,y:area.frame.maxY+29,width:408,height:20)
+        intro.font = .systemFont(ofSize:13,weight:.semibold)
+        guidance.frame=NSRect(x:20,y:area.frame.maxY+9,width:408,height:19)
+        guidance.font = .systemFont(ofSize:12)
+        guidance.textColor = .secondaryLabelColor
+        rows=logins.enumerated().map { i,login in
+            Row(login,area:area,y:i == 0 ? 199 : 90,owner:self)
+        }
+        for y:CGFloat in [70,187] {
+            let line=NSBox(frame:NSRect(x:0,y:y,width:408,height:1))
+            line.boxType = .separator
+            area.addSubview(line)
+        }
+        save.target=self;save.action=#selector(saveChanges)
+        save.frame=NSRect(x:344,y:16,width:90,height:32)
+        save.keyEquivalent="\r"
+        cancel.title=first ? "稍后设置" : "取消"
+        cancel.target=self;cancel.action=#selector(cancelChanges)
+        cancel.frame=NSRect(x:249,y:16,width:94,height:32)
+        cancel.keyEquivalent="\u{1b}"
+        hint.frame=NSRect(x:20,y:20,width:229,height:22)
+        hint.font = .systemFont(ofSize:12)
+        for view:NSView in [intro,guidance,hint,cancel,save] { root.addSubview(view) }
+        if Self.vault != nil {
+            for row in rows where row.original != nil { row.password.setVisible(true) }
+        }
+        panel.initialFirstResponder=author
+        mark()
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func updateSummary(){
+        let edits=Correspondence.edits
+        let n=papers().filter{$0.active && (edits[$0.id] ?? $0.detected)}.count
+        ruleSummary.stringValue="已选 \(n) 篇"
+    }
+    @objc private func editCorrespondence(){
+        guard !saving, panel.attachedSheet == nil else {return}
+        panel.makeFirstResponder(nil)
+        rows.forEach{$0.password.conceal()}
+        CorrespondenceSheet(papers()).present(on:panel){ [weak self] in
+            guard let self else { return }
+            self.updateSummary()
+            self.hint.stringValue=self.dirty ? "标记已保存 · 其他修改待保存" : "标记已保存 · 统计已更新"
+            self.hint.textColor = self.dirty ? .systemOrange : .systemGreen
+        }
+    }
+
+    private func finish() {
+        panel.makeFirstResponder(nil)
+        panel.orderOut(nil)
+        for row in rows { row.user.stringValue="";row.password.clear() }
+        rows.removeAll()
+        panel.delegate=nil
+        panel.save=nil
+        panel.close()
+        UserDefaults.standard.set(true,forKey:"accountSetup12")
+        if Self.current === self { Self.current=nil }
+    }
+    func controlTextDidChange(_ obj:Notification) { mark() }
+    @objc private func toggleChange() {
+        guard !saving else { return }
+        changeRequested.toggle()
+        mark()
+    }
+    @objc private func mark() {
+        guard !saving else { return }
+        rows.forEach { $0.update() }
+        intro.stringValue="按论文署名识别你的作者身份"
+        guidance.stringValue="会议时区和姓名可单独保存。只填用到的平台。"
+        if remember.state == .off { changeRequested=false }
+        changeButton.isHidden=Self.vault == nil || remember.state == .off
+        changeButton.title=changeRequested ? "取消修改" : "修改密码"
+        storageHint.stringValue=remember.state == .on ?
+            "保存在这台 Mac。每次重启 PaperDeck 后，用 App 密码解锁一次。" :
+            "仅在本次运行中记住密码，退出 PaperDeck 后清除。"
+        hint.textColor=dirty ? .systemOrange : .secondaryLabelColor
+        hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "勾选自动登录后，保存时尝试登录"
+    }
+
+    @objc private func toggleDeletion(_ sender:NSButton) {
+        guard !saving, let row=rows.first(where: { $0.remove === sender }) else { return }
+        panel.makeFirstResponder(nil)
+        row.password.conceal()
+        row.deleting.toggle()
+        mark()
+    }
+    func windowShouldClose(_ sender:NSWindow) -> Bool { cancelChanges(); return false }
+    @objc private func cancelChanges() {
+        guard !saving else { return }
+        panel.makeFirstResponder(nil)
+        if dirty {
+            let ask=NSAlert()
+            ask.messageText="要保存对首选项的修改吗？"
+            for label in ["保存","继续编辑","放弃修改"] { ask.addButton(withTitle:label) }
+            switch ask.runModal() {
+            case .alertFirstButtonReturn: saveChanges(); return
+            case .alertThirdButtonReturn: break
+            default: return
+            }
+        }
+        finish()
+    }
+
+    private func setBusy(_ value:Bool) {
+        saving=value
+        review.login.savingPreferences=value
+        ieee.login.savingPreferences=value
+        func setEnabled(_ view:NSView) {
+            for sub in view.subviews {
+                if let control=sub as? NSControl {
+                    if let label=control as? NSTextField, !label.isEditable { continue }
+                    control.isEnabled = !value
+                } else { setEnabled(sub) }
+            }
+        }
+        if let content=panel.contentView { setEnabled(content) }
+        panel.standardWindowButton(.closeButton)?.isEnabled = !value
+        save.title=value ? "保存中…" : "保存"
+        if !value { mark() }
+    }
+
+    @objc private func saveChanges() {
+        guard panel.attachedSheet == nil,!saving,!finished else { return }
+        panel.makeFirstResponder(nil)
+        do {
+            guard !review.refreshing && !ieee.refreshing else {
+                hint.stringValue="同步中，稍后可保存。内容已保留。"
+                return
+            }
+            author.stringValue=author.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
+            if !author.stringValue.isEmpty && AuthorRole.aliases(author.stringValue).isEmpty {
+                hint.stringValue="请填写有效的作者姓名"
+                panel.makeFirstResponder(author)
+                return
+            }
+            if (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
+                !changeRequested && (remember.state == .on) == initiallyRemembered {
+                setBusy(true)
+                saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)
+                return
+            }
+            let edits=try rows.map { try $0.draft() }
+            let accounts=AccountVault.Accounts(review:edits[0],ieee:edits[1])
+            let automatic=rows.map { $0.selected }
+            let removed=rows.filter { $0.deleting }.map { $0.login.portal.rawValue }
+            let old=Self.vault
+            let keep=remember.state == .on && !accounts.empty
+            if !removed.isEmpty || (old != nil && !keep) {
+                let ask=NSAlert()
+                ask.messageText=removed.isEmpty ? "改为仅本次运行使用？" : "删除 "+removed.joined(separator:" 和 ")+" 的登录信息？"
+                ask.informativeText=old != nil && !keep ? "保存后将移除本机加密文件，保留投稿记录。" : "将退出对应的 App 会话，保留投稿记录。"
+                ask.addButton(withTitle:"取消")
+                ask.addButton(withTitle:"确认")
+                guard ask.runModal() == .alertSecondButtonReturn else { return }
+            }
+            let rekey=keep && (old == nil || changeRequested)
+            let password=rekey ? Self.prompt(new:true) : nil
+            guard !rekey || password != nil else { return }
+            guard !review.refreshing && !ieee.refreshing else {
+                hint.stringValue="同步中，稍后可保存。内容已保留。"
+                hint.toolTip=hint.stringValue
+                return
+            }
+            setBusy(true)
+            hint.textColor = .secondaryLabelColor
+            hint.stringValue=keep ? "正在加密保存…" : "正在应用设置…"
+            let needsWrite=rekey || zip(rows,edits).contains { $0.original != $1 }
+            let file=AccountVault.location
+            Task { @MainActor in
+                do {
+                    let result = try await Task.detached(priority:.userInitiated) { () throws -> AccountVault? in
+                        if !keep { try old?.remove();return nil }
+                        let vault:AccountVault
+                        if let password { vault=try AccountVault.create(password,at:file,replacing:old) }
+                        else if let old { vault=old }
+                        else { throw SubmissionReadError("尚未设置 App 密码") }
+                        return needsWrite ? try vault.saving(accounts) : vault
+                    }.value
+                    Self.vault=result
+                    self.saved(edits,automatic:automatic)
+                } catch {
+                    self.setBusy(false)
+                    self.hint.textColor = .systemRed
+                    self.hint.stringValue="保存失败，填写内容已保留"
+                    NSAlert(error:error).runModal()
+                }
+            }
+        } catch { NSAlert(error:error).runModal() }
+    }
+    private func saved(_ edits:[AccountSecret?],automatic:[Bool],profileOnly:Bool=false) {
+        let changedZone = initialZone != selectedZone
+        if changedZone { UserDefaults.standard.set(selectedZone, forKey: ConferenceClock.key) }
+        let changedAuthor = AuthorRole.aliases(initialName) != AuthorRole.aliases(author.stringValue)
+        if changedAuthor { UserDefaults.standard.set(true,forKey:"authorIdentityChanged") }
+        UserDefaults.standard.set(author.stringValue,forKey:"authorNames")
+        if changedAuthor {
+            review.reassignAuthors()
+            ieee.reassignAuthors()
+            NotificationCenter.default.post(name:Notification.Name("PaperDeck.trackedNameChanged"),object:nil)
+        }
+        UserDefaults.standard.set(remember.state != .on, forKey:"sessionOnlyLogin")
+        UserDefaults.standard.set(true,forKey:"shownSetup")
+        review.login.savingPreferences=false
+        ieee.login.savingPreferences=false
+        var starting=false
+        for (i,row) in rows.enumerated() where !profileOnly {
+            let login=row.login
+            let record=edits[i]
+            let enabled=automatic[i] && record != nil
+            let changed=row.original != record
+            guard changed || (record != nil && enabled != login.enabled) else { continue }
+            login.apply(record,automatic:enabled)
+            let start=enabled && !login.limited
+            starting=starting || start
+            if changed {
+                if login.portal == .ieee { ieee.resetLogin(refreshAfter:start) }
+                else { review.resetLogin(refreshAfter:start) }
+            } else if start {
+                login.hide()
+                if login.portal == .ieee { ieee.refresh() } else { review.refresh() }
+            }
+        }
+        finished=true
+        hint.textColor = .systemGreen
+        let result = edits.allSatisfy { $0 == nil } ? "设置已保存" : Self.vault != nil ? "已加密保存" : "本次运行已生效"
+        hint.stringValue=profileOnly ? (changedZone ? "已保存 · 会议时区已更新" : "已保存 · 作者统计已更新") : result + (starting ? " · 正在登录" : "")
+        save.title="已保存"
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in self?.finish() }
+    }
+}
+
+// First-launch guidance lives in the preferences panel itself. The fields are
+// usable immediately, including when Reduce Motion is enabled.
+@MainActor
+private final class SetupGuide: NSView {
+    init(y:CGFloat) {
+        super.init(frame:NSRect(x:0,y:y,width:408,height:60))
+        let steps=[("person.crop.circle","1  填写姓名"),("key.fill","2  连接账号"),("arrow.triangle.2.circlepath","3  保存并同步")]
+        let motion = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        for (i,step) in steps.enumerated() {
+            let x=CGFloat(i)*139
+            let card=NSView(frame:NSRect(x:x,y:5,width:130,height:48))
+            card.wantsLayer=true
+            card.layer?.cornerRadius=10
+            card.layer?.backgroundColor=NSColor.systemPink.withAlphaComponent(0.12).cgColor
+            let icon=NSImageView(frame:NSRect(x:8,y:14,width:20,height:20))
+            icon.image=NSImage(systemSymbolName:step.0,accessibilityDescription:nil)
+            icon.contentTintColor = .systemPink
+            let text=NSTextField(labelWithString:step.1)
+            text.font = .systemFont(ofSize:12,weight:.medium)
+            text.frame=NSRect(x:32,y:14,width:98,height:19)
+            card.addSubview(icon)
+            card.addSubview(text)
+            addSubview(card)
+            if motion {
+                let fade=CABasicAnimation(keyPath:"opacity")
+                fade.fromValue=0.18
+                fade.toValue=1.0
+                fade.duration=0.48
+                fade.beginTime=CACurrentMediaTime()+0.2+0.48*Double(i)
+                fade.fillMode = .backwards
+                fade.timingFunction=CAMediaTimingFunction(name:.easeOut)
+                card.layer?.add(fade, forKey:"guide")
+            }
+        }
+    }
+    required init?(coder:NSCoder) { fatalError() }
+}

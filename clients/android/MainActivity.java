@@ -1,0 +1,182 @@
+package app.paperdeck.mobile;
+
+import android.app.*;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import android.net.Uri;
+import android.graphics.Color;
+import java.io.*;
+import java.util.UUID;
+import org.json.*;
+
+public final class MainActivity extends Activity {
+    static final String BASE="https://paperdeck.local/";
+    LinearLayout layout, bar;
+    FrameLayout background;
+    Automation automation;
+    WebView home, site;
+    Button read, reload;
+    TextView label;
+    String start, host;
+    int run;
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(Color.rgb(8,8,9));
+        layout.setFitsSystemWindows(true);
+        FrameLayout root=new FrameLayout(this);
+        background=new FrameLayout(this);
+        root.addView(background);root.addView(layout);
+        setContentView(root);
+        automation=new Automation(this);
+        home=browser();
+        home.addJavascriptInterface(automation.new Bridge(),"PaperDeck");
+        home.setWebChromeClient(new WebChromeClient());
+        home.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest r){
+                String url=r.getUrl().toString();
+                if(url.startsWith(BASE)){
+                    String file=url.substring(BASE.length());
+                    if(file.matches("[a-z0-9-]+\\.(html|js|css|png)"))try{
+                        String mime=file.endsWith("js")?"application/javascript":file.endsWith("css")?"text/css":file.endsWith("png")?"image/png":"text/html";
+                        return new WebResourceResponse(mime,"utf-8",getAssets().open("ui/"+file));
+                    }catch(IOException ignored){}
+                }
+                return new WebResourceResponse("text/plain","utf-8",null);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                String link=r.getUrl().toString();
+                if(r.isForMainFrame() && link.equals(BASE+"minimize"))moveTaskToBack(true);
+                if(r.isForMainFrame() && site==null && link.startsWith(BASE+"connect/")){
+                    String cmd=link.substring((BASE+"connect/").length());
+                    if(cmd.equals("feedback")){feedback();}
+                    else if(cmd.equals("questions")){
+                        String url="https://paperdeck-mac.vercel.app/#"+cmd;
+                        try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)));}
+                        catch(android.content.ActivityNotFoundException e){Toast.makeText(MainActivity.this,"请在浏览器中打开 "+url,Toast.LENGTH_LONG).show();}
+                    }else if(cmd.equals("openreview"))portal("https://openreview.net/");
+                    else if(cmd.equals("ieee"))portal("https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all");
+                    else if(cmd.matches("elsevier/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
+                        portal("https://track.authorhub.elsevier.com/?uuid="+cmd.substring(9));
+                }
+                return true;
+            }
+        });
+        layout.addView(home,new LinearLayout.LayoutParams(-1,0,1));home.loadUrl(BASE+"index.html");
+        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->onBackPressed());
+    }
+    WebView browser(){
+        WebView v=new WebView(this);
+        WebSettings s=v.getSettings();
+        s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setAllowContentAccess(false);s.setAllowFileAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setSupportMultipleWindows(true);
+        return v;
+    }
+    private Button action(String name,View.OnClickListener handler){
+        Button b=new Button(this);b.setText(name);b.setOnClickListener(handler);
+        bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));return b;
+    }
+    private boolean allowed(Uri u){
+        String h=u.getHost();
+        return "https".equals(u.getScheme()) && h!=null && u.getUserInfo()==null && (u.getPort()==-1 || u.getPort()==443)
+            && (host.equals(h) || (host.startsWith("ieee.") && h.matches("(.+\\.)?(ieee\\.org|researchexchange\\.com|scienceconnect\\.io)")));
+    }
+    private void feedback(){
+        final String url="https://paperdeck-mac.vercel.app/feedback/";
+        if(site!=null)return;
+        home.setVisibility(View.GONE);
+        bar=new LinearLayout(this);layout.addView(bar);
+        action("关闭反馈",v->dismiss());
+        label=new TextView(this);layout.addView(label);label.setVisibility(View.GONE);
+        // A fresh WebView, without the PaperDeck JS bridge.
+        site=browser();site.getSettings().setDomStorageEnabled(false);
+        site.setBackgroundColor(Color.rgb(21,19,22));
+        layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
+        site.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                return !url.equals(r.getUrl().toString());
+            }
+        });
+        site.loadUrl(url);
+    }
+    private void portal(String target){
+        if(automation.job!=null)automation.job.finish("offline",null);
+        start=target;host=Uri.parse(target).getHost();
+        home.setVisibility(View.GONE);bar=new LinearLayout(this);
+        layout.addView(bar);action("关闭",v->dismiss());
+        reload=action("返回列表",v->site.loadUrl(start));
+        read=action("读取投稿",v->begin());read.setEnabled(false);
+        label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
+        site=browser();layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
+        site.getSettings().setUseWideViewPort(true);site.getSettings().setLoadWithOverviewMode(true);
+        site.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                if(!r.isForMainFrame())return false;
+                if(allowed(r.getUrl()))return false;
+                toast("仅允许在官方页面登录");return true;
+            }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
+                if(v!=site)return;
+                run++;read.setText("读取投稿");read.setEnabled(false);reload.setEnabled(true);
+                label.setText(Uri.parse(url).getHost());
+            }
+            @Override public void onPageFinished(WebView v,String url){
+                if(v==site && reload.isEnabled())read.setEnabled(host.equals(Uri.parse(url).getHost()));
+            }
+        });
+        site.loadUrl(target);
+    }
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void stop(String err){
+        toast(err);read.setText("读取投稿");read.setEnabled(true);reload.setEnabled(true);
+    }
+    private void begin(){
+        try(InputStream stream=getAssets().open("reader.js"); ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n;
+            while((n=stream.read(buf))!=-1)bytes.write(buf,0,n);
+            read.setEnabled(false);reload.setEnabled(false);read.setText("读取中…");
+            poll(++run,bytes.toString("UTF-8").replace("__RUN_ID__",UUID.randomUUID().toString()),90);
+        }catch(IOException e){stop("无法打开读取工具");}
+    }
+    private void poll(int token,String script,int left){
+        if(site==null||token!=run)return;
+        Uri page=Uri.parse(site.getUrl());
+        if(!allowed(page)||!host.equals(page.getHost())||left==0){
+            stop("请先登录并等待投稿列表加载完成。");return;
+        }
+        site.evaluateJavascript(script,value->{
+            if(site==null||token!=run)return;
+            try{
+                Object result=new JSONArray("["+value+"]").get(0);
+                if("".equals(result)){site.postDelayed(()->poll(token,script,left-1),1000);return;}
+                JSONObject obj=new JSONObject((String)result);
+                if(obj.has("error")){stop(obj.getString("error"));return;}
+                String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
+                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":"Elsevier";
+                home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(name)+")",null);
+                dismiss();
+            }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}
+        });
+    }
+    private void dismiss(){
+        run++;WebView old=site;site=null;
+        layout.removeView(old);layout.removeView(bar);layout.removeView(label);
+        old.destroy();home.setVisibility(View.VISIBLE);
+    }
+    @Override public void onBackPressed(){
+        if(site!=null){if(site.canGoBack())site.goBack();else dismiss();}
+        else home.evaluateJavascript("if(document.querySelector('dialog[open]'))document.querySelector('dialog[open]').close();else location.href='"+BASE+"minimize';",null);
+    }
+    @Override protected void onResume(){
+        super.onResume();automation.foreground=true;automation.updates.resume();
+        home.evaluateJavascript("window.dispatchEvent(new Event('focus'))",null);
+    }
+    @Override protected void onPause(){automation.pause();CookieManager.getInstance().flush();super.onPause();}
+    @Override public void onDestroy(){if(site!=null)dismiss();layout.removeView(home);home.destroy();super.onDestroy();}
+}

@@ -1,0 +1,23 @@
+"""Package native-only automation. Reuse the exact credential guards from the Mac client."""
+from pathlib import Path
+import os
+def add(root,ui,out):
+    auto=root/'auto'
+    version=os.environ.get('PD_VERSION','1.2.12')
+    page=ui/'index.html'
+    page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script></head>'))
+    app=ui/'deck.js'
+    js=app.read_text().replace("window.receivePapers=payload=>", """window.applySyncedRows=rows=>save(Deck.merge(records,rows,true));
+window.receivePapers=(payload,name)=>""").replace("notice('已读取 '","window.manualSaved?.(name||data.rows[0]?.source,data.rows.length);notice('已读取 '")
+    app.write_text(js)
+    for filename in ('automation.js','automation.css'):
+        (ui/filename).write_text((auto/filename).read_text().replace('__VERSION__',version))
+    swift=(root.parent/'source/PortalLogin.swift').read_text()
+    classify=swift.split('static let classify = #"""')[1].split('"""#')[0]
+    validate=swift.split('static let validate = #"""')[1].split('static let fill =')[0].split('"""#')
+    validate=validate[0]+classify+validate[1].split('#"""')[1]
+    fill=swift.split('static let fill = #"""')[1].split('"""#')[0]
+    for part in ('probe','fill'):
+        js=(auto/(part+'.in.js')).read_text().replace('/*CLASSIFY*/',classify).replace('/*VALIDATE*/',validate).replace('/*FILL*/',fill)
+        (out/(part+'.js')).write_text(js)
+    (out/'update-public.pem').write_bytes((root/'tools/update-public.pem').read_bytes())

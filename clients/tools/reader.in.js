@@ -1,0 +1,47 @@
+(() => {
+  const fail = error => JSON.stringify({limited:/rate-limited/.test(error),retry:String(error).split('rate-limited:')[1]||'',error:/rate-limited/.test(error)?'平台暂时限流，请稍后再试。':error});
+  const pack = rows => JSON.stringify({rows});
+  try {
+    if(location.origin==='https://ieee.submission.researchexchange.com' && location.pathname.startsWith('/submission/dashboard')){
+      const result=/*IEEE*/;
+      if(result==='rate-limited')return fail(result);
+      if(!result || result.startsWith('filtered:'))return '';
+      return pack(JSON.parse(result).map(({title,number,publication,status,submittedAt,overview,authors,correspondingAuthors})=>
+        ({source:'IEEE',title,number,publication,status,submittedAt,authors,correspondingAuthors,
+          board:overview?.match(/^https:\/\/ieee\.submission\.researchexchange\.com\/submission\/submissionBoard\/([a-zA-Z0-9_-]+)\//)?.[1]})));
+    }
+    if(location.origin==='https://track.authorhub.elsevier.com'){
+      const result=/*Elsevier*/;
+      if(!result)return '';
+      const data=JSON.parse(result);
+      return data.error?fail(data.error):pack([{...data.paper,source:'Elsevier'}]);
+    }
+    if(location.origin!=='https://openreview.net')return fail('请先在官方页面登录，再返回投稿列表。');
+    const slot=Symbol.for('PaperDeck.refresh.'+'__RUN_ID__');
+    if(window[slot])return window[slot].result;
+    const job=window[slot]={result:''};
+    const venues=new Map();
+    for(const a of [location,...document.querySelectorAll('a[href]')]){
+      let url;try{url=new URL(a.href);}catch{continue;}
+      const id=url.searchParams.get('id');
+      if(url.origin!==location.origin||url.pathname!=='/group'||!id?.endsWith('/Authors'))continue;
+      const label=(a.textContent||'').trim().replace(/\s+Authors$/i,'') || id.split('/').slice(0,-1).join(' ');
+      venues.set(id,label.replace(/TheWebConf/gi,'WWW'));
+      if(a===location)break;
+    }
+    if(!venues.size)return fail('请先登录，再打开含有 Authors 的首页或作者控制台。');
+    async function readVenue(consoleID){
+      /*OpenReview*/
+    }
+    (async()=>{
+      const rows=[];
+      for(const [id,venue] of venues){
+        const data=JSON.parse(await readVenue(id));
+        if(data.error)return fail(data.error);
+        for(const paper of data.papers)rows.push({...paper,source:'OpenReview',console:id,venue});
+      }
+      return pack(rows);
+    })().then(result=>job.result=result).catch(()=>job.result=fail('读取失败，请检查登录状态。'));
+    return '';
+  }catch{return fail('请确认当前为官网的投稿列表。');}
+})()

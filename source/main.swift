@@ -1,0 +1,491 @@
+import AppKit
+import SwiftUI
+
+enum PaperStatus: String, Codable {
+    case pending, accepted, withdrawn, rejected, deskRejected
+
+    var label: String {
+        switch self {
+        case .pending: return "待定"
+        case .accepted: return "录用"
+        case .withdrawn: return "撤稿"
+        case .rejected: return "拒稿"
+        case .deskRejected: return "直接拒稿"
+        }
+    }
+}
+
+enum AuthorRole: String, Codable {
+    case first, second, corresponding, last
+
+    var marker: String {
+        switch self {
+        case .first: return "🔴"
+        case .second: return "🟡"
+        case .corresponding, .last: return "🟢"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .first: return "第一作者"
+        case .second: return "第二作者"
+        case .corresponding: return "通讯作者"
+        case .last: return "尾作者"
+        }
+    }
+
+    static var trackedNames: String {
+        UserDefaults.standard.string(forKey:"authorNames") ?? ""
+    }
+
+    static var secondAuthors: String {
+        let defaults=UserDefaults.standard
+        guard let privateRule=defaults.string(forKey:"legacyCorrespondenceRule"),
+              let owner=defaults.string(forKey:"legacyCorrespondenceOwner"),
+              !owner.isEmpty, !aliases(owner).isDisjoint(with:aliases(trackedNames))
+        else {return ""}
+        return privateRule
+    }
+
+    // Allow both surname-first and given-name-first spellings for two-part names.
+    static func ruleNames(_ list: String) -> Set<String> {
+        var names = aliases(list)
+        for item in list.components(separatedBy: CharacterSet(charactersIn:",，;；")) {
+            let parts = item.split(whereSeparator: { $0.isWhitespace })
+            if parts.count == 2 { names.insert(normalizedName(parts.reversed().joined())) }
+        }
+        names.remove("")
+        return names
+    }
+
+    static func aliases(_ names: String) -> Set<String> {
+        Set(names.components(separatedBy: CharacterSet(charactersIn:",，;；"))
+            .map(normalizedName).filter { !$0.isEmpty })
+    }
+
+    static func matches(_ name: String) -> Bool {
+        aliases(trackedNames).contains(normalizedName(name))
+    }
+
+    static func resolve(in authors: [String]?, complete: Bool = true, confirmedCorresponding: Bool?,
+                        previous: [AuthorRole] = [], previouslyInferred: Bool = false)
+        -> (roles: [AuthorRole], inferred: Bool) {
+        let knownAuthors = authors.flatMap { $0.isEmpty ? nil : $0 }
+        var roles = knownAuthors.map { positions(in: $0, complete: complete) }
+            ?? previous.filter { $0 != .corresponding }
+        let confirmed = confirmedCorresponding ?? (previous.contains(.corresponding) && !previouslyInferred)
+        let inferred = !confirmed && knownAuthors.map { names in
+            names.count > 1 && ruleNames(secondAuthors).contains(normalizedName(names[1])) &&
+                names.contains(where: matches)
+        } == true
+        if confirmed || inferred { roles.append(.corresponding) }
+        return (roles, inferred)
+    }
+
+    private static func normalizedName(_ name: String) -> String {
+        name.lowercased().filter(\.isLetter)
+    }
+
+    private static func positions(in authors: [String], complete: Bool) -> [AuthorRole] {
+        var roles: [AuthorRole] = []
+        if let first = authors.first, matches(first) { roles.append(.first) }
+        if authors.count > 1, matches(authors[1]) { roles.append(.second) }
+        if complete, let last = authors.last, matches(last) { roles.append(.last) }
+        return roles
+    }
+}
+
+// Previous snapshots contained only a role, without the names it was derived from.
+struct AuthorByline: Codable {
+    var names: [String]?
+    var corresponding: [String]?
+    var complete: Bool
+    var assignment: (roles: [AuthorRole], inferred: Bool) {
+        AuthorRole.resolve(in:names, complete:complete,
+                           confirmedCorresponding:corresponding?.contains(where: AuthorRole.matches))
+    }
+}
+
+protocol TrackedSubmission {
+    var byline: AuthorByline? { get set }
+    var authorRoles: [AuthorRole]? { get set }
+    var correspondingFromRule: Bool? { get set }
+}
+extension TrackedSubmission {
+    mutating func reassign() {
+        if let byline {
+            let result = byline.assignment
+            authorRoles = result.roles
+            correspondingFromRule = result.inferred ? true : nil
+        } else if UserDefaults.standard.bool(forKey:"authorIdentityChanged") {
+            authorRoles = nil
+            correspondingFromRule = nil
+        } else if correspondingFromRule == true {
+            // A migrated label without its byline is only evidence for its original rule.
+            let old = UserDefaults.standard.string(forKey:"legacyCorrespondenceRule") ?? ""
+            if old.isEmpty || AuthorRole.ruleNames(old) != AuthorRole.ruleNames(AuthorRole.secondAuthors) {
+                authorRoles?.removeAll { $0 == .corresponding }
+                correspondingFromRule = nil
+            }
+        }
+    }
+}
+
+struct Paper: Codable, TrackedSubmission {
+    var byline: AuthorByline? = nil
+    let number, title: String
+    let status: PaperStatus
+    let reviews: Int?
+    let averageRating: String?
+    var overallAssessments: [String]? = nil
+    var authorRoles: [AuthorRole]? = nil
+    var correspondingFromRule: Bool? = nil
+    var submittedAt: Double? = nil  // Unix seconds, when supplied by the portal
+}
+
+struct SubmissionCounts {
+    var pending = 0
+    var accepted = 0
+    var withdrawn = 0
+    var rejected = 0
+    var other = 0
+
+    var total: Int { pending + accepted + withdrawn + rejected + other }
+
+    static func from(_ statuses: [PaperStatus?]) -> Self {
+        var counts = Self()
+        for status in statuses {
+            switch status {
+            case .pending: counts.pending += 1
+            case .accepted: counts.accepted += 1
+            case .withdrawn: counts.withdrawn += 1
+            case .rejected, .deskRejected: counts.rejected += 1
+            case nil: counts.other += 1
+            }
+        }
+        return counts
+    }
+
+    static func + (lhs: Self, rhs: Self) -> Self {
+        Self(pending: lhs.pending + rhs.pending, accepted: lhs.accepted + rhs.accepted,
+             withdrawn: lhs.withdrawn + rhs.withdrawn, rejected: lhs.rejected + rhs.rejected,
+             other: lhs.other + rhs.other)
+    }
+}
+
+struct Venue: Codable {
+    let name, detail, console: String
+    let pending, withdrawn, rejected: Int
+    var accepted: Int? = nil
+    var papers: [Paper]? = nil
+    var statistics: SubmissionCounts {
+        if let papers { return .from(papers.map { Optional($0.status) }) }
+        return SubmissionCounts(pending: pending, accepted: accepted ?? 0, withdrawn: withdrawn, rejected: rejected)
+    }
+    var count: Int { statistics.total }
+    var displayName: String {
+        name.replacingOccurrences(of: "TheWebConf ", with: "WWW ", options: [.anchored, .caseInsensitive])
+    }
+    var isARR: Bool { console.hasPrefix("aclweb.org/ACL/ARR/") }
+    // https://aclrollingreview.org/reviewform#overall-assessment
+    var ratingMaximum: Int? { isARR ? 5 : nil }
+    // https://aclrollingreview.org/acguidelines#meta-review-form
+    var overallAssessmentMaximum: Int? { isARR ? 5 : nil }
+    var url: URL {
+        var page = URLComponents(string: "https://openreview.net/group")!
+        page.queryItems = [URLQueryItem(name: "id", value: console)]
+        return page.url!
+    }
+}
+
+struct Snapshot: Codable {
+    let date: String
+    var venues: [Venue]
+}
+
+let accent = Color(red: 1, green: 0.65, blue: 0.78)
+final class PaperPanelSizing: ObservableObject {
+    @Published var selectedRole: AuthorRole?
+    private var authorObserver: NSObjectProtocol?
+    init() {
+        authorObserver = NotificationCenter.default.addObserver(forName:Notification.Name("PaperDeck.trackedNameChanged"),
+            object:nil, queue:.main) { [weak self] _ in self?.selectedRole = nil }
+    }
+    deinit { if let authorObserver { NotificationCenter.default.removeObserver(authorObserver) } }
+    @Published var manual = UserDefaults.standard.bool(forKey: "manualPaperWidgetSize") {
+        didSet { UserDefaults.standard.set(manual, forKey: "manualPaperWidgetSize") }
+    }
+}
+
+final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    private let defaultWidth: CGFloat = 392
+    private let minimumWidth: CGFloat = 330
+    private let minimumManualHeight: CGFloat = 140
+    private let frameName = "PaperDeckWidget"
+    private var initialVisibleFrame: NSRect?
+    private let sizing = PaperPanelSizing()
+    private var conferenceStore: PaperStore?
+    private var journalStore: IEEEStore?
+    private var elsevierStore: ElsevierStore?
+    var window: NSWindow!
+    var tray: NSStatusItem!
+    @MainActor private lazy var updates = Updater()
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Editing.install()
+        let prefs=UserDefaults.standard
+        if prefs.string(forKey:"legacyCorrespondenceRule") != nil,
+           prefs.string(forKey:"legacyCorrespondenceOwner") == nil, !AuthorRole.trackedNames.isEmpty {
+            prefs.set(AuthorRole.trackedNames,forKey:"legacyCorrespondenceOwner")
+        }
+        let snapshot = Snapshot(date: "尚未同步", venues: [])
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: defaultWidth, height: 232),
+                          styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = "PaperDeck"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.minSize = NSSize(width: minimumWidth, height: 70)
+        window.delegate = self
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
+        let conferences = PaperStore(seed: snapshot)
+        let journals = IEEEStore()
+        let elsevier = ElsevierStore()
+        conferenceStore = conferences
+        journalStore = journals
+        elsevierStore = elsevier
+        let host = NSHostingView(rootView: PaperPanel(
+            store: conferences, ieee: journals, elsevier: elsevier, sizing: sizing, updates: updates,
+            onHeightChange: { [weak self] height in self?.fitHeight(height) },
+            onResize: { [weak self] size in self?.dragResize(to: size) },
+            onResizeEnd: { [weak self] in self?.saveSize() },
+            minimize: { [weak self] in self?.minimizePanel() }
+        ).environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "https" else { return .discarded }
+            NSWorkspace.shared.open(url)
+            return .handled
+        }).ignoresSafeArea())
+        host.sizingOptions = []
+        window.isMovableByWindowBackground = true
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        // Restore before enabling autosave, so a new frame never overwrites a saved position.
+        let restored = window.setFrameUsingName(frameName)
+        window.setFrameAutosaveName(frameName)
+        if !restored { initialVisibleFrame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame }
+        if sizing.manual {
+            applySize(window.frame.size)
+        } else {
+            fitHeight(232)
+        }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        if UserDefaults.standard.bool(forKey: "compactPaperTable") {
+            minimizePanel(restoring: true)
+        } else {
+            window.orderFrontRegardless()
+        }
+        tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
+            icon.size = NSSize(width: 18, height: 18)
+            icon.accessibilityDescription = window.title
+            tray.button?.image = icon
+        }
+        tray.button?.toolTip = window.title
+        let menu = NSMenu()
+        menu.addItem(withTitle: "显示 / 隐藏论文状态", action: #selector(toggle), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "恢复自动大小", action: #selector(restoreAutomaticSize), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "添加 Elsevier 投稿…", action: #selector(addElsevierSubmission), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "打开 OpenReview", action: #selector(openConference), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "首选项…", action: #selector(setup), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "打开 IEEE", action: #selector(openJournal), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "刷新会议和期刊", action: #selector(refreshSubmissions), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "PaperDeck 官网", action: #selector(website), keyEquivalent: "").target = self
+        updates.add(to: menu) { !Preferences.inUse && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !elsevier.refreshing }
+        menu.addItem(withTitle: "帮助", action: #selector(paperDeckHelp), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "反馈…", action: #selector(paperDeckFeedback), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 PaperDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        tray.menu = menu
+        DispatchQueue.main.async {
+            self.updates.start()
+            if !UserDefaults.standard.bool(forKey: "accountSetup12") {
+                self.setup()
+            } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
+                Preferences.startup(conferences,journals)
+            }
+            // SwiftUI can report several heights before the initial table settles.
+            if self.initialVisibleFrame != nil {
+                host.layoutSubtreeIfNeeded()
+                self.applySize(self.window.frame.size)
+                self.initialVisibleFrame = nil
+                self.saveSize()
+            }
+        }
+        if CommandLine.arguments.contains("--refresh-conferences") {
+            conferences.refresh()
+        } else if CommandLine.arguments.contains("--refresh-now") {
+            conferences.refresh()
+            journals.refresh()
+            elsevier.refresh()
+        }
+    }
+    @MainActor @objc private func website() { NSWorkspace.shared.open(Release.website) }
+
+    // Keep the table mounted and its autosaved frame independent of the borderless overview.
+    private var miniWindow: NSWindow?
+    private var visiblePanel: NSWindow { miniWindow ?? window }
+
+    @MainActor private func minimizePanel(restoring: Bool = false) {
+        guard miniWindow == nil, let conferenceStore, let journalStore, let elsevierStore else { return }
+        let miniSize = MiniPaperPanel.size(tracking: !elsevierStore.entries.isEmpty)
+        let overview = MiniPaperPanel(store: conferenceStore, ieee: journalStore, elsevier: elsevierStore,
+                                      sizing: sizing, updates: updates,
+                                      resize: { [weak self] size in
+                                          guard let self, let panel = self.miniWindow else { return }
+                                          self.placeMini(panel, size, at: NSPoint(x: panel.frame.minX, y: panel.frame.maxY))
+                                      },
+                                      restore: { [weak self] in self?.maximizePanel() })
+        let mini = NSWindow(contentRect: NSRect(origin: .zero, size: miniSize),
+                            styleMask: [.borderless], backing: .buffered, defer: false)
+        mini.isOpaque = false
+        mini.backgroundColor = .clear
+        mini.hasShadow = false
+        mini.isReleasedWhenClosed = false
+        mini.isMovableByWindowBackground = true
+        mini.collectionBehavior = window.collectionBehavior
+        mini.level = window.level
+        mini.title = window.title + " · 缩略总览"
+        let host = NSHostingView(rootView: overview)
+        host.sizingOptions = []
+        mini.contentView = host
+        let miniFrame = frameName + "Overview"
+        let previous = restoring && mini.setFrameUsingName(miniFrame)
+        let topLeft = previous ? NSPoint(x: mini.frame.minX, y: mini.frame.maxY)
+                               : NSPoint(x: window.frame.minX, y: window.frame.maxY)
+        mini.setFrameAutosaveName(miniFrame)
+        placeMini(mini, miniSize, at: topLeft)
+        miniWindow = mini
+        UserDefaults.standard.set(true, forKey: "compactPaperTable")
+        window.orderOut(nil)
+        mini.orderFrontRegardless()
+    }
+
+    @MainActor private func placeMini(_ panel: NSWindow, _ size: NSSize, at anchor: NSPoint) {
+        var frame = NSRect(x: anchor.x, y: anchor.y - size.height, width: size.width, height: size.height)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: anchor.x + 1, y: anchor.y - 1)) }
+        if let area = (screen ?? window.screen ?? NSScreen.main)?.visibleFrame {
+            frame.origin.x = max(area.minX, min(frame.minX, area.maxX - frame.width))
+            frame.origin.y = max(area.minY, min(frame.minY, area.maxY - frame.height))
+        }
+        panel.setFrame(frame, display: true)
+    }
+
+    @MainActor private func maximizePanel() {
+        guard let mini = miniWindow else { return }
+        let anchor = NSPoint(x: mini.frame.minX, y: mini.frame.maxY)
+        mini.orderOut(nil)
+        mini.setFrameAutosaveName("")
+        miniWindow = nil
+        UserDefaults.standard.set(false, forKey: "compactPaperTable")
+        window.setFrameTopLeftPoint(anchor)
+        applySize(window.frame.size)
+        window.orderFrontRegardless()
+        saveSize()
+    }
+
+    private func fitHeight(_ height: CGFloat) {
+        guard !sizing.manual, height > 0 else { return }
+        applySize(NSSize(width: defaultWidth, height: height))
+    }
+
+    private func dragResize(to size: NSSize) {
+        initialVisibleFrame = nil
+        if !sizing.manual { sizing.manual = true }
+        let old = window.frame
+        let visible = window.screen?.visibleFrame
+        let width = min(size.width, visible.map { $0.maxX - old.minX } ?? size.width)
+        let height = min(size.height, visible.map { old.maxY - $0.minY } ?? size.height)
+        applySize(NSSize(width: max(minimumWidth, width), height: max(minimumManualHeight, height)))
+    }
+
+    private func applySize(_ size: NSSize) {
+        let old = window.frame
+        var frame = NSRect(x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height)
+        if let screen = initialVisibleFrame ?? window.screen?.visibleFrame {
+            frame.size.width = min(frame.width, screen.width)
+            frame.size.height = min(frame.height, screen.height)
+            if initialVisibleFrame != nil {
+                frame.origin.x = (screen.midX - frame.width / 2).rounded()
+                frame.origin.y = (screen.midY - frame.height / 2).rounded()
+            }
+            frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
+            frame.origin.y = max(screen.minY, min(frame.minY, screen.maxY - frame.height))
+        }
+        if frame != old { window.setFrame(frame, display: true) }
+    }
+
+    private func saveSize() { window.saveFrame(usingName: frameName) }
+
+    func windowWillMove(_ notification: Notification) { initialVisibleFrame = nil }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        initialVisibleFrame = nil
+        sizing.manual = true
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard sizing.manual else { return frameSize }
+        return NSSize(width: max(minimumWidth, frameSize.width),
+                      height: max(minimumManualHeight, frameSize.height))
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) { saveSize() }
+
+    @objc private func restoreAutomaticSize() {
+        sizing.manual = false
+        fitHeight(window.frame.height)
+    }
+
+    @MainActor @objc private func paperDeckHelp() {
+        NSWorkspace.shared.open(URL(string: "https://paperdeck-mac.vercel.app/#questions")!)
+    }
+    @MainActor @objc private func paperDeckFeedback() {
+        FeedbackPanel.show()
+    }
+    @MainActor @objc private func openConference() { conferenceStore?.connect() }
+    @MainActor @objc private func setup() {
+        guard let conferenceStore,let journalStore else { return }
+        Preferences.show(conferenceStore,journalStore) { [weak self] in
+            let choices=UserDefaults.standard.dictionary(forKey:SubmissionIndex.choiceKey) as? [String:String] ?? [:]
+            return SubmissionIndex(venues:conferenceStore.snapshot.venues,
+                                   ieee:journalStore.snapshot?.manuscripts ?? [],
+                                   elsevier:self?.elsevierStore?.papers ?? [],choices:choices).checklist
+        }
+    }
+    @MainActor @objc private func openJournal() { journalStore?.connect() }
+    @MainActor @objc private func refreshSubmissions() {
+        if case .installing = updates.phase { return }
+        conferenceStore?.refresh()
+        journalStore?.refresh()
+    }
+
+    @MainActor @objc private func addElsevierSubmission() { elsevierStore?.addTrackingLink() }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        visiblePanel.orderFrontRegardless()
+        return true
+    }
+    @objc func toggle() {
+        if visiblePanel.isVisible { visiblePanel.orderOut(nil) } else { visiblePanel.orderFrontRegardless() }
+    }
+}
+
+let app = NSApplication.shared
+let delegate = PaperWidget()
+app.setActivationPolicy(.accessory)
+app.delegate = delegate
+app.run()

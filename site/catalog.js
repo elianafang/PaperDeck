@@ -1,0 +1,1 @@
+const packages = {"windows": {"version": "1.2.12", "url": "/releases/PaperDeck-1.2.12-windows-x64.zip", "sha256": "cf2cb1b83ed815eae2fbf61fb5196fd3deff5fb0ff719247cd59c64221a66817", "bytes": 457669}, "android": {"version": "1.2.12", "url": "/releases/PaperDeck-1.2.12-android.apk", "sha256": "bfb1c865e2fa68f13902268a6af73733dc986a75aecb332f40103de2846dfc29", "bytes": 173315}};

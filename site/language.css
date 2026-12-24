@@ -1,0 +1,65 @@
+.language{position:relative;display:inline-flex;align-items:center;gap:6px;color:#ddd}
+.language svg{position:absolute;left:0;pointer-events:none}
+.language select{appearance:none;background:transparent;border:0;color:inherit;padding:9px 16px 9px 24px;cursor:pointer;font:inherit;field-sizing:content}
+.language select option{color:#fff;background:#161616}
+.language:after{content:"";width:5px;height:5px;position:absolute;right:3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-4px;pointer-events:none}
+.language:hover{color:white}
+@media(max-width:900px){header nav{gap:16px}}
+@media(max-width:760px){
+  .language select{width:36px;color:transparent;padding:0;height:40px}
+  header nav{gap:12px}
+  header nav .nav-btn{display:none}
+}
+@media(max-width:520px){header nav a[href="#install"]{display:none}header nav .language select{width:36px}}
+@media(max-width:400px){header nav{gap:9px}header .brand{font-size:19px}header nav:has(a[href="#message"]) a[href="#message"]{display:none}}
+html:not(:lang(zh)) .intro h1{white-space:normal;overflow-wrap:anywhere;letter-spacing:-.04em;line-height:1.13;font-size:clamp(31px,4vw,56px)}
+html:lang(hi) .intro h1{letter-spacing:0;line-height:1.35}
+html:lang(hi) :is(.lead,.demo,button,.tour-copy,summary,h2){letter-spacing:normal;line-height:1.5}
+html:not(:lang(zh)) :is(.scene,.tour-copy,.intro,.guide,.faq-list,footer){min-width:0;overflow-wrap:anywhere;hyphens:auto}
+html:not(:lang(zh)) .scene{height:auto;min-height:570px;padding:32px 0 58px;grid-template-columns:100%}
+html:not(:lang(zh)) .caption{padding-inline:12px;text-align:center;letter-spacing:0}
+html:not(:lang(zh)) .demo :is(.bar,.health,.mini-nums,.group,.legend,.summary){flex-wrap:wrap;row-gap:2px}
+html:not(:lang(zh)) .demo .bar{justify-content:space-between}
+html:not(:lang(zh)) .demo :is(.legend,.summary){justify-content:flex-start;column-gap:8px}
+html:not(:lang(zh)) .demo .data{grid-template-columns:minmax(0,1fr) 13% 21% 21%;column-gap:1%}
+html:not(:lang(zh)) .demo :is(.data span,.score,.detail-head,.meta,.status,.demo-foot,.schedule,.group,.clear){white-space:normal;overflow-wrap:anywhere}
+html:not(:lang(zh)) .demo .peer{grid-template-columns:30px minmax(0,1fr) 104px 21%}
+html:not(:lang(zh)) .demo .editorial{grid-template-columns:minmax(0,1fr) 32%}
+html:not(:lang(zh)) .demo .health{gap:6px}
+html:not(:lang(zh)) :is(.ios-head,.permission,.privacy,.guide-action,.fake-action,.mock-head,.tour-top,.mock-confirm,.explorer-path,.ios-setting,.account-row,.tour-actions){white-space:normal;flex-wrap:wrap;row-gap:6px;max-width:100%}
+html:not(:lang(zh)) :is(.ios-head,.permission,.guide-panel,.fake-action,.privacy){font-size:12px;line-height:1.4}
+html:not(:lang(zh)) .ios-head b{flex:1;text-align:center}
+html:not(:lang(zh)) .permission button{white-space:normal}
+html:not(:lang(zh)) .tour-copy strong{letter-spacing:-.02em}
+html:not(:lang(zh)) .demo .data.labels{font-size:11px}
+@container(max-width:365px){
+  html:not(:lang(zh)) .demo:not(.is-mini) .bar{display:grid;grid-template-columns:1fr auto;gap:0 6px}
+  html:not(:lang(zh)) .demo:not(.is-mini) #refresh{grid-area:1/2;justify-self:end}
+  html:not(:lang(zh)) .demo #check-update{text-align:left}
+  html:not(:lang(zh)) .demo .data.labels{font-size:10px}
+  html:not(:lang(zh)) .demo .group{gap:4px}
+}
+@media(max-width:800px){
+  html:not(:lang(zh)) .intro h1{font-size:clamp(30px,7.7vw,52px)}
+  html:not(:lang(zh)) .scene{min-height:520px}
+}
+html:not(:lang(zh)) .demo #reset{white-space:nowrap;flex:none}
+html:not(:lang(zh)) .demo .data.labels span[data-symbol]::after{display:none;content:attr(data-symbol)}
+html:not(:lang(zh)) .demo-foot{flex-wrap:wrap}
+html:not(:lang(zh)) .demo-foot>div{min-width:0}
+html:not(:lang(zh)) .demo .demo-foot #reset{margin-left:auto}
+html:not(:lang(zh)) .demo #sync-times{line-height:1.55}
+html:not(:lang(zh)) .intro .primary{transition:transform .2s}
+@container(max-width:348px){
+  html:not(:lang(zh)) .demo .data{grid-template-columns:minmax(0,1fr) repeat(3,12%)}
+  html:not(:lang(zh)) .demo .data.labels span[data-symbol]{font-size:0}
+  html:not(:lang(zh)) .demo .data.labels span[data-symbol]::after{display:inline;font-size:13px}
+}
+@media(max-width:800px){
+  html:not(:lang(zh)) .hero .intro{padding-bottom:30px}
+  html:not(:lang(zh)) .intro .open-help:not([hidden]){display:block;margin-left:0}
+}
+
+@container (min-width:366px){
+ html:not(:lang(zh)) .demo #body-arr .peer{grid-template-columns:30px minmax(0,1fr) 190px 15%}
+}

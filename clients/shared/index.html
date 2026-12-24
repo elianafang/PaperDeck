@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN" data-platform="web">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080809">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PaperDeck">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="touch.png"><link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="deck.css"><script defer src="model.js"></script><script defer src="deck.js"></script>
+<title>PaperDeck</title>
+</head>
+<body>
+<header><div class="brand"><img src="icon.png" alt="">PaperDeck</div>
+<button id="more" aria-label="设置与备份" title="设置与备份"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+<button id="add" class="primary"><span>＋</span> 添加</button></header>
+<main>
+<form id="author-start" hidden>
+<label>跟踪的作者姓名<input name="author" placeholder="请填写你的名字" maxlength="260" autocomplete="name" required></label>
+<p>按论文署名识别作者身份，多个名字用逗号分隔。以后可在右上角「···」中修改。</p>
+<div class="actions"><button type="button" id="later">稍后设置</button><button class="primary">保存姓名</button></div>
+</form>
+<div class="heading"><h1>我的投稿</h1><button class="subtle" id="expand">全部展开</button></div>
+<div class="counts" id="counts" aria-label="按状态筛选"></div>
+<div id="roles" role="group" aria-label="按作者身份筛选"></div>
+<div id="notice" role="status"></div>
+<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="搜索标题、刊物或稿件编号" aria-label="搜索投稿" id="search"></div>
+<div id="list"></div>
+<section id="empty" hidden><div class="empty-art"><img alt="" src="icon.png"></div>
+<h2>从第一篇论文开始</h2><p id="empty-copy"></p>
+<button id="begin" class="primary">添加投稿</button></section>
+<section id="connections"><h2>投稿平台</h2><div id="sources"></div></section>
+<footer id="foot"></footer>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+<div class="modal-head"><h2 id="modal-title"></h2><button id="close" aria-label="关闭">×</button></div>
+<div id="view"></div><p id="error" role="alert"></p>
+</dialog>
+<template id="editor"><form id="form">
+<label>论文标题<input required name="title" maxlength="500" autocomplete="off"></label>
+<div class="pair"><label>投稿平台<select name="source"><option>OpenReview</option><option>IEEE</option><option>Elsevier</option><option>其他</option></select></label>
+<label>状态<select name="status"><option value="pending">待定</option><option value="accepted">录用</option><option value="rejected">拒稿</option><option value="withdrawn">撤稿</option></select></label></div>
+<div class="pair"><label>会议或期刊<input name="venue" maxlength="140" placeholder="如 CVPR 2027" required></label><label>稿件编号<input name="number" maxlength="80"></label></div>
+<div class="pair"><label>作者身份<select name="role"><option value="">自动识别</option><option>第一作者</option><option>第二作者</option><option>通讯作者</option><option>尾作者</option></select></label>
+<label>评分<input name="score" maxlength="60" placeholder="如 4.0 / 5"></label></div>
+<label>作者名单（可选）<textarea name="authorList" placeholder="按署名顺序每行填写一人，可补全平台缺少的名单"></textarea></label>
+<label>投稿日期<input type="date" name="date"></label>
+<label>备注<textarea name="note" maxlength="1500" placeholder="评审意见、返修或回复截止时间"></textarea></label>
+<div class="actions"><button type="button" class="danger" id="remove">删除</button><button type="submit" class="primary">保存</button></div></form></template>
+<template id="feedback-form"><iframe title="软件反馈" class="feedback-sheet" src="/feedback/"></iframe></template>
+<template id="prefs">
+<form id="settings">
+<label>会议时区<select name="conferenceZone" id="conference-zone"></select></label>
+<label>跟踪的作者姓名<input name="author" placeholder="请填写你的名字" autocomplete="name" maxlength="260"></label>
+<p>按论文署名填写，多个名字用逗号分隔。保存后重新统计，手动标记保持不变。</p>
+<button type="button" id="correspondence">自定义通讯规则 <span id="marked"></span></button>
+<button type="submit" class="primary wide">保存设置</button></form>
+<div class="divider"></div><h3>本机备份</h3><p>可在本应用的不同设备之间复制 JSON。备份包含论文和备注，请仅在可信设备间传递。</p>
+<textarea spellcheck="false" id="transfer" placeholder="粘贴 PaperDeck 备份" aria-label="备份内容"></textarea>
+<div class="actions"><button id="export">生成备份</button><button id="import">合并导入</button></div>
+<div class="divider"></div><button id="clear" class="danger">清空本机论文记录</button>
+<p id="about"></p>
+</template>
+<dialog id="correspondence-sheet" aria-labelledby="correspondence-title">
+<h3 id="correspondence-title">勾选你担任通讯作者的论文</h3>
+<input id="paper-query" type="search" placeholder="搜索标题、会议、期刊或稿号" aria-label="搜索论文" autofocus>
+<div class="mark-tools"><label><input id="paper-history" type="checkbox">显示历史投稿</label><span id="paper-count" aria-live="polite"></span></div>
+<div id="paper-options"></div>
+<div id="mark-error" role="alert"></div>
+<div class="mark-tools"><button id="paper-reset">恢复自动识别</button><button id="paper-cancel">取消</button><button class="primary" id="paper-save">保存标记</button></div>
+</dialog>
+</body></html>

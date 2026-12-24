@@ -1,0 +1,32 @@
+(() => {
+ const provider='__PROVIDER__';
+ if(window!==window.top||location.protocol!=='https:'||location.username||location.password||location.port)return 'manual';
+ const host=location.hostname,path=location.pathname;
+ const state=(()=>{/*CLASSIFY*/})();
+ if(state==='limit'||/^429\b/.test(document.body?.innerText||''))return 'limit';
+ if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';
+ const login=provider==='OpenReview' ? host==='openreview.net' && path==='/login' :
+             provider==='IEEE' && host==='services10.ieee.org' && path==='/idp/SSO.saml2';
+ if(login&&state==='form'){
+   return (()=>{/*VALIDATE*/
+     return 'credentials';
+   })();
+ }
+ if(provider==='OpenReview'&&host==='openreview.net'){
+   const nav=document.querySelector('nav');
+   if(nav?.querySelector('a[href^="/login"]')&&path==='/')return 'login';
+   if(path!=='/'&&nav?.querySelector('a[href="/activity"]')&&nav.querySelector('a[href="/tasks"]'))return 'home';
+   if(path==='/'&&[...document.querySelectorAll('a[href*="/group"]')].some(a=>{
+     try {return new URL(a.href).searchParams.get('id')?.endsWith('/Authors');}catch{return false;}
+   }))return 'read';
+ }
+ if(provider==='IEEE'){
+   if(host==='ieee.submission.researchexchange.com'&&path.startsWith('/submission/dashboard'))return 'read';
+   if(['ieee.org','www.ieee.org'].includes(host)&&path==='/profile/public/createwebaccount/showCreateAccount.html'){
+     const link=[...document.querySelectorAll('a')].find(a=>/^sign in(?:\s|$)/i.test(a.innerText.trim())&&a.getClientRects().length);
+     if(link&&!window.__pdOpenedLogin){window.__pdOpenedLogin=true;link.click();}
+   }
+ }
+ if(provider==='Elsevier'&&host==='track.authorhub.elsevier.com')return 'read';
+ return 'wait';
+})()

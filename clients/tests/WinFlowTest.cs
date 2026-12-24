@@ -1,0 +1,96 @@
+// Command/Sync from the production client, running against simulated WebView2 events.
+// Uses a throwaway fake credential store. This is not a DPAPI or Windows GUI test.
+using System;
+using System.Linq;
+using System.IO;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Security.Cryptography;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
+namespace System.Windows.Forms { enum DockStyle { Fill } }
+namespace Microsoft.Web.WebView2.Core {
+    class CoreWebView2WebMessageReceivedEventArgs { public string Source; public string TryGetWebMessageAsString()=>""; }
+    enum CoreWebView2WebErrorStatus { OperationCanceled }
+    class Arg {
+        public string Uri; public bool Cancel; public int HttpStatusCode=200,StatusCode=200;
+        public bool IsSuccess=true; public CoreWebView2WebErrorStatus WebErrorStatus;
+        public Arg Response=>this;public Arg Request=>this;public Arg Headers=>this;
+        public bool Contains(string name)=>true;
+        public string GetHeader(string name)=>"420";
+    }
+}
+namespace Microsoft.Web.WebView2.WinForms {
+    class WebView2 {
+        public static string scenario;
+        public static int submits;
+        public static string last;
+        public bool TabStop;
+        public System.Windows.Forms.DockStyle Dock;
+        public void SendToBack(){}
+        public void BringToFront(){}
+        public void Dispose(){}
+        public Task EnsureCoreWebView2Async(object e)=>Task.CompletedTask;
+        public WebView2 CoreWebView2=>this;
+        public event EventHandler<Arg> NavigationStarting,NavigationCompleted,WebResourceResponseReceived;
+        public string Source="https://paperdeck.local/index.html";
+        public void Navigate(string url){
+            var a=new Arg{Uri=url};
+            NavigationStarting?.Invoke(this,a);
+            Source=url;
+            NavigationCompleted?.Invoke(this,a);
+            if(scenario=="429")WebResourceResponseReceived?.Invoke(this,new Arg{Uri=url,StatusCode=429});
+        }
+        bool success;
+        public Task<string> ExecuteScriptAsync(string code){
+            string val="";
+            if(code.StartsWith("window.portableEvent")){last=code;return Task.FromResult("");}
+            if(code.Contains("const pack = rows"))val="{\"rows\":[]}";
+            else if(code.Contains("return 'sent'")){
+                if(!code.Contains("fixture-only"))throw new Exception("Missing simulated input");
+                submits++;success=true;
+                Navigate(Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
+                return Task.FromResult("\"sent\"");
+            }else if(scenario=="blocked")val="verify";
+            else if(scenario=="denied")val="denied";
+            else if(scenario=="attack"){Source="https://example.invalid/login";val="credentials";}
+            else if(scenario=="session"||success)val="read";
+            else if(Source=="https://openreview.net/")val="login";
+            else if(Source.StartsWith("https://ieee.submission.")){
+                Navigate("https://services10.ieee.org/idp/SSO.saml2");val="wait";
+            }else val="credentials";
+            return Task.FromResult(JsonSerializer.Serialize(val));
+        }
+    }
+}
+class SimJson {
+    public string Serialize(object o)=>JsonSerializer.Serialize(o);
+    public T Deserialize<T>(string s)=>JsonSerializer.Deserialize<T>(s);
+}
+sealed partial class PaperDeck {
+    const string Local="https://paperdeck.local/index.html";
+    readonly WebView2 home=new WebView2();
+    object env,popup;
+    List<WebView2> Controls=new List<WebView2>();
+    SimJson json=new SimJson();
+    bool IsDisposed=false;
+    string assets;
+    void Configure(WebView2 v){}
+    Task Update(bool b)=>Task.CompletedTask;
+    static async Task Main(string[] args){
+        var app=new PaperDeck{assets=args[0]};
+        Directory.CreateDirectory(DataRoot);
+        foreach(string name in new[]{"OpenReview","IEEE"}){
+            foreach(string mode in new[]{"fresh","session","blocked","denied","429","attack"}){
+                WebView2.scenario=mode;WebView2.submits=0;WebView2.last="";
+                await app.Sync(name);
+                string expect=mode=="429"?"limit":mode=="blocked"?"verify":mode=="denied"?"denied":mode=="attack"?"manual":"ok";
+                if(!WebView2.last.Contains("\"reason\":\""+expect+"\"")||
+                    (mode=="429"&&!WebView2.last.Contains("420000"))||WebView2.submits!=(mode=="fresh"?1:0))
+                     throw new Exception(name+" "+mode+" "+WebView2.last);
+                Console.WriteLine("Simulated WebView2 events PASS "+name+" "+mode);
+            }
+        }
+    }
+}
