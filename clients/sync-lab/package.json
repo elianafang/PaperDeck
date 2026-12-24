@@ -1,0 +1,1 @@
+{"name":"paperdeck-sync-lab","private":true,"dependencies":{"@noble/ciphers":"2.1.1"},"devDependencies":{"esbuild":"0.27.2"}}
