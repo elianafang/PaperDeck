@@ -57,6 +57,29 @@
  $('begin').onclick=accounts;
  $('begin').textContent='连接投稿账号';
  $('foot').textContent='也可在 Safari 中启用 PaperDeck 扩展，在已登录的投稿列表中点「导入当前列表」。返回这里后自动合并。';
+ // Use the same role indices as the widget digest. Deep links select, never toggle.
+ let pendingList;
+ function openList(){
+   if(!pendingList || document.querySelector('dialog[open]'))return;
+   const action=pendingList;
+   pendingList=undefined;
+   const role=['first','second','corresponding','last'].indexOf(action);
+   $('search').value='';
+   filter=action==='pending'?1:action==='accepted'?2:0;
+   compact=false;
+   roleFilter=role<0?'':Deck.roles[role];
+   folded=new Set();
+   normalFolds=new Set();
+   render();
+   window.scrollTo(0,0);
+ }
+ window.showWidgetList=action=>{
+   if(!['overview','pending','accepted','first','second','corresponding','last'].includes(action))return false;
+   pendingList=action;
+   openList();
+   return true;
+ };
+ document.addEventListener('close',openList,true);
  window.showSettings=()=>{if(!modal.open)$('more').click()};
  report();
 })();

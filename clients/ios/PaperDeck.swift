@@ -34,26 +34,33 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var background:WKWebView?
     private var running:Task<Void,Never>?
     private var ready=false, importing=false
-    private var request:String?
+    private var request:WidgetRoute?
     private var ticker:Timer?
     private let defaults=UserDefaults.standard
     private var allowedHome:URL {resources.appendingPathComponent("ui/index.html").standardizedFileURL}
     func route(_ url:URL?){
-        guard let url, url.scheme=="paperdeck", let host=url.host, ["settings","overview","refresh"].contains(host) else {return}
-        request=host
+        guard let url, let action=WidgetRoute(url:url) else {return}
+        request=action
         if ready {activate()}
     }
     func activate(){
-        guard ready,portal==nil,presentedViewController==nil,!importing,running==nil,
+        guard ready,portal==nil,presentedViewController==nil,!importing,
               view.window?.windowScene?.activationState == .foregroundActive else {return}
+        // A filter is local. It can open even while a foreground refresh is running.
+        if let action=request, action != .refresh, action != .settings {
+            request=nil
+            home.callAsyncJavaScript("return window.showWidgetList(action)",
+                arguments:["action":action.rawValue],in:nil,contentWorld:.page,completionHandler:nil)
+        }
+        guard running==nil else {return}
         importing=true
         Task {
             await clearSwitchedSessions()
             await consume()
             importing=false
-            let action=request;request=nil
-            if action=="settings"{home.evaluateJavaScript("window.showSettings()");return}
-            if action=="refresh" {start(true);return}
+            if request == .settings {request=nil;home.evaluateJavaScript("window.showSettings()");return}
+            if request == .refresh {request=nil;start(true);return}
+            if request != nil {activate();return}
             due()
         }
     }

@@ -29,7 +29,7 @@ struct OverviewView: View {
                 Text("PaperDeck").font(.headline.bold())
                 Spacer()
                 if !small {
-                    Link(destination:URL(string:"paperdeck://refresh")!) {
+                    Link(destination:WidgetRoute.refresh.url) {
                         Image(systemName:"arrow.clockwise").foregroundStyle(rose)
                     }.accessibilityLabel("打开并刷新")
                 }
@@ -37,17 +37,23 @@ struct OverviewView: View {
             HStack(alignment:.firstTextBaseline,spacing:6) {
                 Text("\(data.active)").font(.system(size:small ? 28:32,weight:.bold,design:.rounded)).foregroundStyle(rose)
                 Text("篇").font(.caption)
-                if !small { Spacer(); Text("在投 \(data.pending)   录用 \(data.accepted)").font(.subheadline.bold()) }
-            }
+                if !small {
+                    Spacer()
+                    Link("在投 \(data.pending)",destination:WidgetRoute.pending.url)
+                    Link("录用 \(data.accepted)",destination:WidgetRoute.accepted.url)
+                }
+            }.font(.subheadline.bold())
             if small {Text("在投 \(data.pending) · 录用 \(data.accepted)").font(.caption)}
             if !small {
-                HStack(spacing:10){
+                HStack(spacing:4){
                     ForEach(0..<4,id:\.self){ i in
                         if data.roles.indices.contains(i){
-                            HStack(spacing:3){
-                                Circle().fill([Color.red,.yellow,.green,.green][i]).frame(width:6,height:6)
-                                Text(["一作","二作","通讯","尾作"][i]+" \(data.roles[i])")
-                            }
+                            Link(destination:WidgetRoute.roles[i].url) {
+                                HStack(spacing:3){
+                                    Circle().fill([Color.red,.yellow,.green,.green][i]).frame(width:6,height:6)
+                                    Text(["一作","二作","通讯","尾作"][i]+" \(data.roles[i])")
+                                }.frame(maxWidth:.infinity,minHeight:22)
+                            }.accessibilityLabel(["第一作者","第二作者","通讯作者","尾作者"][i]+" \(data.roles[i]) 篇")
                         }
                     }
                 }.font(.caption)
@@ -65,7 +71,7 @@ struct OverviewView: View {
                 else if let t=data.updated.values.max(){Text("更新于"); Text(Date(timeIntervalSince1970:t/1000),style:.time)}
                 else {Text("打开连接投稿平台")}
             }.font(.caption2).foregroundStyle(.secondary)
-        }.privacySensitive().minimumScaleFactor(0.72).lineLimit(1)
+        }.tint(rose).privacySensitive().minimumScaleFactor(0.72).lineLimit(1)
         .containerBackground(for:.widget){Color(red:0.08,green:0.06,blue:0.08)}
         .environment(\.colorScheme,.dark)
         .widgetURL(URL(string:"paperdeck://overview"))
@@ -75,7 +81,7 @@ struct OverviewView: View {
 struct PaperDeckWidget: Widget {
     var body:some WidgetConfiguration {
         StaticConfiguration(kind:Digest.kind,provider:Provider()){ entry in OverviewView(item:entry) }
-            .configurationDisplayName("PaperDeck").description("查看投稿概况和最近刷新时间。")
+            .configurationDisplayName("PaperDeck").description("查看投稿概况，中号和大号可按状态或作者身份打开列表。")
             .supportedFamilies([.systemSmall,.systemMedium,.systemLarge])
     }
 }

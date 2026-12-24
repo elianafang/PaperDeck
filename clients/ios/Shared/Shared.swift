@@ -1,5 +1,17 @@
 import Foundation
 
+// Widget links contain only fixed actions, never author names, titles or account data.
+enum WidgetRoute: String, CaseIterable {
+    case overview, settings, refresh, pending, accepted, first, second, corresponding, last
+    static let roles: [WidgetRoute] = [.first, .second, .corresponding, .last]
+    var url: URL { URL(string:"paperdeck://"+rawValue)! }
+
+    init?(url:URL) {
+        guard let action=Self.allCases.first(where: { $0.url.absoluteString == url.absoluteString }) else { return nil }
+        self=action
+    }
+}
+
 struct Digest: Codable, Equatable {
     var active = 0
     var pending = 0
