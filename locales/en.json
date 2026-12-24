@@ -31,7 +31,7 @@
     "macOpen": "Open PaperDeck from Applications once. If macOS cannot verify it, confirm you trust the download, then look under System Settings → Privacy & Security → Security. Skip this if it opens normally.",
     "extension": "No. Mac version 1.2.0 and later uses separate in-app sessions for OpenReview and IEEE. You can remove the old extension.",
     "macLogin": "On Mac, click ↗ next to the platform to sign in. Refresh reuses the session. If it expires, sign in again via ↗.",
-    "privacy": "Mac can encrypt saved accounts locally with an app password of at least four characters. Only viewing or editing accounts requires it. Refresh never submits a saved password.",
+    "privacy": "Mac can encrypt saved accounts locally with an app password of at least four characters. Only viewing or editing accounts requires it. Refresh never submits a saved password. To change the app password, unlock your accounts in Preferences, select Change Password, enter the new password twice and select Save New Password. The change takes effect immediately.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",

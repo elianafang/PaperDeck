@@ -332,7 +332,7 @@ $('more').onclick=()=>{
     window.dispatchEvent(new Event('paperdeck-cleared'));
     done('本机论文记录已清空');
   });
-  $('about').textContent='PaperDeck 1.2.15 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.16 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>{if(!modal.open){draftIDs.clear();$('view').replaceChildren()}};

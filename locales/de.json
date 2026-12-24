@@ -31,7 +31,7 @@
     "macOpen": "PaperDeck einmal im Ordner Programme öffnen. Wenn macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Öffnen Sie dann Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit. Bei normalem Start entfällt dieser Schritt.",
     "extension": "Nein. Seit Mac-Version 1.2.0 nutzt die App getrennte Sitzungen für OpenReview und IEEE. Alte Erweiterungen können Sie entfernen.",
     "macLogin": "Klicken Sie auf dem Mac zur Anmeldung auf ↗. Die Sitzung wird zum Aktualisieren verwendet. Melden Sie sich nach Ablauf über ↗ erneut an.",
-    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Beim Aktualisieren werden keine gespeicherten Passwörter gesendet.",
+    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Beim Aktualisieren werden keine gespeicherten Passwörter gesendet. Um das App-Passwort zu ändern, entsperre deine Konten in den Einstellungen und wähle „Passwort ändern“. Gib das neue Passwort zweimal ein und speichere es. Es gilt sofort.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",

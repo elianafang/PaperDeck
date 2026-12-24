@@ -24,15 +24,15 @@
 
 ## Download
 
-[**v1.2.15**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.15) adds compact conference tables on Windows and a pinned summary on Android. Launch and refresh without an app password on all three platforms. [All releases](https://github.com/elianafang/PaperDeck/releases).
+[**v1.2.16**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.16) fixes the Mac app password dialog. After unlocking your accounts in Preferences, click **Change Password** to enter and confirm a new password. Saving it leaves other edits pending. [All releases](https://github.com/elianafang/PaperDeck/releases).
 
 | System | Package | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
 
 **In development · no public install yet**
 

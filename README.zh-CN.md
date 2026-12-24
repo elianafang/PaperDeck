@@ -24,15 +24,15 @@
 
 ## 下载安装
 
-[**v1.2.15**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.15) 为 Windows 带来紧凑会议表格，Android 上滑可查看缩略总览。三端启动和刷新都无需输入 App 密码。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.16**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.16) 修复了 Mac 版点「修改密码」不显示输入框的问题。在首选项解锁账号后，点「修改密码」即可输入并确认新密码。点「保存新密码」立即生效，其他编辑仍保留为草稿。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 

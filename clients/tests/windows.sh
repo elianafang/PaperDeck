@@ -7,8 +7,8 @@ run=$(mktemp -d "$stage/RUN.XXXX")
 refs=()
 for lib in "$DOTNET_ROOT"/packs/Microsoft.NETCore.App.Ref/*/ref/net8.0/*.dll;do refs+=("-r:$lib");done
 echo '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' >"$run/Test.runtimeconfig.json"
-for build in 1 2 3 4 5 6 7 8 9 10 11 12 13 14;do
- sed "s/int Build=14/int Build=$build/" "$stage/Publisher.cs" >"$run/TestPub.cs"
+for build in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15;do
+ sed "s/int Build=15/int Build=$build/" "$stage/Publisher.cs" >"$run/TestPub.cs"
  "$DOTNET_ROOT/dotnet" "$DOTNET_ROOT/sdk/8.0.428/Roslyn/bincore/csc.dll" -nologo -noconfig -nostdlib+ -out:"$run/Test.dll" "${refs[@]}" windows/Release.cs "$run/TestPub.cs" tests/WinUpdateTest.cs
- "$DOTNET_ROOT/dotnet" "$run/Test.dll" ../site/releases/PaperDeck-1.0.0-windows-x64.zip dist/PaperDeck-1.2.15-windows-x64.zip dist/windows.txt "$run/$build"
+ "$DOTNET_ROOT/dotnet" "$run/Test.dll" ../site/releases/PaperDeck-1.0.0-windows-x64.zip dist/PaperDeck-1.2.16-windows-x64.zip dist/windows.txt "$run/$build"
 done
