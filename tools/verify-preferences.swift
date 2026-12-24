@@ -70,7 +70,7 @@ import AppKit
         }
         func descendants(_ view:NSView)->[NSView] { [view]+view.subviews.flatMap{descendants($0)} }
         func drive(){
-            if done || pressingSubmit {return}
+            if done || pressingSubmit || phase==30 {return}
             if let sheet=NSApp.windows.first(where:{$0.title=="自定义通讯规则" && $0.isVisible}) {
                 guard [10,12,14].contains(phase),sheet.sheetParent != nil else{return}
                 let boxes=descendants(sheet.contentView!).compactMap{$0 as? NSButton}
@@ -233,6 +233,13 @@ import AppKit
                 phase=9;save.performClick(nil);return
             }
             if phase==0 {
+                guard let device=buttons.first(where:{$0.title=="钥匙串自动登录"}),
+                      device.isEnabled,device.state == .on,!MacAutoLogin.configured
+                else {finish(2,"Missing default or premature keychain use");return}
+                phase=30
+                device.performClick(nil)
+                phase=0
+                guard device.state == .off else {finish(2,"Cannot opt out");return}
                 guard zone=="AoE" else {finish(2,"default isn't AoE");return}
                 author.stringValue="Example Name"
                 u.stringValue=first.account;p.stringValue=first.password
@@ -241,6 +248,8 @@ import AppKit
                 save.performClick(nil)
                 save.performClick(nil)
             } else if phase==4 {
+                guard buttons.first(where:{$0.title=="钥匙串自动登录"})?.state == .off, !MacAutoLogin.configured else {finish(2,"Automatic login opt-out lost");return}
+                print("PASS automatic login preselected for new accounts, opt-out survives reopening")
                 guard author.stringValue=="Example Name",u.stringValue==first.account && p.stringValue==first.password && x.stringValue==second.account && y.stringValue==second.password else{finish(2,"lost edits");return}
                 p.stringValue=updated.password
                 phase=5

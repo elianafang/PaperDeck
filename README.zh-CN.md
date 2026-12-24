@@ -24,15 +24,15 @@
 
 ## 下载安装
 
-[**v1.2.17**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.17) 新增 Mac 钥匙串自动登录，已有会话优先复用。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.18**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.18) 首次设置 Mac 版时默认勾选钥匙串自动登录，已有账号保留原设置。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 
@@ -82,7 +82,7 @@
 
 在「首选项」里点「查看或修改账号」，解锁后勾选「钥匙串自动登录」和对应平台的「启动刷新」，再点「保存」。刷新优先复用会话。会话过期且 Mac 已解锁时，PaperDeck 会尝试自动登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
 
-查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。自动登录默认关闭。启用后，由钥匙串保护单独的自动登录密钥。更新后如无法访问密钥，请在首选项里解锁并重新保存。请妥善保管 App 密码。
+查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。首次设置时默认勾选「钥匙串自动登录」，已有账号保留原设置。启用后，由钥匙串保护单独的自动登录密钥。更新后如无法访问密钥，请在首选项里解锁并重新保存。请妥善保管 App 密码。
 
 </details>
 

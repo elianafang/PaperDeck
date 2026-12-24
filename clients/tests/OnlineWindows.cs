@@ -22,7 +22,7 @@ class Process:IDisposable{
             Console.WriteLine("Verified live archive and requested update helper");
         }else{
             var version=AssemblyName.GetAssemblyName(info.FileName).Version;
-            if(version!=Version.Parse("1.2.17.0"))throw new Exception("Wrong installed assembly: "+version);
+            if(version!=Version.Parse("1.2.18.0"))throw new Exception("Wrong installed assembly: "+version);
             Console.WriteLine("Installed Windows files v"+version+" and requested restart");
             File.WriteAllText(Path.Combine(info.WorkingDirectory,"restart-args"),info.Arguments);
         }
@@ -48,8 +48,8 @@ sealed partial class PaperDeck {
         var app=new PaperDeck();
         if(args.Length>0)await Cleanup(args);
         await app.Update(false);
-        if(Publisher.Build==15){
-            if(!app.result.Contains("1.2.17"))throw new Exception("No upgrade found");
+        if(Publisher.Build==16){
+            if(!app.result.Contains("1.2.18"))throw new Exception("No upgrade found");
             await app.Update(true);
             if(!app.closed)throw new Exception("No verified archive staged");
         }else if(!app.result.Contains("已是最新版"))throw new Exception("Client did not report latest");

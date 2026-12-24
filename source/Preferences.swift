@@ -112,7 +112,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let device=NSButton(checkboxWithTitle:"钥匙串自动登录",target:nil,action:nil)
     private let initialDevice=MacAutoLogin.configured
     private var useDevice:Bool { remember.state == .on && device.state == .on }
-    private var deviceChanged:Bool { useDevice != initialDevice }
+    private static let deviceChoice="keychainAutoLoginSelection"
+    private var initialSelection=false
+    private var deviceChanged:Bool { useDevice != initialSelection }
     nonisolated private static func updateDevice(_ accounts:AccountVault.Accounts, enabled:[Bool], vault:AccountVault?, requested:Bool) -> Bool {
         let selected=AccountVault.Accounts(review:requested && enabled[0] ? accounts.review:nil,
                                            ieee:requested && enabled[1] ? accounts.ieee:nil)
@@ -237,7 +239,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         remember.frame=NSRect(x:0,y:30,width:135,height:24)
         remember.toolTip="用 App 密码加密保存账号，关闭首选项后重新锁定。"
         device.frame=NSRect(x:137,y:30,width:161,height:24)
-        device.state=initialDevice ? .on : .off
+        // Previously saved accounts keep their original consent. Only new
+        // accounts start checked, and no key is created before an explicit save.
+        let previousChoice=UserDefaults.standard.object(forKey:Self.deviceChoice) as? Bool
+        initialSelection=initiallyRemembered && (previousChoice ?? (initialDevice || !protectedFile))
+        device.state=initialSelection ? .on : .off
         device.target=self
         device.action=#selector(mark)
         device.toolTip="只为勾选启动刷新的账号启用。Mac 解锁后，会话过期时自动登录。"
@@ -424,6 +430,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         rows.forEach { $0.update() }
         intro.stringValue="按论文署名识别你的作者身份"
         device.isEnabled=remember.state == .on
+        if !device.isEnabled { device.state = .off }
         guidance.stringValue=useDevice ? "优先复用会话，过期时通过本机钥匙串自动登录。" : "优先复用会话。可在账号设置中开启钥匙串自动登录。"
         if remember.state == .off {
             for row in rows {
@@ -435,7 +442,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         changeButton.isHidden=vault == nil || remember.state == .off
         storageHint.stringValue=remember.state == .on ?
-            (useDevice ? "仅对勾选「启动刷新」的账号生效。验证码需本人完成。" : "用 App 密码保护。查看或修改账号时才需解锁。") :
+            (useDevice ? "保存时将自动登录密钥存入本机钥匙串，仅用于勾选「启动刷新」的账号。" : "用 App 密码保护。查看或修改账号时才需解锁。") :
             "不保存账号或密码。可直接使用官网会话。"
         hint.textColor=dirty ? .systemOrange : .secondaryLabelColor
         hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "普通设置无需解锁账号"
@@ -509,11 +516,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let removed=rows.filter { $0.deleting }.map { $0.login.portal.rawValue }
             let old=vault
             let keep=remember.state == .on && !accounts.empty
-            let requested=useDevice && keep
-            if requested && !zip(edits,automatic).contains(where:{$0 != nil && $1}) {
-                hint.stringValue="请至少勾选一个账号的启动刷新"
-                return
-            }
+            let requested=useDevice && keep && zip(edits,automatic).contains(where:{$0 != nil && $1})
             if !removed.isEmpty || (!accounts.empty && !keep) || (old != nil && !keep) {
                 let ask=NSAlert()
                 ask.messageText=removed.isEmpty ? (old != nil ? "移除本机保存的账号？":"放弃保存填写的账号和密码？") : "删除 "+removed.joined(separator:" 和 ")+" 的登录信息？"
@@ -573,6 +576,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         if !profileOnly {
             UserDefaults.standard.set(remember.state != .on, forKey:"sessionOnlyLogin")
+            if deviceOK && (!useDevice || edits.contains(where:{$0 != nil})) {
+                UserDefaults.standard.set(useDevice,forKey:Self.deviceChoice)
+            }
         }
         UserDefaults.standard.set(true,forKey:"shownSetup")
         review.login.savingPreferences=false
