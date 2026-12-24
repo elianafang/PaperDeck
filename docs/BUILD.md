@@ -2,7 +2,7 @@
 
 Run commands from the repository root. Test builds can share application identifiers and storage with the official release. Use a separate user profile or a simulator with fictional records. Do not put credentials, backups, signing files or generated installers in Git.
 
-## Website and iOS web app
+## Website and legacy backup recovery
 
 Use Python 3.9+ and a recent Node.js runtime for tests. No npm installation is needed.
 
@@ -11,9 +11,9 @@ python3 -B tools/prepare-web.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Open the [Chinese demo](http://127.0.0.1:8000/zh/), [English demo](http://127.0.0.1:8000/en/) or [web app](http://127.0.0.1:8000/app/). The demo uses fictional data. The web app stores its own data in the current browser profile.
+Open the [Chinese demo](http://127.0.0.1:8000/zh/), [English demo](http://127.0.0.1:8000/en/) or [poster](http://127.0.0.1:8000/poster/). The demo uses fictional data. The /app/ route only recovers existing local backups. The video player streams from the official website.
 
-Edit the Chinese template in `site/index.html` and `site/app.js`, translations in `locales/`, and the portable interface in `clients/shared/`. Regenerate after edits. When changing the offline app, bump the cache key in `clients/shared/sw.js`. The demo links to official downloads. The local feedback form is disabled until the operator configures a public form ID in `site/feedback/form.js`.
+Edit the Chinese template in `site/index.html` and `site/app.js`, translations in `locales/`, and the portable interface in `clients/shared/`. Regenerate after edits. The demo links to official downloads. The local feedback form is disabled until the operator configures a public form ID in `site/feedback/form.js`.
 
 ## macOS
 
@@ -43,11 +43,15 @@ Outputs are in `clients/dist/`. Windows requires the full ZIP contents. Android 
 ## Experimental native iOS project
 
 ```sh
-python3 -B clients/tools/prepare.py ios clients/ios/DeckAssets
+python3 -B clients/ios/prepare.py
 open clients/ios/PaperDeck.xcodeproj
 ```
 
-Use full Xcode and the iOS SDK. Select your own development team and bundle identifier before running on a device. The published iOS client is the web app described above.
+Use full Xcode and the iOS SDK. Select your own development team and bundle identifier before running on a device. Use the same App Group across all three targets. The build preparation step generates Vault.swift and the Safari reader and icon from shared sources. For the simulator run `zsh clients/ios/simulator.zsh` with iOS 17+ installed. It creates or reuses a dedicated iPhone and launches the app. Test with an isolated account, check verification and rate limits, and verify that switching accounts clears the previous session.
+
+## WeChat Mini Program and sync experiment
+
+Import [clients/wechat](../clients/wechat) in WeChat DevTools in guest mode. The mini program works with local JSON snapshots. [Sync lab](../clients/sync-lab) runs offline and has no production service.
 
 ## Tests
 

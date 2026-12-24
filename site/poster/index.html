@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PaperDeck · 38 秒看懂论文投稿看板</title>
+<meta name="theme-color" content="#100c12">
+<meta name="description" content="一键刷新会议与期刊投稿进展，按作者身份筛选，展开查看评审分数。在线观看 PaperDeck 宣传片或直接下载。">
+<link rel="canonical" href="https://paperdeck.pilab.work/poster/">
+<meta property="og:title" content="PaperDeck · 投稿进展，一眼看清。">
+<meta property="og:description" content="38 秒了解开源论文投稿看板 · 观看视频或下载 PaperDeck">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://paperdeck.pilab.work/poster/">
+<meta property="og:image" content="https://paperdeck.pilab.work/poster/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/poster/poster.css">
+<script defer src="/release.js"></script><script defer src="/catalog.js"></script><script defer src="/poster/poster.js"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="defs"><defs>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6q0-3 2.7-1.5l13 7.4q2.6 1.5 0 3l-13 7.4Q5 22.4 5 19.4z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="paper" viewBox="0 0 48 48"><path d="M10 5h18l10 10v25a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM27 5v11h11M15 23h15M15 30h10"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+</defs></svg>
+<div class="sky" aria-hidden="true"><svg id="ribbon" preserveAspectRatio="none" viewBox="0 0 1400 800"></svg></div>
+<div class="page">
+<header>
+<a class="brand home" href="/"><img src="/mark.svg" width="40" height="40" alt="">PaperDeck</a>
+<nav><a class="home" href="/"><span data-t="home">访问官网</span><svg><use href="#up"/></svg></a>
+<a class="source-link" aria-label="GitHub · elianafang/PaperDeck" href="https://github.com/elianafang/PaperDeck" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 7 2 12l5 5m10-10 5 5-5 5M14 4l-4 16"/></svg><span>GitHub</span></a><button id="share"><svg viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3"/></svg><span data-t="share">分享</span></button></nav>
+</header>
+<main>
+<div class="lead">
+<p class="eyebrow"><i></i><span data-t="category">开源论文投稿看板</span></p>
+<h1><span data-t="title">投稿进展，</span><strong data-t="accent">一眼看清。</strong></h1>
+<p class="intro" data-t="intro">一键刷新会议和期刊的投稿进展，按作者身份筛选，查看评审分数。</p>
+<p class="availability">iOS 与微信小程序开发中</p>
+</div>
+<button type="button" id="art" class="watch" aria-label="播放宣传片">
+<span class="scene" aria-hidden="true">
+<span class="halo"></span>
+<span class="sheet ivory"><svg><use href="#paper"/></svg><span>CVPR 2027<small>OpenReview</small></span><b>↗</b></span>
+<span class="sheet ink"><svg><use href="#paper"/></svg><span>IEEE TMM<small>Under Review</small></span><b>↗</b></span>
+<span class="sheet rose"><svg><use href="#paper"/></svg><span>ACL ARR 2026<small>Overall Assessment</small></span><b>↗</b></span>
+<img src="/poster/cat.svg" alt="" class="cat" width="280" height="280">
+<i class="spark a"></i><i class="spark b"></i><i class="spark c"></i><i class="spark d"></i>
+</span></button>
+<div class="actions">
+<button class="watch primary"><svg><use href="#play"/></svg><span data-t="watch">观看视频</span><time datetime="PT38S">00:38</time></button>
+<div class="split">
+<a id="get" href="/#platforms"><svg><use href="#download"/></svg><span>直接下载</span></a>
+<button id="choose" aria-label="选择平台" aria-expanded="false" aria-controls="platforms"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="platforms" hidden>
+<a data-os="mac" download>macOS <small>ZIP</small></a>
+<a data-os="windows" download>Windows <small>x64 · ZIP</small></a>
+<a data-os="android" download>Android <small>APK</small></a>
+</div></div>
+</div>
+</main>
+<footer><div class="sources"><span>OpenReview</span><i></i><span>IEEE</span><i></i><span>Elsevier</span></div><a class="guide" href="/#install"><span data-t="guide">安装引导</span><svg><use href="#up"/></svg></a></footer>
+</div>
+<dialog aria-label="PaperDeck" id="cinema">
+<video controls playsinline preload="none"></video>
+<button id="close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+<a hidden id="fallback" data-t="open">打开视频</a>
+</dialog>
+<div id="notice" role="status"></div>
+</body></html>

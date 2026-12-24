@@ -63,3 +63,14 @@ html:not(:lang(zh)) .intro .primary{transition:transform .2s}
 @container (min-width:366px){
  html:not(:lang(zh)) .demo #body-arr .peer{grid-template-columns:30px minmax(0,1fr) 190px 15%}
 }
+header nav .promo-link{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+@media(max-width:960px){header nav .promo-link span{display:none}header nav .promo-link svg{width:21px;height:21px}}
+@media(max-width:590px){header nav a[href="#install"]{display:none}}
+@media(max-width:390px){header nav .promo-link svg{width:19px;height:19px}}
+@media(max-width:760px) and (min-width:360px){header nav .promo-link span{display:inline}}
+
+header nav .source-link,footer .source-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:36px}
+.source-link svg{color:#ffa1c8;flex-shrink:0}
+@media(max-width:1100px){header nav .source-link span{display:none}header nav .source-link{min-width:26px}}
+@media(max-width:500px){header nav .promo-link span{display:none}footer{flex-wrap:wrap;gap:12px}footer .source-link svg{display:none}}
+@media(max-width:340px){header nav{gap:6px}header .brand{font-size:17px}}

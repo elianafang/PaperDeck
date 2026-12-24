@@ -35,7 +35,7 @@
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
     "update": "Version 1.2.8 prüft beim Start und alle 12 Stunden auf Updates. Im Leerlauf prüft sie die Signatur, installiert das Update und startet neu. Per Rechtsklick abschaltbar. Danach Konten entsperren.",
-    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Die iOS-Web-App bietet manuelle Eingabe und den Import von Sicherungen. Geräte synchronisieren sich nicht.",
+    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben."
   },

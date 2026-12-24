@@ -3,7 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 -B tools/prepare-web.py
-python3 -B clients/tools/prepare.py ios clients/ios/DeckAssets
+python3 -B clients/ios/prepare.py
+node clients/tests/ios-ready.js
+node clients/tests/safari.cjs
+node clients/tests/wechat.cjs
 node tools/test-portal.js
 node clients/tools/test.js
 node clients/tests/schedule.js

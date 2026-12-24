@@ -35,7 +35,7 @@
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
     "update": "PaperDeck 1.2.8 checks at launch and every 12 hours while running. It verifies and installs updates when idle, then restarts. Right-click the update control to opt out. Unlock saved accounts after restart.",
-    "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. The iOS web app supports manual entry and backup import. Devices do not sync with each other.",
+    "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work."
   },

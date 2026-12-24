@@ -35,7 +35,7 @@
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
     "ieee": "Oui. PaperDeck sélectionne All pour la publication, le statut et le rôle. Si les filtres échouent, les données précédentes sont conservées.",
     "update": "La version 1.2.8 vérifie au démarrage puis toutes les 12 h. Au repos, elle vérifie la signature, installe et redémarre. Un clic droit permet de désactiver cette option. Déverrouillez vos comptes après le redémarrage.",
-    "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur iOS, saisissez vos articles ou importez une sauvegarde. Les appareils ne se synchronisent pas.",
+    "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci."
   },

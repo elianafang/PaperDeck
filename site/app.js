@@ -280,7 +280,6 @@ const installGuide = (() => {
   const mac = {title:title.textContent, brief:brief.textContent,
     steps:[...el('tour-steps').children], scenes:[...stage.querySelectorAll('.tour-scene')]};
   const icon = '<img src="/mark.svg" width="36" height="36" alt="">';
-  const share = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9H4v13h16V9h-4M12 15V2m-4 4 4-4 4 4"/></svg>';
   const action = (label,content=label) => '<button type="button" class="guide-action" aria-label="模拟点击'+label+'">'+content+'<i class="pointer" aria-hidden="true"></i></button>';
   const brand = '<div class="guide-brand">'+icon+'<strong>PaperDeck</strong></div>';
   const archive = '<span class="archive-icon" aria-hidden="true">ZIP</span>';
@@ -308,18 +307,6 @@ const installGuide = (() => {
         ['按系统提示安装','若系统询问安装来源，请先核对来源与应用名称，确认可信后再点「安装」。','若提示存在风险或设备策略禁止安装，请停止。',
           '<div class="guide-panel android-install">'+brand+'<p>要安装此应用吗？</p><div class="install-choice"><span>取消</span>'+action('安装')+'</div></div>'],
         ['填写姓名并连接账号','首次打开时填写论文署名，点「保存姓名」。在投稿平台旁点「设置」，填写账号后点「保存并登录」。','以后点右上角的「···」可修改姓名，多个名字用逗号分隔。',login]
-      ]
-    },
-    ios:{
-      title:'把 PaperDeck 添加到 iPhone 主屏幕',
-      brief:'iOS 版是网页 App。用 Safari 打开 PaperDeck 网页 App，再通过分享菜单把它添加到主屏幕。',
-      steps:[
-        ['在 Safari 中打开网页 App','在 Safari 中打开本站，选择 iOS，点「打开网页 App」。进入投稿列表后点分享图标。','部分布局需要先点「更多」，再选「分享」。',
-          '<div class="guide-panel safari-panel">'+brand+'<div class="safari-papers">我的投稿</div><div class="address-strip">paperdeck-mac.vercel.app/app/</div><div class="safari-tools"><span>‹</span><span>›</span>'+action('分享',share)+'<span>▢</span></div></div>'],
-        ['选择「添加到主屏幕」','在分享菜单中向上滑动，轻点「添加到主屏幕」。','如果没有看到该选项，可在菜单底部的「编辑操作」中添加。',
-          '<div class="guide-panel share-sheet"><div class="handle"></div>'+brand+'<div class="share-items"><span>拷贝</span>'+action('添加到主屏幕','添加到主屏幕<span class="add-tile">+</span>')+'</div></div>'],
-        ['确认添加','如果看到「作为网页 App 打开」，将它打开，再轻点「添加」。','从主屏幕打开 PaperDeck，填写论文署名并点「保存姓名」。以后可点右上角的「···」修改。',
-          '<div class="guide-panel ios-add"><div class="ios-head"><span>取消</span><b>添加到主屏幕</b>'+action('添加')+'</div>'+brand+'<div class="ios-setting">作为网页 App 打开<i></i></div></div>']
       ]
     }
   };
@@ -414,7 +401,7 @@ const installGuide = (() => {
     if(active<current.steps.length-1)show(active+1);
     else {
       button.dataset.initial=button.innerHTML;
-      button.textContent=tour.dataset.platform==='ios'?'已添加 ✓':'已连接 ✓';
+      button.textContent='已连接 ✓';
       button.disabled=true;
       next.focus({preventScroll:true});
     }
@@ -488,34 +475,33 @@ if ('IntersectionObserver' in window) {
   const profiles = {
     mac:{...release,url:macHref,name:'macOS 15+',label:'Mac',hint:'Apple 芯片与 Intel 通用 · ZIP'},
     windows:{...packages.windows,name:'Windows 10 / 11',label:'Windows',hint:'x64 · 便携版 ZIP'},
-    android:{...packages.android,name:'Android 8.0+',label:'Android',hint:'通用安装包 · APK'},
-    ios:{version:'1.2.12',name:'iOS · 网页 App',label:'iPhone',url:'/app/',hint:'Safari 添加到主屏幕 · 仅手动记录与备份导入'}
+    android:{...packages.android,name:'Android 8.0+',label:'Android',hint:'通用安装包 · APK'}
   };
   const detected=detectPlatform(navigator);
   function choose(os){
+    if(!Object.prototype.hasOwnProperty.call(profiles,os))os='';
     el('choose-guide').hidden=!!os;
     el('device-guide').hidden=!os;
     if(!os){
       document.body.dataset.os='unknown';
       for(const a of links){a.href='#platforms';a.removeAttribute('download');a.setAttribute('aria-label','选择下载平台');}
       links[1].textContent='选择平台';
-      document.querySelector('.intro .hint').textContent='未识别当前设备，请手动选择平台。';
+      document.querySelector('.intro .hint').textContent='请选择要下载的版本。';
       return;
     }
-    const p=profiles[os],mac=os==='mac',ios=os==='ios';
+    const p=profiles[os],mac=os==='mac';
     document.body.dataset.os=os;
     picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.device===os)));
     el('system-name').textContent=p.name;
     document.querySelector('.platform b').textContent='v'+p.version+' Beta';
-    const hint=p.hint+(ios?'':' · '+(p.bytes/1e6).toFixed(2)+' MB');
+    const hint=p.hint+' · '+(p.bytes/1e6).toFixed(2)+' MB';
     document.querySelector('.intro .hint').textContent=hint;
     document.querySelector('.open-help').hidden=!mac;
     installGuide.select(os);
     links.forEach((a,i)=>{
-      a.href=ios?p.url:new URL(p.url,'https://paperdeck-mac.vercel.app/').href;a.toggleAttribute('download',!ios);
-      if(ios)a.textContent=i===0?'打开 App':'打开网页 App ↗';
-      else a.replaceChildren(...initial[i].cloneNode(true).childNodes);
-      a.setAttribute('aria-label',ios?'打开 iOS 网页 App':'Download · '+p.label);
+      a.href=new URL(p.url,'https://paperdeck.pilab.work/').href;a.setAttribute('download','');
+      a.replaceChildren(...initial[i].cloneNode(true).childNodes);
+      a.setAttribute('aria-label','Download · '+p.label);
     });
   }
   picker.hidden=false;

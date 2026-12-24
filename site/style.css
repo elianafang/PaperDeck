@@ -250,7 +250,7 @@ body:has(#questions:target) .faq-link,body:has(#install:target) nav a[href="#ins
 
 /* Platform selector */
 #platforms[hidden],.open-help[hidden]{display:none!important}
-#platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(100%,420px);margin:0 0 20px;scroll-margin:80px}
+#platforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(100%,420px);margin:0 0 20px;scroll-margin:80px}
 #platforms button{position:relative;border-radius:13px;display:grid;justify-items:center;align-content:center;gap:8px;height:80px;color:#a2a2aa;font-size:13px;font-weight:550;background:#0d0d0f;border:1px solid #242426;transition:background .15s,border-color .15s}
 #platforms button:hover{color:#fff;border-color:var(--rose-line)}
 #platforms button[aria-pressed=true]{border-color:var(--rose);color:var(--rose-light);background:var(--rose-tint)}
@@ -476,3 +476,6 @@ body[data-os=unknown] .platform i,body[data-os=unknown] .platform b{display:none
  .demo #body-arr .score{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:4px}
  .demo #body-arr .score small{margin:0}
 }
+
+.intro .roadmap,.roadmap{font-size:13px;line-height:1.5;color:#d9b9c7;margin:10px 0 0}
+.roadmap:before,.availability:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff92bd;vertical-align:2px;margin-right:8px}

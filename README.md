@@ -4,8 +4,9 @@
 <h1 align="center">PaperDeck</h1>
 <p align="center">Track conference and journal submissions in one place.</p>
 <p align="center">
-  <a href="https://paperdeck-mac.vercel.app/en/">Interactive demo</a> ·
+  <a href="https://paperdeck.pilab.work/en/">Interactive demo</a> ·
   <a href="https://github.com/elianafang/PaperDeck/releases">Downloads</a> ·
+  <a href="https://paperdeck.pilab.work/poster/?lang=en">Watch the video</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="docs/BUILD.md">Build from source</a>
 </p>
@@ -18,12 +19,13 @@ PaperDeck brings your review scores, author roles, decisions and upcoming deadli
 
 | Platform | Install | Coverage |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.12/PaperDeck-1.2.12-mac.zip) | Resizable desktop widget, compact view and portal refresh |
-| Windows 10/11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.12/PaperDeck-1.2.12-windows-x64.zip) | Extract the entire folder. Requires .NET Framework 4.8 and WebView2 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.12/PaperDeck-1.2.12-android.apk) | Android System WebView and refresh while active |
-| iPhone / iPad | [Open the web app](https://paperdeck-mac.vercel.app/app/) | Manual entry and backup import. In Safari, use Share → Add to Home Screen |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-mac.zip) | Resizable desktop widget, compact view and portal refresh |
+| Windows 10/11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-windows-x64.zip) | Extract the entire folder. Requires .NET Framework 4.8 and WebView2 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-android.apk) | Android System WebView and refresh while active |
+| iPhone / iPad | [Native project](clients/ios) · in development | App, Safari extension and Home Screen widget. Simulator validation pending |
+| WeChat Mini Program | [Source](clients/wechat) · in development | Import a local snapshot to browse, filter and mark submissions |
 
-The macOS beta is not notarized by Apple. The Windows executables do not have an Authenticode signature. Check the [release checksums](https://github.com/elianafang/PaperDeck/releases/download/v1.2.12/SHA256SUMS) before installing.
+The macOS beta is not notarized by Apple. The Windows executables do not have an Authenticode signature. Check the [release checksums](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/SHA256SUMS) before installing.
 
 1. Enter your publishing name. Add spelling variants separated by commas.
 2. Connect OpenReview or IEEE on a supported client. Use a tracking link for Elsevier. Complete any verification on the official site.
@@ -35,7 +37,11 @@ The macOS beta is not notarized by Apple. The Windows executables do not have an
 - **Journals.** View IEEE and Elsevier status and manuscript numbers. Narrow layouts hide long journal names.
 - **Resubmissions.** Keep rejected and withdrawn attempts in the history without double-counting them in active totals.
 
-Features and authentication flows vary by platform. The public iOS release is a web app. The native iOS project is experimental. Check official calls and submission portals for deadlines and final decisions.
+The old iOS web app has been retired. Existing users can [recover local backups](https://paperdeck.pilab.work/app/) from the original browser profile. The iOS and WeChat projects have no public install yet. Check official calls and submission portals for deadlines and final decisions.
+
+## Moving between devices
+
+On macOS, open the menu bar cat and export a portable backup. Windows and Android can import the JSON from settings. Backups contain manuscript details and may contain notes. Keep them private. [Encrypted transfer](clients/sync-lab) is an offline experiment with fictional data.
 
 ## Privacy and development
 

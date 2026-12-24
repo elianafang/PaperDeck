@@ -1,6 +1,6 @@
 <p align="center"><img src="brand/PaperDeck.svg" width="88" alt="PaperDeck 小猫"></p>
 <h1 align="center">PaperDeck 论文投稿看板</h1>
-<p align="center"><a href="https://paperdeck-mac.vercel.app/zh/">官网与交互演示</a> · <a href="https://github.com/elianafang/PaperDeck/releases">下载</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://paperdeck.pilab.work/zh/">官网与交互演示</a> · <a href="https://github.com/elianafang/PaperDeck/releases">下载</a> · <a href="https://paperdeck.pilab.work/poster/?lang=zh">观看宣传片</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/preview.png" width="500" alt="使用示例数据展示会议、期刊和作者筛选"></p>
 
@@ -11,7 +11,10 @@
 | macOS 15 及以上 | 下载通用版 ZIP，解压并将 PaperDeck 拖入「应用程序」。支持 Apple 芯片和 Intel，可自由调整窗口及缩略总览。 |
 | Windows 10 / 11 | 下载 x64 ZIP，完整解压后运行 PaperDeck.exe。需要 .NET Framework 4.8 和 WebView2。 |
 | Android 8 及以上 | 下载 APK，按系统提示安装。需要 Android System WebView。 |
-| iOS / iPadOS | 用 Safari 打开[网页 App](https://paperdeck-mac.vercel.app/app/)，选择「分享 → 添加到主屏幕」。支持手动记录和导入备份，原生工程处于实验阶段。 |
+| iOS / iPadOS | [原生 App、Safari 扩展、桌面小组件](clients/ios)正在开发，待模拟器验证，尚未上架。 |
+| 微信小程序 | [开发版源码](clients/wechat)支持导入本机备份、筛选和标记通讯作者，尚未上架。 |
+
+原 iOS 网页版已下架。已有用户可在原浏览器中打开[备份恢复页](https://paperdeck.pilab.work/app/)。Mac 版 1.2.13 可通过菜单栏小猫导出跨端备份，Windows 和 Android 可在设置中导入 JSON。加密同步目前仅限[本地测试](clients/sync-lab)。
 
 当前 Mac 测试版未经过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。请核对[版本页面](https://github.com/elianafang/PaperDeck/releases)中的 SHA256SUMS。
 

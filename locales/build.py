@@ -10,7 +10,7 @@ here = Path(__file__).resolve().parent
 root = Path(sys.argv[1])
 template = (root / 'index.html').read_text()
 script = (root / 'app.js').read_text()
-origin = 'https://paperdeck-mac.vercel.app'
+origin = 'https://paperdeck.pilab.work'
 codes = re.findall('<option lang="([a-z]+)"', template)
 assert set(codes) == {p.stem for p in here.glob('*.json')} | {'zh'}
 
@@ -44,7 +44,10 @@ def build(code):
     d = SimpleNamespace(**{k: SimpleNamespace(**v) for k,v in data.items()})
     m, f, a, r, v, i, p, s, b, l = (d.main, d.faq, d.actions, d.roles, d.review,
                                       d.indicators, d.device, d.system, d.mobile, d.labels)
+    page = page.replace('href="/poster/?lang=zh"', f'href="/poster/?lang={code}"')
     t = {
+        'iOS 与微信小程序开发中':{'zh': 'iOS 与微信小程序开发中', 'en': 'iOS and WeChat Mini Program in development', 'ja': 'iOS 版と WeChat ミニプログラムを開発中', 'ko': 'iOS 앱 및 WeChat 미니 프로그램 개발 중', 'fr': 'iOS et mini-programme WeChat en développement', 'de': 'iOS und WeChat Mini Program in Entwicklung', 'ru': 'iOS и мини-приложение WeChat в разработке', 'hi': 'iOS और WeChat Mini Program पर काम जारी है'}[code],
+        '宣传片':{'en':'Video','ko':'영상','ja':'動画','hi':'वीडियो','de':'Video','ru':'Видео','fr':'Vidéo'}[code],
         '语言':m.language,'主导航':m.menu,'如何安装':m.install,'常见问题 · 下载、登录与更新':m.download+' · '+d.mac.login+' · '+a.check,
         '返回首页':m.home,'常见问题':'FAQ','F&amp;Q':'FAQ','F&Q · PaperDeck':'FAQ · PaperDeck',
         '选择你的设备':m.choose,'论文投到哪一步，':m.hero1,'一眼就能看清。':m.hero2,
@@ -81,11 +84,11 @@ def build(code):
         '重新演示':a.tryAgain,'已添加':b.added,'已连接':b.connected,'已更新':i.updated,
         'Apple 芯片与 Intel 通用':p.universal,'便携版 ZIP':p.portable,'通用安装包 · APK':p.apk,'网页 App':p.web,
         'Safari 添加到主屏幕 · 仅手动记录与备份导入':'Safari · '+p.manual,'选择平台':l.unknown,
-        '未识别当前设备，请手动选择平台。':p.unknown,'打开 App':a.openApp,
+        '请选择要下载的版本。':p.unknown,'打开 App':a.openApp,
         '打开网页 App ↗':a.openWeb+' ↗','打开 iOS 网页 App':a.openWeb,'Download':m.download,
     }
     page = page.replace('lang="zh-CN"',f'lang="{code}"').replace('src="/app.js"',f'src="/{code}/app.js"')
-    page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android, iOS</title>',page)
+    page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android</title>',page)
     page = re.sub('<meta name="description".*?>', '<meta name="description" content="'+html.escape(m.lead)+'">',page)
     page = re.sub('<p class="lead">.*?</p>', '<p class="lead">'+html.escape(m.lead)+'</p>',page)
     faq = []
@@ -105,16 +108,19 @@ def build(code):
     js = js.replace('const part=document.createElement(name);','if(!text) continue; const part=document.createElement(name);')
     for label, symbol in [('稿件','Σ'),('在投','◷'),('录用','✓')]:
         js = js.replace(f'<span>{label}</span>',f'<span data-symbol="{symbol}" title="{label}" aria-label="{label}">{label}</span>')
-    for idx,(device,group) in enumerate([('windows','win'),('android','android'),('ios','ios')]):
+    for idx,(device,group) in enumerate([('windows','win'),('android','android')]):
         headings = data[group]
         t[re.findall(r"^      title:'(.*?)',",script,re.M)[idx]]=getattr(p,device)
         t[re.findall(r"^      brief:'(.*?)',",script,re.M)[idx]]=' → '.join(headings.values())
-    steps = iter((heading, data[g+'A'][k]) for g in ('win','android','ios') for k,heading in data[g].items())
+    steps = iter((heading, data[g+'A'][k]) for g in ('win','android') for k,heading in data[g].items())
     def row(z):
         heading, body = next(steps)
         return '        ['+json.dumps(heading)+','+json.dumps(body)+",'',"
     js, n = re.subn(r"^        \['[^']*','[^']*','[^']*',",row,js,flags=re.M)
-    assert n==9
+    assert n==6
+    if 'contact-box' in page:
+        from contact import localize
+        page = localize(page, folder, code, root, translate)
     (folder/'index.html').write_text(translate(page,t,code,True))
     (folder/'app.js').write_text(translate(js,t,code))
 
