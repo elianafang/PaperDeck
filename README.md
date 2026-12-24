@@ -19,13 +19,13 @@ PaperDeck brings your review scores, author roles, decisions and upcoming deadli
 
 | Platform | Install | Coverage |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-mac.zip) | Resizable desktop widget, compact view and portal refresh |
-| Windows 10/11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-windows-x64.zip) | Extract the entire folder. Requires .NET Framework 4.8 and WebView2 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/PaperDeck-1.2.13-android.apk) | Android System WebView and refresh while active |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-mac.zip) | Resizable desktop widget, compact view and portal refresh |
+| Windows 10/11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-windows-x64.zip) | Extract the entire folder. Requires .NET Framework 4.8 and WebView2 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-android.apk) | Android System WebView and refresh while active |
 | iPhone / iPad | [Native project](clients/ios) · in development | App, Safari extension and Home Screen widget. Simulator validation pending |
 | WeChat Mini Program | [Source](clients/wechat) · in development | Import a local snapshot to browse, filter and mark submissions |
 
-The macOS beta is not notarized by Apple. The Windows executables do not have an Authenticode signature. Check the [release checksums](https://github.com/elianafang/PaperDeck/releases/download/v1.2.13/SHA256SUMS) before installing.
+The macOS beta is not notarized by Apple. The Windows executables do not have an Authenticode signature. Check the [release checksums](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/SHA256SUMS) before installing.
 
 1. Enter your publishing name. Add spelling variants separated by commas.
 2. Connect OpenReview or IEEE on a supported client. Use a tracking link for Elsevier. Complete any verification on the official site.
@@ -35,7 +35,7 @@ The macOS beta is not notarized by Apple. The Windows executables do not have an
 
 - **Conferences.** Show OpenReview ratings, ACL ARR overall assessments, and rebuttal and notification dates for supported cycles. Conference dates default to Anywhere on Earth (UTC−12).
 - **Journals.** View IEEE and Elsevier status and manuscript numbers. Narrow layouts hide long journal names.
-- **Resubmissions.** Keep rejected and withdrawn attempts in the history without double-counting them in active totals.
+- **Resubmissions.** Rejected and withdrawn attempts stay in history. When multiple active submissions have the same title, PaperDeck uses the latest submission day if all dates are known. It favors an acceptance when dates are missing or tied. You can choose which submission counts or count distinct papers separately.
 
 The old iOS web app has been retired. Existing users can [recover local backups](https://paperdeck.pilab.work/app/) from the original browser profile. The iOS and WeChat projects have no public install yet. Check official calls and submission portals for deadlines and final decisions.
 

@@ -9,8 +9,8 @@ work=$(mktemp -d "$stage/feed.XXXXXX")
 base=https://paperdeck-mac.vercel.app/releases
 curl -fsS --retry 2 --max-time 90 "$base/android.txt" -o "$work/android.txt"
 cmp "$work/android.txt" dist/android.txt
-curl -fsS --retry 2 --max-time 90 "$base/PaperDeck-1.2.13-android.apk" -o "$work/new.apk"
-cmp "$work/new.apk" dist/PaperDeck-1.2.13-android.apk
+curl -fsS --retry 2 --max-time 90 "$base/PaperDeck-1.2.14-android.apk" -o "$work/new.apk"
+cmp "$work/new.apk" dist/PaperDeck-1.2.14-android.apk
 apksigner verify --print-certs "$work/new.apk" |grep -F '7862b22a6159647b11062eef77ad7ee0ccc0473fcb0699573bc3c1257736a08e'
 cat > "$work/Check.java" <<'JAVA'
 import java.security.*;
@@ -30,7 +30,7 @@ cat >> "$work/Check.java" <<'JAVA'
     public static void main(String[] args)throws Exception{
         String data=Files.readString(Path.of(args[0],"android.txt"));
         Release release=new Release(data,Files.readString(Path.of("tools/update-public.pem")));
-        if(release.build!=12||!release.version.equals("1.2.13"))throw new AssertionError();
+        if(release.build!=13||!release.version.equals("1.2.14"))throw new AssertionError();
         byte[] apk=Files.readAllBytes(Path.of(args[0],"new.apk"));
         release.verify(apk);
         apk[0]^=1;

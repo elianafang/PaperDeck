@@ -14,7 +14,9 @@
 | iOS / iPadOS | [原生 App、Safari 扩展、桌面小组件](clients/ios)正在开发，待模拟器验证，尚未上架。 |
 | 微信小程序 | [开发版源码](clients/wechat)支持导入本机备份、筛选和标记通讯作者，尚未上架。 |
 
-原 iOS 网页版已下架。已有用户可在原浏览器中打开[备份恢复页](https://paperdeck.pilab.work/app/)。Mac 版 1.2.13 可通过菜单栏小猫导出跨端备份，Windows 和 Android 可在设置中导入 JSON。加密同步目前仅限[本地测试](clients/sync-lab)。
+同题投稿默认只计一篇。投稿日期齐全时优先统计最新一天的记录，同日或缺少日期时优先录用稿件。拒稿和撤稿保留在历史中。可指定当前稿件，也可把同名的不同论文分别计数。Mac 1.2.14 导出的备份会保留这些选择。
+
+原 iOS 网页版已下架。已有用户可在原浏览器中打开[备份恢复页](https://paperdeck.pilab.work/app/)。Mac 版可通过菜单栏小猫导出跨端备份，Windows 和 Android 可在设置中导入 JSON。加密同步目前仅限[本地测试](clients/sync-lab)。
 
 当前 Mac 测试版未经过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。请核对[版本页面](https://github.com/elianafang/PaperDeck/releases)中的 SHA256SUMS。
 

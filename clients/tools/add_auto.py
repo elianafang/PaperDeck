@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 def add(root,ui,out):
     auto=root/'auto'
-    version=os.environ.get('PD_VERSION','1.2.13')
+    version=os.environ.get('PD_VERSION','1.2.14')
     page=ui/'index.html'
     page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script></head>'))
     app=ui/'deck.js'
