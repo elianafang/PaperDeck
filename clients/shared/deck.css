@@ -63,3 +63,7 @@ dialog:has(.feedback-sheet){padding:10px}
   .conference-dates .date-short,.conference-dates .date-detail{display:block}
   .conference-dates .date-short{font-size:clamp(9px,3.45cqi,12px);letter-spacing:-.18px;overflow-x:auto;scrollbar-width:none}
 }
+
+.heading{gap:6px;flex-wrap:wrap}.heading h1{margin-right:auto}
+#compact{color:var(--pink)}#compact[aria-pressed=true]{background:#ff80b321}
+.row>small{white-space:nowrap;flex-shrink:0}

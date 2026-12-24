@@ -1,0 +1,206 @@
+import SwiftUI
+import Security
+import LocalAuthentication
+
+// The optional biometric item belongs only to the app, not the shared group.
+enum Biometric {
+    static let query:[String:Any] = [kSecClass as String:kSecClassGenericPassword,
+        kSecAttrService as String:"app.paperdeck.mobile.unlock",
+        kSecAttrAccount as String:"device"]
+    static func forget() throws {
+        let code = SecItemDelete(query as CFDictionary)
+        guard code == errSecSuccess || code == errSecItemNotFound else {throw SubmissionReadError("无法移除生物识别授权")}
+    }
+    static func enroll(_ password:String) throws {
+        guard let acl = SecAccessControlCreateWithFlags(nil,kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+                                                        .biometryCurrentSet,nil) else {throw SubmissionReadError("无法使用生物识别")}
+        try forget()
+        var q=query
+        q[kSecValueData as String]=Data(password.utf8)
+        q[kSecAttrAccessControl as String]=acl
+        guard SecItemAdd(q as CFDictionary,nil)==errSecSuccess else {throw SubmissionReadError("无法启用生物识别，请使用 App 密码")}
+    }
+    static func unlock() throws -> String {
+        let context=LAContext()
+        context.localizedReason="解锁 PaperDeck 投稿账号"
+        var q=query
+        q[kSecReturnData as String]=true
+        q[kSecUseAuthenticationContext as String]=context
+        var result:CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary,&result)==errSecSuccess, let data=result as? Data,
+              let text=String(data:data,encoding:.utf8) else {throw SubmissionReadError("未完成生物识别，可改用 App 密码")}
+        return text
+    }
+}
+
+@MainActor
+final class Credentials: ObservableObject {
+    @Published private(set) var vault:AccountVault?
+    @Published private(set) var list=AccountVault.Accounts()
+    @Published var busy=false
+    @Published var status=""
+    var locked:Bool {vault == nil && FileManager.default.fileExists(atPath:AccountVault.location.path)}
+    var biometrics:Bool {UserDefaults.standard.bool(forKey:"biometric")}
+    func lock(){
+        if vault != nil && !busy { list = .init(); vault=nil }
+    }
+    func unlock(_ password:String?, completion:@escaping ()->Void){
+        guard !busy, locked else {return}
+        busy=true
+        Task {
+            defer {busy=false}
+            do {
+                let loaded=try await Task.detached {
+                    let text=try password ?? Biometric.unlock()
+                    return try AccountVault.unlock(text,at:AccountVault.location)
+                }.value
+                vault=loaded.0;list=loaded.1;status="";completion()
+            }catch{status=error.localizedDescription}
+        }
+    }
+    func save(_ accounts:AccountVault.Accounts,remember:Bool,pass:String,face:Bool,completed:@escaping ()->Void){
+        guard !busy,!locked else {return}
+        busy=true
+        let old=vault, biometricsEnabled=biometrics
+        Task {
+            defer {busy=false}
+            do {
+                let saved=try await Task.detached { ()throws->AccountVault? in
+                    if !remember || accounts.empty {
+                        if biometricsEnabled {try Biometric.forget()}
+                        try old?.remove()
+                        return nil
+                    }
+                    let next: AccountVault
+                    if let old,pass.isEmpty {next=old}
+                    else {next=try AccountVault.create(pass,at:AccountVault.location,replacing:old)}
+                    if biometricsEnabled && (!face || !pass.isEmpty){try Biometric.forget()}
+                    let result=try next.saving(accounts)
+                    var location=AccountVault.location
+                    var flags=URLResourceValues()
+                    flags.isExcludedFromBackup=true
+                    try? location.setResourceValues(flags)
+                    try? FileManager.default.setAttributes([.protectionKey:FileProtectionType.complete],ofItemAtPath:location.path)
+                    return result
+                }.value
+                vault=saved;list=accounts
+                let enable=saved != nil && face
+                status=""
+                if enable && !pass.isEmpty {
+                    do {try Biometric.enroll(pass)}
+                    catch {UserDefaults.standard.set(false,forKey:"biometric");status="账号已保存。"+error.localizedDescription;return}
+                }
+                UserDefaults.standard.set(enable,forKey:"biometric")
+                completed()
+            }catch {status=error.localizedDescription}
+        }
+    }
+}
+struct LoginFields:View {
+    let name:String
+    @Binding var login:String
+    @Binding var password:String
+    @Binding var automatic:Bool
+    @State private var reveal=false
+    var body:some View {
+        Section(name){
+            TextField("账号或邮箱",text:$login).textContentType(.username).keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            HStack{
+                if reveal {TextField("密码",text:$password).textInputAutocapitalization(.never).autocorrectionDisabled()}
+                else {SecureField("密码",text:$password).textContentType(.password)}
+                Button {reveal.toggle()} label:{Image(systemName:reveal ? "eye.slash":"eye")}.buttonStyle(.borderless)
+                    .accessibilityLabel(reveal ? "隐藏密码":"显示密码")
+            }
+            Toggle("自动登录",isOn:$automatic)
+            if !login.isEmpty || !password.isEmpty {Button("删除本机账号",role:.destructive){login="";password="";reveal=false}}
+        }
+    }
+}
+struct AccountSheet: View {
+    @ObservedObject var store:Credentials
+    let resume:Bool
+    var close:(Bool)->Void
+    @State private var orName=""
+    @State private var orPass=""
+    @State private var ieeeName=""
+    @State private var ieeePass=""
+    @State private var pin=""
+    @State private var again=""
+    @State private var unlock=""
+    @State private var remember=true
+    @State private var face=false
+    @State private var orAuto=true
+    @State private var ieeeAuto=true
+    @State private var interval=30
+    private let defaults=UserDefaults.standard
+    private func load(){
+        orName=store.list.review?.account ?? "";orPass=store.list.review?.password ?? ""
+        ieeeName=store.list.ieee?.account ?? "";ieeePass=store.list.ieee?.password ?? ""
+        orAuto=defaults.object(forKey:"auto.OpenReview") as? Bool ?? true
+        ieeeAuto=defaults.object(forKey:"auto.IEEE") as? Bool ?? true
+        interval=defaults.object(forKey:"period") as? Int ?? 30
+        face=store.biometrics
+        remember=store.vault != nil || store.list.empty
+        unlock="";pin="";again=""
+    }
+    private func apply(_ sync:Bool){
+        let a=orName.trimmingCharacters(in:.whitespacesAndNewlines),b=ieeeName.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard a.isEmpty==orPass.isEmpty,b.isEmpty==ieeePass.isEmpty else {store.status="请完整填写账号和密码，或清空该平台的两栏。";return}
+        let accounts=AccountVault.Accounts(review:a.isEmpty ? nil:AccountSecret(account:a,password:orPass),
+                                           ieee:b.isEmpty ? nil:AccountSecret(account:b,password:ieeePass))
+        if remember && !accounts.empty {
+            if pin != again {store.status="两次输入的 App 密码不同";return}
+            if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
+        }
+        let switched=[store.list.review?.account != accounts.review?.account,store.list.ieee?.account != accounts.ieee?.account]
+        let changed=[store.list.review != accounts.review,store.list.ieee != accounts.ieee]
+        store.save(accounts,remember:remember,pass:pin,face:face){
+            for (i,name) in ["OpenReview","IEEE"].enumerated(){
+                if switched[i]{defaults.set(true,forKey:"reset."+name);defaults.removeObject(forKey:"connected."+name)}
+                if changed[i]{defaults.removeObject(forKey:"paused."+name)}
+                defaults.set(i==0 ? orAuto:ieeeAuto,forKey:"auto."+name)
+            }
+            defaults.set(interval,forKey:"period")
+            close(sync)
+        }
+    }
+    var body:some View {
+        NavigationStack {
+            Form {
+                if store.locked {
+                    Section("解锁本机账号"){
+                        SecureField("PaperDeck 的 App 密码",text:$unlock)
+                        Button("解锁"){store.unlock(unlock){if resume{close(true)}else{load()}}}
+                        if store.biometrics {Button("使用 Face ID 或 Touch ID"){store.unlock(nil){if resume{close(true)}else{load()}}}}
+                    }
+                }else{
+                    LoginFields(name:"OpenReview",login:$orName,password:$orPass,automatic:$orAuto)
+                    LoginFields(name:"IEEE",login:$ieeeName,password:$ieeePass,automatic:$ieeeAuto)
+                    Section("本机保护"){
+                        Toggle("用 App 密码加密保存",isOn:$remember)
+                        if remember {
+                            SecureField(store.vault==nil ? "设置 App 密码，至少 4 个字符":"更改 App 密码，留空保持原密码",text:$pin)
+                            SecureField("确认 App 密码",text:$again)
+                            Toggle("Face ID 或 Touch ID 解锁",isOn:$face)
+                            Text("建议使用较长的独立密码。启用生物识别后，解锁凭据仅保存在此设备的受保护钥匙串中。").font(.footnote)
+                        }else{Text("保存后移除加密文件，仅本次运行可用。").font(.footnote)}
+                        if store.vault != nil {Button("立即锁定"){store.lock();close(false)}}
+                    }
+                    Picker("前台刷新",selection:$interval){
+                        Text("仅手动").tag(0)
+                        ForEach([15,30,60,120],id:\.self){Text("\($0) 分钟").tag($0)}
+                    }
+                    Button("保存并刷新"){apply(true)}
+                }
+                if store.busy {ProgressView()}
+            }.disabled(store.busy)
+            .safeAreaInset(edge:.bottom){if !store.status.isEmpty{Text(store.status).font(.footnote).foregroundColor(.orange).padding().background(.regularMaterial)}}
+            .navigationTitle("账号与自动登录").navigationBarTitleDisplayMode(.inline)
+            .toolbar{
+                ToolbarItem(placement:.cancellationAction){Button("关闭"){close(false)}.disabled(store.busy)}
+                ToolbarItem(placement:.confirmationAction){if !store.locked{Button("保存"){apply(false)}.disabled(store.busy)}}
+            }
+        }.tint(Color(red:1,green:0.51,blue:0.7)).onAppear{store.status="";load()}.interactiveDismissDisabled(store.busy)
+    }
+}

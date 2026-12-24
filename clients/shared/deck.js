@@ -9,6 +9,8 @@ function button(label,action,cls){
   const b=E('button',label,cls);b.type='button';b.onclick=action;return b;
 }
 const notice=t=>$('notice').textContent=t;
+let compact=false;
+$('compact').onclick=()=>{compact=!compact;render()};
 let roleFilter='', normalFolds;
 function selectRole(next){
   if(!roleFilter && next) normalFolds=folded;
@@ -62,6 +64,9 @@ function render(){
   });
   if(roleFilter) buttons.push(button('清除筛选 ×',()=>selectRole(''),'reset-role'));
   $('roles').replaceChildren(...buttons);
+  $('compact').hidden=!records.length;
+  $('compact').textContent=compact?'详情':'总览';
+  $('compact').setAttribute('aria-pressed',compact);
   const query=Deck.norm($('search').value), groups=new Map();
   for(const p of (filter||roleFilter?sets[filter]:papers)){
     if(query && ![p.title,p.number,p.venue,p.source,p.note].some(s=>Deck.norm(s).includes(query))) continue;
@@ -74,8 +79,10 @@ function render(){
   if(records.length && !groups.size)$('list').append(E('p','没有符合条件的投稿。'));
   for(const [label,rows] of groups){
     const group=E('section','','group');
-    const show=!folded.has(label);
-    const row=button('',()=>{show?folded.add(label):folded.delete(label);render();},'row');
+    const show=!compact&&!folded.has(label);
+    const row=button('',()=>{
+      if(compact){compact=false;folded=new Set(groups.keys())}
+      show?folded.add(label):folded.delete(label);render();},'row');
     row.append(E('b',label),E('small',filter===3?rows.length+' 条':rows.filter(p=>p.active).length+' 篇'));
     row.setAttribute('aria-expanded',show);group.append(row);
     const schedule=Deck.conference(rows[0],conferenceZone);
@@ -85,6 +92,13 @@ function render(){
       name.title=label;
       const short=rows[0].number||'待分配稿号';
       name.replaceChildren(E('span',label,'journal-full'),E('span',show?rows[0].source:short,'journal-brief'));
+    }
+    if(compact){
+      const counts=rows.filter(p=>p.active);
+      const summary=filter===3?rows.length+' 条历史':'待定 '+counts.filter(p=>p.status==='pending').length+' · 录用 '+counts.filter(p=>p.status==='accepted').length;
+      row.querySelector('small').textContent=summary;
+      $('list').append(group);
+      continue;
     }
     if(schedule){
       row.classList.add('scheduled');
@@ -110,7 +124,7 @@ function render(){
       const number=p.number||(journal?'待分配稿号':'');
       const score=p.source==='OpenReview' && /^OA\s/.test(p.score)
         ? ['Overall Assessment',p.score.slice(3)] : ['评分',p.score];
-      for(const part of [number,p.detail,p.score&&score,p.date,p.authorRoles.join('、')].filter(Boolean)){
+      for(const part of [number,p.detail,p.rating&&['Average Rating',Deck.points(p,p.rating)],p.assessment&&['Overall Assessment',Deck.points(p,p.assessment)],!p.rating&&!p.assessment&&p.score&&score,p.date,p.authorRoles.join('、')].filter(Boolean)){
         if(meta.childNodes.length)meta.append(' · ');
         if(Array.isArray(part))meta.append(E('span',part[0],'score-label'),' '+part[1]);
         else meta.append(part);
@@ -121,7 +135,7 @@ function render(){
     $('list').append(group);
   }
   const allOpen=[...groups.keys()].every(k=>!folded.has(k));
-  $('expand').hidden=!groups.size;$('expand').textContent=allOpen?'全部收起':'全部展开';
+  $('expand').hidden=compact||!groups.size;$('expand').textContent=allOpen?'全部收起':'全部展开';
   $('expand').onclick=()=>{folded=allOpen?new Set(groups.keys()):new Set();render();};
 }
 const hasDraft=()=>Boolean(!$('author-start').hidden && $('author-start').elements.author.value);
@@ -158,6 +172,7 @@ function edit(p){
       if(row.authors.length>300 || row.authors.some(n=>n.length>120))throw Error('最多 300 位作者，每个姓名最多 120 字');
       row.partial=false;
     }
+    if(p && row.score!==p.score){row.rating=row.score;row.assessment="";}
     const next=Deck.clean({...p,...row,detail:p && p.status===row.status?p.detail:'',id:p?p.id:'manual-'+Date.now()});
     if(p && row.role!==p.role && [p.role,row.role].includes(Deck.roles[2]))delete next.correspondenceOverride;
     if(!p){roleFilter='';normalFolds=undefined;filter=0;$('search').value='';folded.clear();}
@@ -169,7 +184,7 @@ $('more').onclick=()=>{
   const menu=E('nav','','support-links');
   menu.setAttribute('aria-label','软件与支持');
   const support=route=>{
-    if(web)window.open('https://paperdeck-mac.vercel.app/#'+route,'_blank','noopener,noreferrer');
+    if(web)window.open('https://paperdeck.pilab.work/#'+route,'_blank','noopener,noreferrer');
     else location.href=bridge+route;
   };
   if(web||platform==='ios'){
@@ -198,7 +213,7 @@ $('more').onclick=()=>{
   updateMarked();
   f.onsubmit=attempt(()=>{saveAuthor(f);done('设置已保存，作者统计已更新');});
   $('export').onclick=()=>{
-    const t=$('transfer');t.value=JSON.stringify({version:1,author,papers:records});t.focus();t.select();
+    const t=$('transfer');t.value=JSON.stringify({version:1,author,conferenceZone,papers:records});t.focus();t.select();
   };
   $('import').onclick=attempt(()=>{
     let data;
@@ -206,10 +221,10 @@ $('more').onclick=()=>{
     if(data?.version!==1)throw Error('仅支持 PaperDeck 便携版备份。');
     const next=Deck.merge(records,data.papers);
     if(records.length && !confirm('合并备份？相同编号的本机记录将由备份覆盖。'))return;
-    save(next,author||String(data.author||'').slice(0,260));done('已导入 '+data.papers.length+' 条记录');
+    save(next,author||String(data.author||'').slice(0,260),records.length?conferenceZone:Deck.zoneID(data.conferenceZone));done('已导入 '+data.papers.length+' 条记录');
   });
   $('clear').onclick=attempt(()=>{if(confirm('清空本机全部论文与备注？此操作无法撤销。')){save([]);done('本机论文记录已清空');}});
-  $('about').textContent='PaperDeck 1.2.12 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.13 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>$('view').replaceChildren();
@@ -262,10 +277,17 @@ window.receivePapers=payload=>{
     save(Deck.merge(records,data.rows,true));
     notice('已读取 '+data.rows.length+' 条投稿 · '+new Date().toLocaleTimeString()+'。未返回的本机记录已保留。');
     window.scrollTo(0,0);
-  }catch{notice('导入失败，请检查投稿页面和本机存储空间。');}
+    return true;
+  }catch{notice('导入失败，请检查投稿页面和本机存储空间。');return false;}
 };
 $('empty-copy').textContent=web?'手动记录投稿进度，或在右上角「···」导入备份。':'在下方连接投稿平台，也可以手动添加。';
 $('foot').textContent=web?'网页 App · 手动记录，不会读取平台账号。数据仅在本机，清理网站数据前请先备份。':'在官方页面登录后点「读取投稿」。本机保留会话，可在官网退出账号。';
+if(platform==='ios'){
+  $('empty-copy').textContent='选择投稿平台，在官网登录后自动导入投稿。';
+  $('begin').textContent='连接投稿平台';
+  $('begin').onclick=()=>$('connections').scrollIntoView({block:'center'});
+  $('foot').textContent='登录后自动读取投稿。下次点「连接」可复用官网会话。Elsevier 需提供单篇追踪链接。';
+}
 render();
 if(web && 'serviceWorker' in navigator){
   const sw=navigator.serviceWorker;

@@ -1,0 +1,8 @@
+#sync-all{color:#ff9dc3;white-space:nowrap;padding-inline:7px}
+.sync-status{margin:16px 0 20px;border-top:1px solid var(--line);padding-top:10px}
+.sync-status div{display:flex;gap:10px;margin-block:4px;align-items:baseline;color:var(--pink);font-size:12px}
+.sync-status b{min-width:76px}
+.sync-status span{font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sync-status .warning{color:#ffc287}
+.account-link{display:flex;justify-content:space-between;color:var(--pink);background:var(--tint);margin:12px 0}
+@media(max-width:380px){header{gap:4px}header .brand{font-size:16px;letter-spacing:-.6px}header .brand img{width:26px;height:26px}#add{font-size:0;padding-inline:8px}#add span{font-size:18px}}

@@ -4,6 +4,8 @@ root=P(__file__).resolve().parents[1]
 system=sys.argv[1]
 assert system in ('windows','android','ios','web')
 out=P(sys.argv[2])
+if system=='web' and out.resolve()==(root.parent/'site/app').resolve():
+    sys.exit('The public web app has been retired. Use a separate test folder.')
 out.mkdir(exist_ok=True,parents=True)
 ui=out if system=='web' else out/'ui'
 ui.mkdir(exist_ok=True)
@@ -17,6 +19,8 @@ reader=(root/'tools/reader.in.js').read_text()
 for name in ['OpenReview','Elsevier','IEEE']:
     reader=reader.replace('/*'+name+'*/',(root.parent/'source'/(name+'Portal.js')).read_text().strip().rstrip(';'))
 (out/'reader.js').write_text(reader)
+if system=='ios':
+    shutil.copyfile(root/'ios/auto-read.in.js',out/'ready.js')
 if system=='windows':
     png=(root/'shared/icon.png').read_bytes()
     (out.parent/'logo.ico').write_bytes(struct.pack('<HHHBBBBHHII',0,1,1,192,192,0,0,1,32,len(png),22)+png)

@@ -6,7 +6,7 @@ struct Release: Decodable {
     let build: Int
     let sha256: String
     let bytes: Int
-    static let website = URL(string: "https://paperdeck-mac.vercel.app/")!
+    static let website = URL(string: "https://paperdeck.pilab.work/")!
     static let publisher = "wPbpdK+6mjbDeR9AnveIQMCwvHW4QI3yXSlh6K3h4Nw="
     var archive: URL { Self.website.appendingPathComponent("releases/PaperDeck-\(version).zip") }
 

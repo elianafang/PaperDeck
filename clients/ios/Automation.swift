@@ -1,0 +1,119 @@
+import Foundation
+import WebKit
+
+// One instance per refresh. Only the in-app browser may receive a secret.
+@MainActor
+final class PortalRun: NSObject, WKNavigationDelegate {
+    let source:Portal
+    private let root:URL
+    private let defaults:UserDefaults
+    private let resources:URL
+    private var page=0, loaded=false
+    private var failure:String?
+    private(set) var attempted=false
+    private var pauseKey:String {"paused."+source.rawValue}
+    private var retryKey:String {"retry."+source.rawValue}
+    init(_ source:Portal, assets:URL, defaults:UserDefaults = .standard) {
+        self.source=source;self.resources=assets;self.defaults=defaults
+        root=URL(string:source == .openReview ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
+    }
+    func webView(_ webView:WKWebView, decidePolicyFor action:WKNavigationAction, decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
+        guard let frame=action.targetFrame,let url=action.request.url,url.scheme=="https" else {decisionHandler(.cancel);return}
+        if frame.isMainFrame {
+            guard source.permits(url) else {failure="请在官网完成登录";decisionHandler(.cancel);return}
+            page+=1;loaded=false
+        }
+        decisionHandler(.allow)
+    }
+    func webView(_ webView:WKWebView,decidePolicyFor response:WKNavigationResponse, decisionHandler:@escaping (WKNavigationResponsePolicy)->Void){
+        if response.isForMainFrame,let http=response.response as? HTTPURLResponse {
+            guard let url=http.url,source.permits(url) else {failure="登录跳转需要确认";decisionHandler(.cancel);return}
+            if http.statusCode==429 {failure=limit(http.value(forHTTPHeaderField:"Retry-After"));decisionHandler(.cancel);return}
+        }
+        decisionHandler(.allow)
+    }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){loaded=true}
+    func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error){
+        if (error as NSError).code != NSURLErrorCancelled && failure==nil {failure="网络连接失败"}
+    }
+    func webView(_ webView:WKWebView,didFail navigation:WKNavigation!,withError error:Error){
+        if (error as NSError).code != NSURLErrorCancelled && failure==nil {failure="页面加载失败"}
+    }
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){failure="页面已关闭，请重试"}
+    private func limit(_ header:String?)->String {
+        let fmt=DateFormatter()
+        fmt.locale=Locale(identifier:"en_US_POSIX")
+        fmt.dateFormat="EEE, dd MMM yyyy HH:mm:ss zzz"
+        let interval=Double(header ?? "") ?? fmt.date(from:header ?? "")?.timeIntervalSinceNow ?? 300
+        defaults.set(Date().addingTimeInterval(max(interval,30)),forKey:retryKey)
+        if attempted {defaults.removeObject(forKey:pauseKey)}
+        return "官网限流，稍后重试"
+    }
+    func run(in web:WKWebView, account:AccountSecret?) async throws -> String {
+        if let until=defaults.object(forKey:retryKey) as? Date,until>Date() {
+            throw SubmissionReadError("官网限流至 "+until.formatted(date:.abbreviated,time:.shortened))
+        }
+        let token=UUID().uuidString
+        func script(_ name:String)throws->String{
+            try String(contentsOf:resources.appendingPathComponent(name+".js"),encoding:.utf8)
+                .replacingOccurrences(of:"__PROVIDER__",with:source.rawValue)
+                .replacingOccurrences(of:"__RUN_ID__",with:token)
+        }
+        let probe=try script("probe"), reader=try script("reader"), ready=try script("ready")
+        let fill=try script("fill").replacingOccurrences(of:"__CREDENTIAL__",with:"credential")
+        web.navigationDelegate=self
+        defer {web.stopLoading();web.navigationDelegate=nil}
+        var login=false,recovered=false,submitted=Date.distantFuture
+        let deadline=Date().addingTimeInterval(95)
+        web.load(URLRequest(url:root))
+        while Date()<deadline {
+            try await Task.sleep(nanoseconds:750_000_000)
+            if let failure {throw SubmissionReadError(failure)}
+            guard loaded,!web.isLoading,let url=web.url,source.permits(url) else {continue}
+            let original=page
+            let mode=try? await web.evaluateJavaScript(probe) as? String
+            guard page==original,!Task.isCancelled,web.url==url else {continue}
+            switch mode {
+            case "read":
+                let state=try? await web.evaluateJavaScript(ready) as? String
+                if state=="limit"{throw SubmissionReadError(limit(nil))}
+                guard state=="ready",page==original,!Task.isCancelled else {continue}
+                let raw=try await web.evaluateJavaScript(reader) as? String
+                guard page==original,let raw,!raw.isEmpty else {continue}
+                let bytes=Data(raw.utf8)
+                if let obj=try JSONSerialization.jsonObject(with:bytes) as? [String:Any], let error=obj["error"] as? String {
+                    if obj["limited"] as? Bool==true || error.contains("限流"){throw SubmissionReadError(limit(obj["retry"] as? String))}
+                    throw SubmissionReadError("未读取到列表，请在官网确认")
+                }
+                _=try Shared.validate(bytes,source:source.rawValue)
+                defaults.removeObject(forKey:pauseKey)
+                return raw
+            case "login":
+                guard !login,!attempted else {throw SubmissionReadError("请在官网确认登录")}
+                login=true;web.load(URLRequest(url:root.appendingPathComponent("login")))
+            case "home":
+                if !recovered {recovered=true; web.load(URLRequest(url:root))}
+            case "credentials":
+                if attempted && Date().timeIntervalSince(submitted)<15 {continue}
+                guard !attempted,!defaults.bool(forKey:pauseKey),let account,source.passwordPage(url)
+                else {throw SubmissionReadError("请在官网完成登录或检查账号设置")}
+                try Task.checkCancellation()
+                attempted=true;submitted=Date()
+                defaults.set(true,forKey:pauseKey)
+                let result=try? await web.callAsyncJavaScript("return "+fill,
+                    arguments:["credential":["username":account.account,"password":account.password]],
+                    in:nil,contentWorld:.defaultClient) as? String
+                if page==original && result != "sent" {throw SubmissionReadError("请在官网完成登录")}
+            case "limit":throw SubmissionReadError(limit(nil))
+            case "denied","verify","manual":
+                defaults.set(true,forKey:pauseKey)
+                throw SubmissionReadError(mode=="denied" ? "请检查账号和密码":"请在官网完成验证")
+            default:
+                if attempted && source == .ieee && !recovered && Date().timeIntervalSince(submitted)>15 {
+                    recovered=true;web.load(URLRequest(url:root))
+                }
+            }
+        }
+        throw SubmissionReadError("等待超时，请在官网确认")
+    }
+}

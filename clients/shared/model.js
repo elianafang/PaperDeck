@@ -11,8 +11,8 @@ const Deck = (() => {
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
-    return {...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
-      role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
+    return {...(p.superseded===true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
+      rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
       date:/^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
       authors:names(p.authors),corresponding:names(p.corresponding),partial:p.partial===true};
   }
@@ -23,11 +23,11 @@ const Deck = (() => {
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
     const awaiting=p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
     return clean({id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
-      title:p.title,number:awaiting?'待分配稿号':p.number,score:assessment?'OA '+assessment:p.averageRating,
+      title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
       date:isNaN(date)?'':date.toISOString().slice(0,10),detail:p.source==='OpenReview'?'':status,
-      status:/withdraw/i.test(status)?'withdrawn':/reject|declin|not accept/i.test(status)?'rejected':
-        /^(accept(ed|ance)?\b|published|in production)/i.test(status)?'accepted':'pending'});
+      status:/^completed - accept\/reject$/i.test(status)?'pending':/withdraw/i.test(status)?'withdrawn':/reject|declin|not accept/i.test(status)?'rejected':
+        /^((?:completed - )?accept(ed|ance)?\b|published|in production)/i.test(status)?'accepted':'pending'});
   }
   function merge(records,rows,online=false) {
     if(!Array.isArray(rows)||rows.length>5000) throw Error('备份格式无效或稿件数量超过上限。');
@@ -44,7 +44,7 @@ const Deck = (() => {
         }
       }
       const old=db.get(p.id);
-      if(old && online) Object.assign(p,{role:old.role,note:old.note,score:p.score||old.score,date:p.date||old.date});
+      if(old && online) Object.assign(p,{role:old.role,note:old.note,rating:p.rating||old.rating,assessment:p.assessment||old.assessment,score:p.score||old.score,date:p.date||old.date});
       if(old && online){
         if(typeof old.correspondenceOverride==="boolean")p.correspondenceOverride=old.correspondenceOverride;
         if((p.partial || !p.authors.length) && old.authors.length && !old.partial){
@@ -88,7 +88,7 @@ const Deck = (() => {
       const authorRoles=p.correspondenceOverride===false ? base.filter(r=>r!==roles[2])
         : p.correspondenceOverride===true && !detected ? [...base,roles[2]] : base;
       const row={...p,detected,role:authorRoles[0]||'',authorRoles,active:false};
-      if(['pending','accepted'].includes(p.status)){
+      if(!p.superseded && ['pending','accepted'].includes(p.status)){
         const key=norm(p.title), prev=winners.get(key);
         if(!prev || (row.date||'') >= (prev.date||'')) winners.set(key,row);
       }
@@ -101,7 +101,7 @@ const Deck = (() => {
     ['Asia/Shanghai','北京时间'],['Asia/Tokyo','东京'],['Asia/Singapore','新加坡'],
     ['Asia/Kolkata','新德里'],['Europe/London','伦敦'],['Europe/Paris','巴黎'],
     ['America/New_York','纽约'],['America/Chicago','芝加哥'],['America/Los_Angeles','洛杉矶'],['Australia/Sydney','悉尼']]);
-  for(const zone of Intl.supportedValuesOf?.('timeZone')||[])if(!zones.has(zone))zones.set(zone,zone);
+  if(typeof Intl!=='undefined')for(const zone of Intl.supportedValuesOf?.('timeZone')||[])if(!zones.has(zone))zones.set(zone,zone);
   const zoneID=id=>zones.has(id)?id:'AoE';
   // These dates belong to specific conference cycles. Never reuse them for other years or workshops.
   function conference(p,choice){
@@ -134,6 +134,10 @@ const Deck = (() => {
     return {rebuttal:from+' → '+time(until).slice(5),notification:window(decision),
       zone:id==='system'?fmt.resolvedOptions().timeZone:zones.get(id),note};
   }
-  return {zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
+  function points(p,value){
+    if(!value||p.source!=='OpenReview'||!(/\|aclweb\.org\/ACL\/ARR\//i.test(p.id)||/^(ACL )?ARR\b/i.test(p.venue)))return value;
+    return String(value).split(' / ').map(v=>/^\d+(?:\.\d+)?$/.test(v)&&Number(v)<=5?v+'/5':v).join(' / ');
+  }
+  return {points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
 })();
 if(typeof module!=='undefined') module.exports=Deck;

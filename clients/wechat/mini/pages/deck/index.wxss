@@ -1,0 +1,27 @@
+page{background:#100e11;color:#fcf6fa;font-size:28rpx;padding:24rpx 28rpx 94rpx;box-sizing:border-box}
+.bar,.roles,.stats{display:flex;align-items:center;gap:16rpx}
+.bar image{width:62rpx;height:62rpx}
+.brand{font-weight:800;font-size:40rpx;letter-spacing:-1rpx;flex:1}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.46}
+button,button:not([size]){margin:0;width:auto;padding:14rpx 8rpx;font-size:25rpx;color:#ff97bf;background:transparent;line-height:1.45;font-weight:600}
+button:after{border:0}
+button.primary:not([size]){background:#ff94bf;color:#290c18;padding:22rpx;border-radius:24rpx;margin-top:26rpx;width:100%;font-size:29rpx}
+.stats{margin-top:40rpx;gap:11rpx}
+.stats button:not([size]){flex:1;text-align:left;background:#201c21;color:#cfc4cd;padding:18rpx 12rpx;border-radius:22rpx;font-size:23rpx}
+.stats button.on:not([size]){background:#42202e;color:#ffc3da}
+.big{font-size:46rpx;font-weight:700;display:block}
+.roles{flex-wrap:wrap;margin:18rpx 0;gap:0 14rpx}
+.roles button:not([size]){color:#c4bcc2;font-size:24rpx}
+.roles button.selected:not([size]){background:#38222b;color:white}
+.dot{color:#4ed6a1;margin-right:7rpx}.d0{color:#ff625f}.d1{color:#f6c947}
+input,textarea,.card{background:#1d1a1e;padding:24rpx;border-radius:24rpx;margin:18rpx 0;box-sizing:border-box;width:100%}
+input{height:86rpx}textarea{height:238rpx}
+.accent{color:#ff9bc3;font-size:26rpx}
+.dates,.muted{font-size:24rpx;color:#b9adb7;line-height:1.6;overflow-wrap:anywhere}
+.dates{white-space:nowrap}.paper,.line{border-top:1rpx solid #3b3339;margin-top:20rpx;padding-top:20rpx}
+.old .grow{text-decoration:line-through;color:#b5abb3}
+.start{margin-top:90rpx;padding:56rpx 38rpx;text-align:center}
+.start image{width:145rpx;height:145rpx}.start .brand{margin:34rpx 0 18rpx}
+.help{margin-top:32rpx}.shade{background:#000a;position:fixed;inset:0;z-index:8}
+.sheet{position:fixed;z-index:9;bottom:0;left:0;right:0;padding:36rpx 36rpx calc(36rpx + env(safe-area-inset-bottom));background:#231e23;border-radius:38rpx 38rpx 0 0}
+.inside{max-height:60vh;margin-top:20rpx}.line{font-size:27rpx;line-height:1.55;overflow-wrap:anywhere}

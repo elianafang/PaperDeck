@@ -37,7 +37,6 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 /site/releases/
-/site/app/
 /site/zh/
 /site/en/
 /site/hi/
@@ -46,3 +45,8 @@ DerivedData/
 /site/ru/
 /site/de/
 /site/fr/
+
+/clients/ios/Vault.swift
+/clients/ios/Safari/Resources/portal.js
+/clients/ios/Safari/Resources/icon.png
+project.private.config.json

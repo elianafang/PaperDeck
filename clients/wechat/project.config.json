@@ -1,0 +1,7 @@
+{
+  "appid":"touristappid",
+  "projectname":"PaperDeck",
+  "compileType":"miniprogram",
+  "miniprogramRoot":"mini/",
+  "setting":{"es6":true,"minified":true,"urlCheck":true,"postcss":true}
+}

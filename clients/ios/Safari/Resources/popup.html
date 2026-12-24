@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;font:15px -apple-system,sans-serif;accent-color:#ff85b7}
+body{min-width:272px;margin:0;padding:18px;background:#100d10;color:#fff}
+header,label,nav{display:flex;align-items:center;gap:9px}img{border-radius:9px}
+button,a{font:inherit;font-weight:600;border:0;border-radius:12px;text-decoration:none}
+button{width:100%;background:#ff92bb;color:#28121b;padding:13px}button:disabled{opacity:.6}
+p{color:#d0bec6;line-height:1.5;margin:16px 0}label{margin:16px 0;font-size:14px}
+nav{justify-content:space-between;padding-top:15px;border-top:1px solid #392e35}a{color:#ffb1cf}
+</style><header><img src="icon.png" width="31" height="31" alt=""><strong>PaperDeck</strong></header>
+<p id="state" role="status">打开已登录的投稿列表后即可导入。</p>
+<button id="read" disabled>导入当前列表</button>
+<label><input id="auto" type="checkbox">打开投稿列表时自动导入</label>
+<nav><a href="paperdeck://settings">账号与设置</a><a href="paperdeck://overview">查看投稿 ↗</a></nav>
+<script src="popup.js"></script></html>

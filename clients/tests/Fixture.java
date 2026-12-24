@@ -62,7 +62,7 @@ final class Fixture {
         app=activity;new Thread(()->{
             try{
                 if(app.automation.prefs.contains("OpenReview") && app.automation.prefs.contains("IEEE")){
-                    waitFor("document.querySelector('.auto-card') && document.querySelector('.update-link').innerText.includes('1.2.12')");
+                    waitFor("document.querySelector('.auto-card') && document.querySelector('.update-link').innerText.includes('1.2.13')");
                     eval("window.__time=Date.now;Date.now=()=>window.__time()+10800000;window.dispatchEvent(new Event('focus'))");
                     waitFor("document.querySelector('.auto-card').innerText.split('自动登录').length===3 && !document.getElementById('refresh-now').disabled");
                     expect(attempts==2,"cold restart keystore reuse and session expiry login on both platforms");
@@ -74,7 +74,7 @@ final class Fixture {
                 }
                 waitFor("document.querySelector('#refresh-now')?.disabled===false");
                 expect(checks>0,"automatic update check");
-                waitFor("document.querySelector('.update-link')?.innerText.includes('1.2.12')");
+                waitFor("document.querySelector('.update-link')?.innerText.includes('1.2.13')");
                 expect(true,"RSA verified update available");
                 Updates.Release release=new Updates.Release(app.automation.read("android.txt"),app.automation.read("update-public.pem"));
                 byte[] bytes;

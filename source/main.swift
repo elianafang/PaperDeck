@@ -296,6 +296,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let menu = NSMenu()
         menu.addItem(withTitle: "显示 / 隐藏论文状态", action: #selector(toggle), keyEquivalent: "").target = self
         menu.addItem(withTitle: "恢复自动大小", action: #selector(restoreAutomaticSize), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "导出跨端投稿备份…", action: #selector(exportRecords), keyEquivalent: "").target = self
         menu.addItem(withTitle: "添加 Elsevier 投稿…", action: #selector(addElsevierSubmission), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "打开 OpenReview", action: #selector(openConference), keyEquivalent: "").target = self
@@ -457,6 +458,13 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         FeedbackPanel.show()
     }
     @MainActor @objc private func openConference() { conferenceStore?.connect() }
+    @MainActor @objc private func exportRecords() {
+        NSApp.activate(ignoringOtherApps:true)
+        PortableExport.save(venues:conferenceStore?.snapshot.venues ?? [],
+                            journals:journalStore?.snapshot?.manuscripts ?? [],
+                            trackers:elsevierStore?.papers ?? [])
+    }
+
     @MainActor @objc private func setup() {
         guard let conferenceStore,let journalStore else { return }
         Preferences.show(conferenceStore,journalStore) { [weak self] in

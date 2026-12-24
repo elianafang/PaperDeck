@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/deck/index"],
+  "window": {
+    "navigationBarTitleText":"PaperDeck",
+    "navigationBarBackgroundColor":"#100e11",
+    "navigationBarTextStyle":"white",
+    "backgroundColor":"#100e11",
+    "backgroundTextStyle":"light"
+  },
+  "style":"v2"
+}
