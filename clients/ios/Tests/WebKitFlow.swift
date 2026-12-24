@@ -54,6 +54,15 @@ final class TestWeb:WKWebView {
         return loadHTMLString(html,baseURL:URL(string:url))
     }
 }
+@MainActor
+final class TrackerWeb: WKWebView {
+    var bodyText="Track your submission\nArticle Title\nDemo Paper\nSubmission status and date\nUnder Review\nManuscript Details\nManuscript number: DEMO-42\nJournal: Demo Journal"
+    var loads=0
+    override func load(_ request:URLRequest)->WKNavigation? {
+        loads+=1
+        return loadHTMLString(#"<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><pre>"#+bodyText+"</pre>",baseURL:request.url)
+    }
+}
 #if os(macOS)
 @main
 struct Flow {
@@ -73,6 +82,14 @@ struct Flow {
         let window=NSWindow(contentRect:NSRect(x:20,y:40,width:390,height:440),styleMask:[.borderless],backing:.buffered,defer:false)
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        // This test has no portal network access. For a sleeping display, supply
+        // the foreground condition to fixture pages only, leaving the app unchanged.
+        if CommandLine.arguments.contains("--fixture-foreground"){
+            print("Simulated foreground in isolated HTML fixtures")
+            config.userContentController.addUserScript(WKUserScript(
+                source:"Object.defineProperty(document,'hidden',{get:()=>false})",
+                injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        }
         let web=TestWeb(frame:window.contentView!.bounds,configuration:config)
         window.contentView=web;window.ignoresMouseEvents=true;window.orderFrontRegardless()
         let suite="PaperDeck.Tests."+UUID().uuidString
@@ -132,6 +149,40 @@ struct Flow {
                 print("PASS",source.rawValue,mode)
             }
         }
+        let id=UUID()
+        let address="https://track.authorhub.elsevier.com/?uuid="+id.uuidString
+        precondition(TrackerRun.identifier(address)==id)
+        for wrong in [address+"&uuid="+id.uuidString,address.replacingOccurrences(of:"https:",with:"http:"),
+                      address.replacingOccurrences(of:".com/",with:".com.invalid/"),
+                      address.replacingOccurrences(of:"https://",with:"https://name@")]{
+            precondition(TrackerRun.identifier(wrong)==nil)
+        }
+        let (current,existing)=try AccountVault.unlock("test-only",at:tmp)
+        var next=existing;next.trackers=[id]
+        _=try current.saving(next)
+        let protected=try Data(contentsOf:tmp)
+        precondition(protected.range(of:Data(id.uuidString.utf8))==nil)
+        let (_,check)=try AccountVault.unlock("test-only",at:tmp)
+        precondition(check.trackers==[id] && check.ieee==test && check.review==test)
+        print("PASS Elsevier encrypted storage, previous vault and URL restrictions")
+        let tracker=TrackerWeb(frame:window.contentView!.bounds,configuration:config)
+        window.contentView=tracker
+        let row=try await TrackerRun(id:id,defaults:defaults).read(in:tracker,assets:assets)
+        precondition(row["number"] as? String=="DEMO-42" && row["source"] as? String=="Elsevier")
+        let report=try JSONSerialization.data(withJSONObject:row)
+        precondition(!String(decoding:report,as:UTF8.self).lowercased().contains(id.uuidString.lowercased()))
+        print("PASS Elsevier synthetic list and private URL exclusion")
+        for (index,message) in ["Submission not found","429 Too many requests","Track your submission"].enumerated() {
+            tracker.bodyText=message
+            do {
+                _=try await TrackerRun(id:id,defaults:defaults).read(in:tracker,assets:assets)
+                fatalError("Unexpected successful read")
+            } catch {
+                precondition(error.localizedDescription.contains(index==0 ? "未找到":"限流"))
+            }
+        }
+        precondition(tracker.loads==3)
+        print("PASS Elsevier expired link, limit and cooldown without second request")
         exit(0)
     }
 }

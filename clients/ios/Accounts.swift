@@ -133,6 +133,19 @@ struct AccountSheet: View {
     @State private var orAuto=true
     @State private var ieeeAuto=true
     @State private var interval=30
+    @State private var trackers=[UUID]()
+    @State private var trackingLink=""
+    @State private var trackAutomatically=true
+    private func addTracker()->Bool {
+        guard let id=TrackerRun.identifier(trackingLink) else {
+            store.status="请粘贴 Elsevier 邮件中的完整 Track your submission 链接";return false
+        }
+        guard !trackers.contains(id) else {store.status="已添加这篇稿件";trackingLink="";return false}
+        trackers.append(id)
+        trackingLink=""
+        store.status=""
+        return true
+    }
     private let defaults=UserDefaults.standard
     private func load(){
         orName=store.list.review?.account ?? "";orPass=store.list.review?.password ?? ""
@@ -140,6 +153,8 @@ struct AccountSheet: View {
         orAuto=defaults.object(forKey:"auto.OpenReview") as? Bool ?? true
         ieeeAuto=defaults.object(forKey:"auto.IEEE") as? Bool ?? true
         interval=defaults.object(forKey:"period") as? Int ?? 30
+        trackers=store.list.trackers ?? []
+        trackAutomatically=defaults.object(forKey:"auto.Elsevier") as? Bool ?? true
         face=store.biometrics
         remember=store.vault != nil || store.list.empty
         unlock="";pin="";again=""
@@ -147,8 +162,10 @@ struct AccountSheet: View {
     private func apply(_ sync:Bool){
         let a=orName.trimmingCharacters(in:.whitespacesAndNewlines),b=ieeeName.trimmingCharacters(in:.whitespacesAndNewlines)
         guard a.isEmpty==orPass.isEmpty,b.isEmpty==ieeePass.isEmpty else {store.status="请完整填写账号和密码，或清空该平台的两栏。";return}
+        if !trackingLink.isEmpty && !addTracker(){return}
         let accounts=AccountVault.Accounts(review:a.isEmpty ? nil:AccountSecret(account:a,password:orPass),
-                                           ieee:b.isEmpty ? nil:AccountSecret(account:b,password:ieeePass))
+                                           ieee:b.isEmpty ? nil:AccountSecret(account:b,password:ieeePass),
+                                           trackers:trackers.isEmpty ? nil:trackers)
         if remember && !accounts.empty {
             if pin != again {store.status="两次输入的 App 密码不同";return}
             if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
@@ -161,6 +178,7 @@ struct AccountSheet: View {
                 if changed[i]{defaults.removeObject(forKey:"paused."+name)}
                 defaults.set(i==0 ? orAuto:ieeeAuto,forKey:"auto."+name)
             }
+            defaults.set(trackAutomatically,forKey:"auto.Elsevier")
             defaults.set(interval,forKey:"period")
             close(sync)
         }
@@ -177,6 +195,21 @@ struct AccountSheet: View {
                 }else{
                     LoginFields(name:"OpenReview",login:$orName,password:$orPass,automatic:$orAuto)
                     LoginFields(name:"IEEE",login:$ieeeName,password:$ieeePass,automatic:$ieeeAuto)
+                    Section("Elsevier 追踪链接"){
+                        SecureField("粘贴邮件中的追踪链接",text:$trackingLink)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("添加链接"){_ = addTracker()}.disabled(trackingLink.isEmpty)
+                        ForEach(trackers,id:\.self){ id in
+                            HStack{
+                                Text("追踪链接 · …"+id.uuidString.suffix(6))
+                                Spacer()
+                                Button("移除",role:.destructive){trackers.removeAll{$0==id}}
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                        if !trackers.isEmpty {Toggle("跟随定时刷新",isOn:$trackAutomatically)}
+                        Text("每篇稿件添加一次。移除链接后保留已导入的记录。链接不随投稿备份导出。").font(.footnote)
+                    }
                     Section("本机保护"){
                         Toggle("用 App 密码加密保存",isOn:$remember)
                         if remember {

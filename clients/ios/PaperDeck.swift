@@ -134,7 +134,9 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let selected=targets.filter { name,secret in
             secret != nil || defaults.bool(forKey:"connected."+name.rawValue)
         }
-        guard !selected.isEmpty else {if manual {accounts()};return}
+        let trackEnabled=manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true)
+        let trackers=trackEnabled ? store.list.trackers ?? [] : []
+        guard !selected.isEmpty || !trackers.isEmpty else {if manual {accounts()};return}
         defaults.set(Date(),forKey:"lastRun")
         home.evaluateJavaScript("window.busySync(true)")
         running=Task {
@@ -165,7 +167,43 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                         arguments:["name":name,"msg":msg],in:nil,contentWorld:.page)
                 }
             }
+            if !trackers.isEmpty && !Task.isCancelled {await updateTrackers(trackers)}
         }
+    }
+
+    private func updateTrackers(_ ids:[UUID]) async {
+        var rows=[[String:Any]]()
+        var failure=""
+        for id in ids {
+            if Task.isCancelled {return}
+            if TrackerRun.limited(){failure="官网限流，稍后重试";break}
+            let config=WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            let web=WKWebView(frame:view.bounds,configuration:config)
+            web.isUserInteractionEnabled=false
+            web.accessibilityElementsHidden=true
+            view.insertSubview(web,belowSubview:stack)
+            background=web
+            defer {web.removeFromSuperview();background=nil}
+            do {
+                let run=TrackerRun(id:id)
+                rows.append(try await run.read(in:web,assets:resources))
+            }catch {
+                if Task.isCancelled {return}
+                failure=(error as? SubmissionReadError)?.message ?? "无法读取追踪页"
+            }
+        }
+        if Task.isCancelled {return}
+        var count=0
+        if !rows.isEmpty,let bytes=try? JSONSerialization.data(withJSONObject:["rows":rows]),
+           let payload=String(data:bytes,encoding:.utf8),
+           await deliver("Elsevier",payload,Date().timeIntervalSince1970*1000,"已刷新") {
+            count=rows.count
+        } else if !rows.isEmpty {failure="本机保存失败"}
+        guard count<ids.count else {return}
+        let message="已更新 "+String(count)+"/"+String(ids.count)+" · "+failure
+        _ = try? await home.callAsyncJavaScript("window.updateSource('Elsevier',message,false,0)",
+            arguments:["message":message],in:nil,contentWorld:.page)
     }
 
     private let home = WKWebView()

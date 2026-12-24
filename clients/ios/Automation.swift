@@ -117,3 +117,88 @@ final class PortalRun: NSObject, WKNavigationDelegate {
         throw SubmissionReadError("等待超时，请在官网确认")
     }
 }
+
+// Treat the UUID as a private capability. Neither the vault nor the WKWebView
+// accepts arbitrary saved URLs, and the reader returns only manuscript fields.
+@MainActor
+final class TrackerRun: NSObject, WKNavigationDelegate {
+    private let id: UUID
+    private let defaults:UserDefaults
+    private var failure:String?
+    private var loaded=false
+    private static let retryKey="retry.Elsevier"
+    static func identifier(_ text:String)->UUID? {
+        guard let url=URLComponents(string:text.trimmingCharacters(in:.whitespacesAndNewlines)),
+              url.scheme?.lowercased()=="https",url.host?.lowercased()=="track.authorhub.elsevier.com",
+              url.user==nil,url.password==nil,url.port==nil || url.port==443,
+              url.path=="/" || url.path=="",
+              let items=url.queryItems?.filter({$0.name=="uuid"}),items.count==1,
+              let value=items.first?.value else {return nil}
+        return UUID(uuidString:value)
+    }
+    init(id:UUID, defaults:UserDefaults = .standard){self.id=id;self.defaults=defaults}
+    static func limited(_ defaults:UserDefaults = .standard) -> Bool {
+        (defaults.object(forKey:retryKey) as? Date ?? .distantPast)>Date()
+    }
+    private func throttle(_ raw:String?=nil) {
+        let format=DateFormatter()
+        format.locale=Locale(identifier:"en_US_POSIX")
+        format.dateFormat="EEE, dd MMM yyyy HH:mm:ss zzz"
+        let seconds=Double(raw ?? "") ?? format.date(from:raw ?? "")?.timeIntervalSinceNow ?? 300
+        defaults.set(Date().addingTimeInterval(max(30,seconds)),forKey:Self.retryKey)
+        failure="Elsevier 官网限流，稍后重试"
+    }
+    private func allowed(_ url:URL?)->Bool {
+        guard let url else {return false}
+        return Self.identifier(url.absoluteString)==id
+    }
+    func webView(_ webView:WKWebView, decidePolicyFor action:WKNavigationAction,
+                 decisionHandler:@escaping (WKNavigationActionPolicy)->Void) {
+        guard let frame=action.targetFrame,frame.isMainFrame else {decisionHandler(.cancel);return}
+        guard allowed(action.request.url) else {failure="追踪页跳转异常";decisionHandler(.cancel);return}
+        loaded=false;decisionHandler(.allow)
+    }
+    func webView(_ webView:WKWebView,decidePolicyFor response:WKNavigationResponse,
+                 decisionHandler:@escaping (WKNavigationResponsePolicy)->Void) {
+        guard response.isForMainFrame,allowed(response.response.url) else {decisionHandler(.cancel);return}
+        if let http=response.response as? HTTPURLResponse,http.statusCode>=400 {
+            if http.statusCode==429 {throttle(http.value(forHTTPHeaderField:"Retry-After"))}
+            else {failure="追踪页无法访问"}
+            decisionHandler(.cancel);return
+        }
+        decisionHandler(.allow)
+    }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){loaded=true}
+    func webView(_ webView:WKWebView,didFail navigation:WKNavigation!,withError error:Error){
+        if failure==nil {failure="追踪页加载失败"}
+    }
+    func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error){
+        if failure==nil {failure="无法连接追踪页"}
+    }
+    func read(in web:WKWebView,assets:URL) async throws -> [String:Any] {
+        if Self.limited(defaults){throw SubmissionReadError("Elsevier 官网限流，稍后重试")}
+        let ready=try String(contentsOf:assets.appendingPathComponent("ready.js"),encoding:.utf8)
+        let reader=try String(contentsOf:assets.appendingPathComponent("reader.js"),encoding:.utf8)
+        let url=URL(string:"https://track.authorhub.elsevier.com/?uuid="+id.uuidString.lowercased())!
+        try Task.checkCancellation()
+        web.navigationDelegate=self
+        defer {web.stopLoading();web.navigationDelegate=nil}
+        web.load(URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:20))
+        for _ in 0..<40 {
+            try await Task.sleep(nanoseconds:500_000_000)
+            if let failure {throw SubmissionReadError(failure)}
+            guard loaded,!web.isLoading,allowed(web.url) else {continue}
+            let mode=try await web.evaluateJavaScript(ready) as? String
+            if mode=="limit"{throttle();throw SubmissionReadError("Elsevier 官网限流，稍后重试")}
+            guard mode=="ready",allowed(web.url),!web.isLoading else {continue}
+            guard let raw=try await web.evaluateJavaScript(reader) as? String,!raw.isEmpty else {continue}
+            guard allowed(web.url),let payload=try JSONSerialization.jsonObject(with:Data(raw.utf8)) as? [String:Any],
+                  let rows=payload["rows"] as? [[String:Any]], rows.count==1,
+                  let row=rows.first,row["source"] as? String=="Elsevier" else {
+                throw SubmissionReadError("未找到稿件，请检查链接")
+            }
+            return row
+        }
+        throw SubmissionReadError("等待 Elsevier 追踪页超时")
+    }
+}

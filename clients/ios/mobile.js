@@ -50,6 +50,10 @@
    $('settings').prepend(action);
  };
  $('sources').before(button('账号与自动登录  ›',accounts,'wide account-link'));
+ const trackerRow=$('sources').lastElementChild;
+ trackerRow.querySelector('small').textContent='单次读取或在账号设置中保存追踪链接';
+ trackerRow.querySelector('button').textContent='单次读取';
+ $('empty-copy').textContent='连接 OpenReview 或 IEEE，或保存 Elsevier 追踪链接。';
  $('begin').onclick=accounts;
  $('begin').textContent='连接投稿账号';
  $('foot').textContent='也可在 Safari 中启用 PaperDeck 扩展，在已登录的投稿列表中点「导入当前列表」。返回这里后自动合并。';

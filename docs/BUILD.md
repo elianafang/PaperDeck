@@ -49,6 +49,16 @@ open clients/ios/PaperDeck.xcodeproj
 
 Use full Xcode and the iOS SDK. Select your own development team and bundle identifier before running on a device. Use the same App Group across all three targets. The build preparation step generates Vault.swift and the Safari reader and icon from shared sources. For the simulator run `zsh clients/ios/simulator.zsh` with iOS 17+ installed. It creates or reuses a dedicated iPhone and launches the app. Test with an isolated account, check verification and rate limits, and verify that switching accounts clears the previous session.
 
+In the iOS account sheet, add each Elsevier tracking URL once. A saved link joins manual refresh and optionally scheduled foreground refresh. Only the UUID is retained in the account vault. One-time reads remain available on the dashboard. The official pages are loaded in an ephemeral web view during scheduled tracking. Submission exports exclude tracking links.
+
+For isolated offline WebKit tests, run these commands on macOS after generating the iOS assets. They use synthetic pages with network requests blocked. On an unattended display, add `--fixture-foreground` to the final command to simulate a visible test document. This does not verify device visibility or real account sign-in.
+
+```sh
+stage="$(mktemp -d)"
+swiftc clients/ios/{Automation,Vault,Shared/Shared,Tests/WebKitFlow}.swift -o "$stage/flow"
+"$stage/flow" "$PWD/clients/ios/DeckAssets" "$stage"
+```
+
 ## WeChat Mini Program and sync experiment
 
 Import [clients/wechat](../clients/wechat) in WeChat DevTools in guest mode. The mini program works with local JSON snapshots. [Sync lab](../clients/sync-lab) runs offline and has no production service.
