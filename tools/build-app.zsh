@@ -11,7 +11,7 @@ mkdir -p "$bin" "$res"
 for arch in arm64 x86_64; do
     flags=(-target "$arch-apple-macosx15.0" -O -whole-module-optimization -module-cache-path "$out/modules")
     if [[ ${PAPERDECK_INBOX:-0} == 1 ]]; then flags+=(-D PAPERDECK_INBOX); fi
-    xcrun swiftc "${flags[@]}" main.swift PortableExport.swift Correspondence.swift Feedback.swift Editing.swift PasswordProtection.swift Preferences.swift PaperRefresh.swift PaperTable.swift SubmissionIndex.swift ConferenceSchedule.swift IEEEStore.swift PortalLogin.swift ElsevierStore.swift SubmissionRefresh.swift Distribution.swift Updater.swift -o "$out/app-$arch"
+    xcrun swiftc "${flags[@]}" main.swift PortableExport.swift Correspondence.swift Feedback.swift Editing.swift PasswordProtection.swift Preferences.swift PaperRefresh.swift PaperTable.swift SubmissionIndex.swift ConferenceSchedule.swift IEEEStore.swift PortalLogin.swift MacAutoLogin.swift ElsevierStore.swift SubmissionRefresh.swift Distribution.swift Updater.swift -o "$out/app-$arch"
 done
 lipo -create "$out"/app-{arm64,x86_64} -output "$bin/PaperDeck"
 cp OpenReviewPortal.js IEEEPortal.js ElsevierPortal.js "$res/"

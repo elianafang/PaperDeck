@@ -1,0 +1,107 @@
+import Foundation
+import Security
+import CryptoKit
+import CoreGraphics
+
+// Separate from the account editor. The Keychain holds only a random device key,
+// never the App password or the key that opens accounts.v1.
+enum MacAutoLogin {
+    private static let mutex = NSLock()
+    private struct Envelope: Codable {
+        let id: UUID
+        let box: Data
+    }
+    static var unlocked: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String:Any] else { return false }
+        return session["kCGSSessionOnConsoleKey"] as? Bool == true &&
+               session["kCGSessionLoginDoneKey"] as? Bool == true &&
+               session["CGSSessionScreenIsLocked"] as? Bool != true
+    }
+    static func file(_ vault:URL) -> URL { vault.deletingLastPathComponent().appendingPathComponent("automatic-login.v1") }
+    static var configured:Bool {
+        FileManager.default.fileExists(atPath:file(AccountVault.location).path)
+    }
+    private static func envelope(_ target:URL) throws -> Envelope {
+        try JSONDecoder().decode(Envelope.self,from:Data(contentsOf:target))
+    }
+    private static let unavailable = SubmissionReadError("自动登录不可用，请解锁 Mac 或在首选项重新保存账号")
+    // The direct-download Mac app has no provisioned Keychain access group.
+    // Use only its own local login-keychain items. Suppress legacy ACL dialogs
+    // even after an update with a different signing identity.
+    private static func item(_ id:UUID) -> [String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:"app.paperdeck.mac.autologin.v1",
+         kSecAttrAccount as String:id.uuidString]
+    }
+    private static func silent<T>(_ body:() throws -> T) throws -> T {
+        mutex.lock()
+        defer {mutex.unlock()}
+        var previous: DarwinBoolean = false
+        guard SecKeychainGetUserInteractionAllowed(&previous)==errSecSuccess,
+              SecKeychainSetUserInteractionAllowed(false)==errSecSuccess else {throw unavailable}
+        defer {SecKeychainSetUserInteractionAllowed(previous.boolValue)}
+        return try body()
+    }
+    private static func load(_ id:UUID) throws -> SymmetricKey {
+        var query=item(id)
+        query[kSecReturnData as String]=true
+        var value:CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary,&value)==errSecSuccess,
+              let bytes=value as? Data, bytes.count==32 else {throw unavailable}
+        return SymmetricKey(data:bytes)
+    }
+    private static func discard(_ id:UUID) {
+        // The previous ciphertext has been replaced or deleted first. Even if a
+        // former signature owns this key, no old login remains in the app.
+        SecItemDelete(item(id) as CFDictionary)
+    }
+    private static func create(_ id:UUID) throws -> SymmetricKey {
+        let key=SymmetricKey(size:.bits256)
+        var query=item(id)
+        query[kSecAttrLabel as String]="PaperDeck"
+        query[kSecValueData as String]=key.withUnsafeBytes { Data($0) }
+        guard SecItemAdd(query as CFDictionary,nil)==errSecSuccess else {throw unavailable}
+        guard let check=try? load(id), check==key else {discard(id);throw unavailable}
+        return key
+    }
+    static func replace(_ accounts:AccountVault.Accounts, vault:AccountVault?, at location:URL) throws {
+        let target=file(location)
+        guard !accounts.empty || FileManager.default.fileExists(atPath:target.path) else {return}
+        try silent {
+            let prior=try? envelope(target)
+            if accounts.empty {
+                if FileManager.default.fileExists(atPath:target.path) {try FileManager.default.removeItem(at:target)}
+                if let prior {discard(prior.id)}
+                return
+            }
+            guard unlocked, let vault, vault.file==location, let revision=try vault.currentRevision() else {throw unavailable}
+            let existing=prior.flatMap { entry in (try? load(entry.id)).map { (entry.id,$0) } }
+            let id=existing?.0 ?? UUID()
+            let key=try existing?.1 ?? create(id)
+            do {
+                let bytes=try JSONEncoder().encode(accounts)
+                let box=try AES.GCM.seal(bytes,using:key,authenticating:revision)
+                guard let combined=box.combined, unlocked else {throw unavailable}
+                let data=try JSONEncoder().encode(Envelope(id:id,box:combined))
+                _=try vault.currentRevision()
+                try data.write(to:target,options:.atomic)
+            } catch {
+                if existing==nil {discard(id)}
+                throw error
+            }
+            if let prior, prior.id != id {discard(prior.id)}
+        }
+    }
+    static func read(_ portal:Portal, at location:URL) throws -> AccountSecret {
+        try silent {
+            guard unlocked else {throw unavailable}
+            let revision=Data(SHA256.hash(data:try Data(contentsOf:location)))
+            let entry=try envelope(file(location))
+            let key=try load(entry.id)
+            let clear=try AES.GCM.open(AES.GCM.SealedBox(combined:entry.box),using:key,authenticating:revision)
+            let accounts=try JSONDecoder().decode(AccountVault.Accounts.self,from:clear)
+            guard let record=(portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
+            return record
+        }
+    }
+}

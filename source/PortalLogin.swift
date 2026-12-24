@@ -66,9 +66,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
 
     func begin() {
-        #if LOCAL_WIDGET
         defaults.removeObject(forKey:portal.rawValue+".lastSignIn")
-        #endif
         needsAttention = false
         recoveredDashboard = false
         attemptedAt = nil
@@ -77,9 +75,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
 
     func signedIn() {
-        #if LOCAL_WIDGET
         defaults.set(attempted ? "automatic" : "session", forKey:portal.rawValue+".lastSignIn")
-        #endif
         submissionInFlight = false
         clearPause()
     }
@@ -206,15 +202,16 @@ final class PortalLogin: NSObject, WKUIDelegate {
     // Credentials belong to this portal only. Completing a refresh clears the
     // attempt state, not the credentials supplied for this app session.
     private(set) var sessionAccount: AccountSecret?
+    private var hasLogin:Bool { sessionAccount != nil || MacAutoLogin.configured }
     func finish() { submissionInFlight=false }
     // Older builds persisted a pause even before the form was clicked.
     // Only an explicit retry may clear such an ambiguous marker.
     func retryLegacyIEEE() {
-        guard portal == .ieee, enabled, paused, sessionAccount != nil, !limited,
+        guard portal == .ieee, enabled, paused, hasLogin, !limited,
               !defaults.bool(forKey: pausedKey+".confirmed") else { return }
         enable()
     }
-    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && sessionAccount != nil }
+    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && hasLogin }
     private func clearPause() {
         defaults.removeObject(forKey:pausedKey)
         defaults.removeObject(forKey:pausedKey+".confirmed")
@@ -341,6 +338,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         switch state {
         case "limit": limit(); throw SubmissionReadError(limitMessage)
         case "denied":
+            needsAttention = true
             if enabled { pause() }
             throw SubmissionReadError(site+" 拒绝登录，请点 ↗ 检查官网登录状态")
         case "verify","blocked":
@@ -368,7 +366,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if now-(loginPageSince ?? now)>35 { throw manual }
             return
         }
-        guard enabled,sessionAccount != nil else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
+        guard enabled,hasLogin else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
         guard !paused else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
         let args=["provider":site]
         let ready = try? await web.callAsyncJavaScript(Self.validate+"return 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String
@@ -376,7 +374,25 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if now-(loginPageSince ?? now)>20 { throw manual }
             return
         }
-        let credential = try credential()
+        // A valid session never reads the Keychain. Only the validated sign-in
+        // form can request the selected portal's secret, once per refresh.
+        let credential:AccountSecret
+        if let sessionAccount {
+            credential=sessionAccount
+        } else {
+            let provider=portal
+            guard canSignIn, MacAutoLogin.unlocked else {
+                throw SubmissionReadError(site+" 请解锁 Mac 后刷新")
+            }
+            do {
+                credential=try await Task.detached(priority:.userInitiated) {
+                    try MacAutoLogin.read(provider,at:AccountVault.location)
+                }.value
+            } catch {
+                throw SubmissionReadError(site+" 自动登录不可用，请解锁 Mac 或在首选项重新保存账号")
+            }
+            guard MacAutoLogin.unlocked else {throw SubmissionReadError(site+" 请解锁 Mac 后刷新")}
+        }
         try checkLimit()
         try Task.checkCancellation()
         guard web.url==url,!web.isLoading,(!visible || portal == .ieee),canSignIn,!attempted else { throw manual }

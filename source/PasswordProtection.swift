@@ -77,6 +77,10 @@ struct AccountVault: Sendable {
             throw SubmissionReadError("已有加密账号，请先解锁，未覆盖原文件")
         }
     }
+    func currentRevision() throws -> Data? {
+        try checkCurrent()
+        return snapshot.map {Data(SHA256.hash(data:$0))}
+    }
     func saving(_ accounts:Accounts) throws -> Self {
         let box=try AES.GCM.seal(JSONEncoder().encode(accounts),using:key,authenticating:Self.header+salt)
         guard let combined=box.combined else { throw SubmissionReadError("加密失败，未保存") }

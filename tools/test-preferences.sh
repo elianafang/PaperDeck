@@ -17,7 +17,7 @@ main=Path('main.swift').read_text()
 profile=main[main.index("enum AuthorRole:"):main.index("// Previous snapshots")].replace("UserDefaults.standard", 'UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!')
 (d/'prefs.swift').write_text(s+"\n"+profile)
 PY
-swiftc -module-cache-path "$d/modules" -D LOCAL_WIDGET ConferenceSchedule.swift SubmissionRefresh.swift PortalLogin.swift Editing.swift "$d"/{offline,prefs}.swift ../tools/verify-preferences.swift -o "$d/uitest"
+swiftc -module-cache-path "$d/modules" -D LOCAL_WIDGET ConferenceSchedule.swift SubmissionRefresh.swift PortalLogin.swift MacAutoLogin.swift Editing.swift "$d"/{offline,prefs}.swift ../tools/verify-preferences.swift -o "$d/uitest"
 "$d/uitest" "$d"
 "$d/uitest" "$d" --restart
 "$d/uitest" "$d" --check-password-change

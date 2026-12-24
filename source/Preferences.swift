@@ -102,20 +102,32 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var vault:AccountVault?
     private let accountArea=NSView(frame:NSRect(x:0,y:0,width:408,height:295))
     private let manage=NSButton(title:"查看或修改账号…",target:nil,action:nil)
-    private let accountNote=NSTextField(labelWithString:"仅管理账号时需要 App 密码。登录失效请点 ↗。")
+    private let accountNote=NSTextField(labelWithString:"解锁后可设置钥匙串自动登录。")
     private var locked:Bool {rows.isEmpty}
     static var inUse:Bool { current != nil }
     private var initiallyRemembered=true
     private var saving=false
     private var finished=false
-    private let remember=NSButton(checkboxWithTitle:"用 App 密码加密保存账号",target:nil,action:nil)
+    private let remember=NSButton(checkboxWithTitle:"加密保存账号",target:nil,action:nil)
+    private let device=NSButton(checkboxWithTitle:"钥匙串自动登录",target:nil,action:nil)
+    private let initialDevice=MacAutoLogin.configured
+    private var useDevice:Bool { remember.state == .on && device.state == .on }
+    private var deviceChanged:Bool { useDevice != initialDevice }
+    nonisolated private static func updateDevice(_ accounts:AccountVault.Accounts, enabled:[Bool], vault:AccountVault?, requested:Bool) -> Bool {
+        let selected=AccountVault.Accounts(review:requested && enabled[0] ? accounts.review:nil,
+                                           ieee:requested && enabled[1] ? accounts.ieee:nil)
+        do {
+            try MacAutoLogin.replace(selected,vault:vault,at:AccountVault.location)
+            return true
+        } catch {return false}
+    }
     private let changeButton=NSButton(title:"修改密码",target:nil,action:nil)
     private let storageHint=NSTextField(labelWithString:"")
     private let save=NSButton(title:"保存",target:nil,action:nil)
     private let cancel=NSButton(title:"取消",target:nil,action:nil)
     private var dirty:Bool {
         selectedZone != initialZone || author.stringValue != initialName || rows.contains { $0.changed } ||
-        (remember.state == .on) != initiallyRemembered
+        (remember.state == .on) != initiallyRemembered || deviceChanged
     }
     private init(_ review:PaperStore,_ ieee:IEEEStore) { self.review=review; self.ieee=ieee; super.init() }
 
@@ -222,7 +234,14 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let protectedFile=FileManager.default.fileExists(atPath:AccountVault.location.path)
         accountArea.frame.origin=NSPoint(x:20,y:62)
         accountArea.isHidden=protectedFile
-        remember.frame=NSRect(x:0,y:30,width:308,height:24)
+        remember.frame=NSRect(x:0,y:30,width:135,height:24)
+        remember.toolTip="用 App 密码加密保存账号，关闭首选项后重新锁定。"
+        device.frame=NSRect(x:137,y:30,width:161,height:24)
+        device.state=initialDevice ? .on : .off
+        device.target=self
+        device.action=#selector(mark)
+        device.toolTip="只为勾选启动刷新的账号启用。Mac 解锁后，会话过期时自动登录。"
+        accountNote.stringValue=initialDevice ? "已开启钥匙串自动登录。查看或修改账号时才需解锁。" : "解锁后可设置钥匙串自动登录。"
         initiallyRemembered = protectedFile || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
         remember.state=initiallyRemembered ? .on : .off
         remember.target=self
@@ -233,7 +252,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         storageHint.frame=NSRect(x:2,y:6,width:405,height:19)
         storageHint.font = .systemFont(ofSize:11)
         storageHint.textColor = .secondaryLabelColor
-        for view:NSView in [remember,changeButton,storageHint] { accountArea.addSubview(view) }
+        for view:NSView in [remember,device,changeButton,storageHint] { accountArea.addSubview(view) }
         author.stringValue=initialName
         let label=NSTextField(labelWithString:"跟踪的作者姓名")
         label.font = .boldSystemFont(ofSize:13)
@@ -377,10 +396,19 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         hint.stringValue="正在修改 App 密码…"
         Task { @MainActor in
             do {
-                vault=try await Task.detached(priority:.userInitiated) {
-                    try AccountVault.create(password,at:old.file,replacing:old).saving(stored)
+                let enabled=rows.map { $0.login.enabled }
+                let requested=initialDevice
+                let (next,ok)=try await Task.detached(priority:.userInitiated) {
+                    let next=try AccountVault.create(password,at:old.file,replacing:old).saving(stored)
+                    return (next,Self.updateDevice(stored,enabled:enabled,vault:next,requested:requested))
                 }.value
+                vault=next
                 setBusy(false)
+                if !ok {
+                    hint.textColor = .systemOrange
+                    hint.stringValue="已改密 · 请重新保存自动登录"
+                    return
+                }
                 hint.textColor = dirty ? .systemOrange : .systemGreen
                 hint.stringValue = dirty ? "App 密码已修改 · 其他修改未保存" : "App 密码已修改"
             } catch {
@@ -395,7 +423,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard !saving else { return }
         rows.forEach { $0.update() }
         intro.stringValue="按论文署名识别你的作者身份"
-        guidance.stringValue="仅复用网页登录状态。过期后请点 ↗ 在官网手动登录。"
+        device.isEnabled=remember.state == .on
+        guidance.stringValue=useDevice ? "优先复用会话，过期时通过本机钥匙串自动登录。" : "优先复用会话。可在账号设置中开启钥匙串自动登录。"
         if remember.state == .off {
             for row in rows {
                 row.password.conceal()
@@ -406,7 +435,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         changeButton.isHidden=vault == nil || remember.state == .off
         storageHint.stringValue=remember.state == .on ?
-            "保存在这台 Mac。查看或修改账号时才需 App 密码。" :
+            (useDevice ? "仅对勾选「启动刷新」的账号生效。验证码需本人完成。" : "用 App 密码保护。查看或修改账号时才需解锁。") :
             "不保存账号或密码。可直接使用官网会话。"
         hint.textColor=dirty ? .systemOrange : .secondaryLabelColor
         hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "普通设置无需解锁账号"
@@ -469,7 +498,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 return
             }
             if locked || (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
-                (remember.state == .on) == initiallyRemembered {
+                (remember.state == .on) == initiallyRemembered && !deviceChanged {
                 setBusy(true)
                 saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)
                 return
@@ -480,6 +509,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let removed=rows.filter { $0.deleting }.map { $0.login.portal.rawValue }
             let old=vault
             let keep=remember.state == .on && !accounts.empty
+            let requested=useDevice && keep
+            if requested && !zip(edits,automatic).contains(where:{$0 != nil && $1}) {
+                hint.stringValue="请至少勾选一个账号的启动刷新"
+                return
+            }
             if !removed.isEmpty || (!accounts.empty && !keep) || (old != nil && !keep) {
                 let ask=NSAlert()
                 ask.messageText=removed.isEmpty ? (old != nil ? "移除本机保存的账号？":"放弃保存填写的账号和密码？") : "删除 "+removed.joined(separator:" 和 ")+" 的登录信息？"
@@ -503,16 +537,20 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let file=AccountVault.location
             Task { @MainActor in
                 do {
-                    let result = try await Task.detached(priority:.userInitiated) { () throws -> AccountVault? in
-                        if !keep { try old?.remove();return nil }
+                    let (result,deviceOK) = try await Task.detached(priority:.userInitiated) { () throws -> (AccountVault?,Bool) in
+                        if !keep {
+                            try old?.remove()
+                            return (nil,Self.updateDevice(.init(),enabled:automatic,vault:nil,requested:false))
+                        }
                         let vault:AccountVault
                         if let password { vault=try AccountVault.create(password,at:file,replacing:old) }
                         else if let old { vault=old }
                         else { throw SubmissionReadError("尚未设置 App 密码") }
-                        return needsWrite ? try vault.saving(accounts) : vault
+                        let next=needsWrite ? try vault.saving(accounts) : vault
+                        return (next,Self.updateDevice(accounts,enabled:automatic,vault:next,requested:requested))
                     }.value
                     self.vault=result
-                    self.saved(edits,automatic:automatic)
+                    self.saved(edits,automatic:automatic,deviceOK:deviceOK)
                 } catch {
                     self.setBusy(false)
                     self.hint.textColor = .systemRed
@@ -522,7 +560,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             }
         } catch { NSAlert(error:error).runModal() }
     }
-    private func saved(_ edits:[AccountSecret?],automatic:[Bool],profileOnly:Bool=false) {
+    private func saved(_ edits:[AccountSecret?],automatic:[Bool],profileOnly:Bool=false,deviceOK:Bool=true) {
         let changedZone = initialZone != selectedZone
         if changedZone { UserDefaults.standard.set(selectedZone, forKey: ConferenceClock.key) }
         let changedAuthor = AuthorRole.aliases(initialName) != AuthorRole.aliases(author.stringValue)
@@ -545,10 +583,12 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let record=edits[i]
             let enabled=automatic[i] && record != nil
             let changed=row.original != record
-            guard changed || (record != nil && enabled != login.enabled) else { continue }
-            // Never give the background portal a saved password.
-            if enabled {login.enable()} else {login.disable()}
-            let start=enabled && !login.limited
+            let enrollment=deviceOK && useDevice && !initialDevice && enabled
+            let toggled=record != nil && enabled != login.enabled
+            guard changed || toggled || enrollment else { continue }
+            if !enabled {login.disable()}
+            else if changed || toggled {login.enable()}
+            let start=enabled && deviceOK && !login.paused && !login.limited
             starting=starting || start
             if changed && row.original != nil && row.original?.account != record?.account {
                 if login.portal == .ieee { ieee.resetLogin(refreshAfter:start) }
@@ -562,6 +602,14 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         hint.textColor = .systemGreen
         let result = edits.allSatisfy { $0 == nil } ? "设置已保存" : vault != nil ? "已加密保存" : "未保存账号"
         hint.stringValue=profileOnly ? (changedZone ? "已保存 · 会议时区已更新" : changedAuthor ? "已保存 · 作者统计已更新":"设置已保存") : result + (starting ? " · 正在刷新" : "")
+        if !deviceOK {
+            hint.textColor = .systemOrange
+            hint.stringValue="已保存 · 自动登录设置失败"
+            let alert=NSAlert()
+            alert.messageText="已保存账号设置，钥匙串操作未完成"
+            alert.informativeText="请解锁 Mac 后，在首选项重新保存。仍可在官网手动登录。"
+            alert.runModal()
+        }
         save.title="已保存"
         DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in self?.finish() }
     }

@@ -313,7 +313,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         tray.menu = menu
         DispatchQueue.main.async {
             self.updates.start()
-            if !UserDefaults.standard.bool(forKey: "accountSetup12") {
+            if CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
                 Preferences.startup(conferences,journals)
@@ -326,7 +326,9 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self.saveSize()
             }
         }
-        if CommandLine.arguments.contains("--refresh-conferences") {
+        if CommandLine.arguments.contains("--refresh-ieee") {
+            journals.refresh()
+        } else if CommandLine.arguments.contains("--refresh-conferences") {
             conferences.refresh()
         } else if CommandLine.arguments.contains("--refresh-now") {
             conferences.refresh()
