@@ -242,7 +242,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     func restoreSession(_ record: AccountSecret?) { sessionAccount=record }
     func credential() throws -> AccountSecret {
         guard enabled, !paused, !limited, let sessionAccount else {
-            throw SubmissionReadError("请在 PaperDeck 首选项中填写或解锁账号")
+            throw SubmissionReadError("请点 ↗ 在官网手动登录后刷新")
         }
         return sessionAccount
     }
@@ -342,11 +342,11 @@ final class PortalLogin: NSObject, WKUIDelegate {
         case "limit": limit(); throw SubmissionReadError(limitMessage)
         case "denied":
             if enabled { pause() }
-            throw SubmissionReadError(site+" 拒绝登录，请在首选项中检查账号或密码")
+            throw SubmissionReadError(site+" 拒绝登录，请点 ↗ 检查官网登录状态")
         case "verify","blocked":
             needsAttention = true
             if enabled { pause() }
-            throw SubmissionReadError(site+" 要求安全验证，请在官网窗口完成")
+            throw SubmissionReadError(site+" 要求安全验证，请点 ↗ 在官网完成")
         default: break
         }
         if let attemptedAt {
@@ -368,7 +368,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if now-(loginPageSince ?? now)>35 { throw manual }
             return
         }
-        guard enabled else { throw SubmissionReadError("请在首选项填写 "+site+" 账号或点 ↗ 登录") }
+        guard enabled,sessionAccount != nil else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
         guard !paused else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
         let args=["provider":site]
         let ready = try? await web.callAsyncJavaScript(Self.validate+"return 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String

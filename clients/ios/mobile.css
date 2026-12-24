@@ -1,8 +1,21 @@
 #sync-all{color:#ff9dc3;white-space:nowrap;padding-inline:7px}
-.sync-status{margin:16px 0 20px;border-top:1px solid var(--line);padding-top:10px}
-.sync-status div{display:flex;gap:10px;margin-block:4px;align-items:baseline;color:var(--pink);font-size:12px}
-.sync-status b{min-width:76px}
-.sync-status span{font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* The native web view already ends above the iOS home indicator. */
+html{scroll-padding-bottom:calc(var(--sync-height,43px) + 8px)}
+body{padding-bottom:calc(var(--sync-height,43px) + 14px)}
+.sync-status{
+ position:fixed;inset:auto 0 0;z-index:4;max-width:876px;margin:0 auto;
+ padding:5px 16px;background:var(--bg);border-top:1px solid var(--line);
+ display:grid;gap:2px;font-size:10.5px;line-height:1.43;font-variant-numeric:tabular-nums;
+}
+.sync-status div{display:flex;gap:6px;align-items:center;min-width:0;color:var(--pink);white-space:nowrap}
+.sync-status b{flex:none}
+.sync-status span{overflow:hidden;text-overflow:ellipsis}
+.sync-status time{flex:none}
 .sync-status .warning{color:#ffc287}
+.sync-status .warning span{overflow-x:auto;text-overflow:clip;scrollbar-width:none}
+.sync-status .sync-link{flex:none;margin-left:auto;background:var(--tint);color:var(--pink);font-size:11px;min-height:32px;padding:3px 8px;white-space:nowrap}
+@media(max-width:390px){.sync-status{padding-inline:12px}}
+@media(min-width:715px){.sync-status{padding-inline:34px}}
+.account-link:disabled,#elsevier-once:disabled,#tracker-once button:disabled{opacity:.65}
+#tracker-once [role=alert]{color:#ff9f98}
 .account-link{display:flex;justify-content:space-between;color:var(--pink);background:var(--tint);margin:12px 0}
-@media(max-width:380px){header{gap:4px}header .brand{font-size:16px;letter-spacing:-.6px}header .brand img{width:26px;height:26px}#add{font-size:0;padding-inline:8px}#add span{font-size:18px}}

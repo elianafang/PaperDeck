@@ -1,7 +1,7 @@
 """Prepare iOS-only assets. Keep login guards and the vault format in sync with macOS."""
 from pathlib import Path
 from shutil import copyfile
-import sys,subprocess
+import sys,subprocess,re
 base=Path(__file__).resolve().parent
 root=base.parent.parent
 out=base/'DeckAssets'
@@ -9,7 +9,7 @@ scripts=base/'Safari/Resources'
 source=root/'source'
 subprocess.run([sys.executable,'-B',base.parent/'tools/prepare.py','ios',out],check=True)
 sys.path.insert(0,str(base.parent/'tools'))
-from add_auto import login_scripts
+from add_auto import login_scripts,phone_assets
 login_scripts(base.parent,out)
 portal=(source/'PortalLogin.swift').read_text()
 error=(source/'SubmissionRefresh.swift').read_text().split('struct SubmissionReadError:',1)[1].split('\n}',1)[0]
@@ -28,3 +28,70 @@ for name,fn in [('ready','portalReady'),('reader','readPortal')]:
 for name in ('mobile.js','mobile.css'):copyfile(base/name,out/'ui'/name)
 page=out/'ui/index.html'
 page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="mobile.css"><script defer src="mobile.js"></script></head>'))
+
+# Include the optional cookie choice only in the native app's browser.
+copyfile(base/'cookie-consent.js',out/'cookie-consent.js')
+# Await the click in WKWebView. The shared desktop wrapper was fire-and-forget.
+fill=(out/'fill.js').read_text()
+prefix=' (async()=>{'
+suffix="})().catch(()=>{});\n return 'sent';"
+if fill.count(prefix)!=1 or fill.count(suffix)!=1:
+    raise RuntimeError("Review iOS login acknowledgement before updating the shared form script")
+(out/'fill.js').write_text(fill.replace(prefix,' return (async()=>{').replace(suffix,"})().catch(()=>'manual');"))
+
+# IEEE sends returning users through a registration page. Its registration
+# CAPTCHA must not hide the separate link for existing accounts.
+probe=(out/'probe.js').read_text()
+decision="if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';"
+signup="if(['ieee.org','www.ieee.org'].includes(host)&&path==='/profile/public/createwebaccount/showCreateAccount.html'){"
+if probe.count(decision)!=1 or probe.count(signup)!=1:
+    raise RuntimeError('Review the IEEE sign-in handoff after changing the shared probe')
+start=probe.index(signup)
+end=probe.index('\n   }',start)+5
+route=probe[start:end]
+route=route.replace("if(['ieee.org'", "if(provider==='IEEE'&&['ieee.org'").replace(
+    'if(link&&!window.__pdOpenedLogin)', 'if(link && !window.__pdOpenedLogin && !document.querySelector(\'input[autocomplete="one-time-code"]\'))'
+).replace("link.click();}", "link.click();}\n     if(window.__pdOpenedLogin)return 'wait';")
+probe=probe[:start]+probe[end:]
+(out/'probe.js').write_text(probe.replace(decision,
+    "if(state==='denied'||state==='blocked')return state;\n "+route+"\n if(state==='verify')return 'verify';"))
+
+# Both probing and the final pre-submit check must treat recovery links alike.
+failure=(base/'login-failure.js').read_text().strip()
+for script,expected in [('probe.js',2),('fill.js',1)]:
+    path=out/script
+    js=path.read_text()
+    rule=next(line for line in js.splitlines() if 'unable to sign in' in line and "return 'denied'" in line)
+    if js.count(rule)!=expected:
+        raise RuntimeError("Check iOS login failure classification after changing the shared guards")
+    js=js.replace(rule, "    const failure="+failure+";\n    if(failure)return failure;")
+    if script=='probe.js':
+        js=js.replace("if(state==='denied'||state==='blocked')return state;",
+                      "if(['denied','locked','failed','blocked'].includes(state))return state;")
+        js=js.replace('if(link && !window.__pdOpenedLogin', 'if(link && (typeof manualOnly==="undefined" || !manualOnly) && !window.__pdOpenedLogin')
+    path.write_text(js)
+
+# IEEE displays an advisory about mobile browsers even on usable dashboards.
+# Only the list reader can confirm the three filters and a stable set of rows.
+probe=out/'probe.js'
+code=probe.read_text()
+block="if (/access denied|request blocked|forbidden|not authorized|browser (?:is )?not supported/.test(text)) return 'blocked';"
+if code.count(block)!=2:
+    raise RuntimeError("Review the iOS compatibility warning before repackaging")
+dashboard=r"""if (/access denied|request blocked|forbidden|not authorized/.test(text)) return 'blocked';
+    if (/browser (?:is )?not supported/.test(text)) {
+        const dashboard=provider==='IEEE' && host==='ieee.submission.researchexchange.com' &&
+            /^\/submission\/dashboard\/?$/.test(path) &&
+            !document.querySelector('input[type=password],input[autocomplete="one-time-code"]');
+        if(!dashboard)return 'blocked';
+        const onList=[...document.querySelectorAll('h1,h2,h3,[role=heading]')].some(h=>
+                visible(h) && /^My Submissions$/i.test(h.innerText.trim()));
+        if (!onList) return 'hydrating';
+        return 'list';
+    }"""
+probe.write_text(code.replace(block,dashboard,1).replace("if(['denied','locked'", "if(state==='hydrating')return 'wait';\n if(['denied','locked'"))
+
+# Use the same overview table parser as the desktop client.
+copyfile(source/'IEEEPortal.js',out/'ieee-overview.js')
+
+phone_assets(base.parent,out/'ui','mobile')

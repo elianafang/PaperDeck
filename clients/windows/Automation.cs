@@ -35,6 +35,77 @@ sealed partial class PaperDeck {
         if(!IsDisposed && home.CoreWebView2?.Source==Local)
             await home.CoreWebView2.ExecuteScriptAsync("window.portableEvent("+json.Serialize(data)+")");
     }
+    // The dashboard can refresh without an edit grant. Only a verified editor
+    // may read, overwrite or remove a stored account, once and for one source.
+    const string Gate="Editor.v1";
+    string editorID,editorSite;
+    DateTime editorUntil,nextTry;
+    int failed;
+    bool checking;
+    static string Derive(string pin,byte[] salt){
+        using(var kdf=new Rfc2898DeriveBytes(pin,salt,600000,HashAlgorithmName.SHA256))
+            return Convert.ToBase64String(kdf.GetBytes(32));
+    }
+    static bool Matches(string a,string b){
+        if(a.Length!=b.Length)return false;
+        int diff=0;
+        for(int i=0;i<a.Length;i++)diff|=a[i]^b[i];
+        return diff==0;
+    }
+    static string CheckEditor(string mode,string pin,string next){
+        bool setup=mode=="setup";
+        if(setup==File.Exists(FileFor(Gate)))return null;
+        string owner;
+        if(!setup){
+            string[] gate=ReadSecret(Gate).Split(':');
+            if(gate.Length!=3||!Matches(gate[1],Derive(pin,Convert.FromBase64String(gate[0]))))return null;
+            owner=gate[2];
+        }else owner=Guid.NewGuid().ToString("N");
+        if(setup||mode=="change"){
+            if(next.Trim().Length<4||next.Length>128)return null;
+            byte[] salt=new byte[16];
+            using(var random=RandomNumberGenerator.Create())random.GetBytes(salt);
+            StoreSecret(Gate,Convert.ToBase64String(salt)+":"+Derive(next,salt)+":"+owner);
+        }
+        return owner;
+    }
+    string editorOwner;
+    void LockEditor(){editorSite=editorID=editorOwner=null;}
+    string Consume(string name,string ticket){
+        if(String.IsNullOrEmpty(ticket)||editorID!=ticket||editorSite!=name||
+           DateTime.UtcNow>=editorUntil||editorOwner==null)throw new UnauthorizedAccessException();
+        string owner=editorOwner;LockEditor();return owner;
+    }
+    async Task Authorize(string name,Dictionary<string,string> request){
+        string ticket=request["ticket"],mode=request["mode"];
+        if(ticket.Length!=32||!(mode=="setup"||mode=="change"||mode=="unlock"))return;
+        if(checking||DateTime.UtcNow<nextTry){
+            await Emit(new{kind="pinError",ticket,name,mode,blocked=true,hasPin=File.Exists(FileFor(Gate))});return;
+        }
+        LockEditor();checking=true;editorID=ticket;
+        try{
+            var owner=await Task.Run(()=>CheckEditor(mode,request["pin"],request["next"]));
+            if(owner==null)throw new UnauthorizedAccessException();
+            failed=0;
+            if(mode=="change"||ticket!=editorID||IsDisposed||home.CoreWebView2.Source!=Local){
+                LockEditor();await Emit(new{kind="pinChanged",ticket,name,hasPin=true});return;
+            }
+            string username=null,password=null;
+            bool legacy=false;
+            if(File.Exists(FileFor(name))){
+                var entry=json.Deserialize<Dictionary<string,string>>(ReadSecret(name));
+                string marker;
+                legacy=!entry.TryGetValue("editor",out marker)||marker!=owner;
+                if(!legacy){username=entry["username"];password=entry["password"];}
+            }
+            editorSite=name;editorOwner=owner;editorUntil=DateTime.UtcNow.AddMinutes(5);
+            await Emit(new{kind="editor",ticket,name,hasPin=true,username,password,legacy});
+        }catch{
+            LockEditor();
+            if(++failed>=5)nextTry=DateTime.UtcNow.AddSeconds(30);
+            await Emit(new{kind="pinError",ticket,name,mode,blocked=failed>=5,hasPin=File.Exists(FileFor(Gate))});
+        }finally{checking=false;}
+    }
     async void Command(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Local||home.CoreWebView2.Source!=Local)return;
         string name=null;
@@ -44,19 +115,23 @@ sealed partial class PaperDeck {
             var req=json.Deserialize<Dictionary<string,string>>(raw);
             var cmd=req["cmd"];
             if(cmd=="init"){
-                await Emit(new{kind="init",accounts=Sites.ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;
+                LockEditor();await Emit(new{kind="init",hasPin=File.Exists(FileFor(Gate)),accounts=Sites.ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;
             }
+            if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
             if(!req.TryGetValue("name",out name)||!Sites.Contains(name))return;
             switch(cmd){
+                case "authorize":await Authorize(name,req);break;
                 case "verified":File.Delete(Pending(name));break;
                 case "save":
+                    var owner=Consume(name,req["ticket"]);
                     if(String.IsNullOrWhiteSpace(req["username"]) ||
                        (name=="Elsevier"?!Guid.TryParseExact(req["username"],"D",out _):String.IsNullOrEmpty(req["password"])))
                         throw new ArgumentException();
-                    StoreSecret(name,json.Serialize(new {username=req["username"],password=req["password"]}));
+                    StoreSecret(name,json.Serialize(new {username=req["username"],password=req["password"],editor=owner}));
                     File.Delete(Pending(name));await Emit(new{kind="saved",name});break;
                 case "forget":
+                    Consume(name,req["ticket"]);
                     File.Delete(FileFor(name));File.Delete(Pending(name));
                     await Emit(new{kind="forgotten",name});break;
                 case "sync":await Sync(name);break;
@@ -141,7 +216,9 @@ sealed partial class PaperDeck {
                         continue;
                     }
                     if(!PasswordPage(name,page)||File.Exists(Pending(name))){reason="manual";break;}
-                    var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",ReadSecret(name));
+                    var login=json.Deserialize<Dictionary<string,string>>(ReadSecret(name));
+                    var fields=json.Serialize(new {username=login["username"],password=login["password"]});
+                    var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",fields);
                     if(c.Source!=page.AbsoluteUri||!loaded)continue;
                     File.WriteAllText(Pending(name),"pending");
                     attempted=true;submitted=timer.Elapsed.TotalSeconds;

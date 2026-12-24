@@ -157,7 +157,7 @@
     function submittedAt(values) {
         const date = value(values, /^(?:Submission Date|Date Submitted|Submitted (?:On|Date)|Original Submission Date)(?:\s*:\s*|$)/i);
         if (!/^(?:\d{4}-\d\d-\d\d|\d{1,2}\s+[a-z]{3,9}\s+\d{4}|[a-z]{3,9}\s+\d{1,2},?\s+\d{4})$/i.test(date)) return null;
-        const timestamp = Date.parse(date + ' 00:00:00 UTC');
+        const timestamp = Date.parse(date + (date.includes('-') ? 'T00:00:00Z' : ' 00:00:00 UTC'));
         return Number.isFinite(timestamp) ? timestamp / 1000 : null;
     }
     const rows = new Map();

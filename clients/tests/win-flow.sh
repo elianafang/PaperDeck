@@ -13,7 +13,10 @@ import sys
 p=Path(sys.argv[1])
 s=Path('windows/Automation.cs').read_text()
 s=s[:s.index('    static readonly string DataRoot')]+'    static readonly string DataRoot="'+str(p)+'/fake-data";\n'+s[s.index('    bool syncing'):]
-s=s[:s.index('    static string ReadSecret')]+'    static string ReadSecret(string n)=>"fixture-only";\n    static void StoreSecret(string n,string v){}\n'+s[s.index('    async Task Emit'):]
+s=s[:s.index('    static string ReadSecret')]+'''
+    static string ReadSecret(string n)=>File.Exists(FileFor(n))?File.ReadAllText(FileFor(n)):System.Text.Json.JsonSerializer.Serialize(new {username="demo",password="fixture-only"});
+    static void StoreSecret(string n,string v)=>File.WriteAllText(FileFor(n),v);
+'''+s[s.index('    async Task Emit'):]
 s=s.replace('Task.Delay(900)','Task.Delay(5)').replace('if(g!=generation||!loaded)continue;', 'if(g!=generation||!loaded)continue;')
 base=Path('windows/PaperDeck.cs').read_text()
 s=s.rstrip()[:-1]+base[base.index('    static string Target'):base.index('    async void Portal')]+'}'

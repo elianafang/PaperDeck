@@ -4,3 +4,30 @@
 .sync-cell+.sync-cell{border-left:1px solid var(--line);padding-left:9px}
 .sync-cell span{overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 @media(max-width:420px){.sync-row{font-size:12px;gap:6px}.sync-cell{gap:4px}.sync-cell+.sync-cell{padding-left:6px}}
+
+html{scroll-padding-bottom:calc(var(--sync-height,54px) + 10px)}
+body{padding-bottom:calc(var(--sync-height,54px) + 14px)}
+.auto-card{
+ position:fixed;inset:auto 0 0;z-index:4;max-width:876px;margin:auto;
+ background:var(--bg);border-radius:0;border-top:1px solid var(--line);
+ padding:4px 16px max(5px,env(safe-area-inset-bottom));color:var(--pink)
+}
+.sync-row{padding:0;font-size:11px;line-height:1.4}
+.sync-row+.sync-row{border:0}
+.sync-cell{justify-content:start;min-height:22px;gap:7px}
+.sync-cell[hidden]{display:none}
+.sync-cell b{flex:none}
+.sync-row span{text-align:left;font-weight:500}
+.provider-actions{display:flex;align-items:baseline;gap:5px}
+.provider-actions .wide{flex:1;min-width:0}
+.provider-actions .subtle{white-space:nowrap;padding:6px}
+@media(max-width:390px){.auto-card{padding-inline:12px}}
+@media(min-width:715px){.auto-card{padding-inline:34px}}
+.auto-summary{position:fixed;z-index:4;right:var(--inset,16px);bottom:var(--sync-height,54px);background:var(--card);border-radius:9px 9px 0 0}
+.auto-summary[hidden]{display:none}
+.auto-summary .update-link{min-height:28px;padding:4px 10px;color:var(--pink)}
+@media(max-width:500px){
+ .sync-row{display:block}
+ .sync-cell{width:100%}
+ .sync-cell+.sync-cell{border:0;padding:0}
+}

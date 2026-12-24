@@ -1,7 +1,7 @@
 const S=require('../../store'),D=S.Deck;
 const message=title=>wx.showToast({title,icon:'none',duration:2500});
 Page({
-  data:{version:'1.2.14',filter:0,role:'',compact:false,search:'',panel:'',zones:[...D.zones.values()],zone:0},
+  data:{version:'1.2.15',filter:0,role:'',compact:false,search:'',panel:'',zones:[...D.zones.values()],zone:0},
   onLoad(){
     this.folds=new Set();
     try{this.db=S.load();this.render()}

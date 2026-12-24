@@ -85,11 +85,11 @@ await new Promise(r=>setTimeout(r,80));
 get('#more').click();
 check(get('#conference-zone').value==='Asia/Shanghai' && JSON.parse(localStorage.getItem(key)).conferenceZone==='Asia/Shanghai','saved zone');
 const cvpr={...row('CVPR Sample','pending',['Me']),source:'OpenReview',venue:'CVPR 2027'};
-const article={...row('Journal Sample','pending',['Me']),venue:'Example Journal',number:'J-12345-2026'};
+const article={...row('Journal Sample','pending',['Me']),venue:'IEEE Transactions on Multimedia',number:'J-12345-2026'};
 const arr={...cvpr,id:'arr',title:'ARR Sample',venue:'ACL ARR 2026 年 10 月',score:'OA 3/5'};
 save(Deck.merge(records,[cvpr,article,arr]));
 const journal=all('.group').find(g=>g.textContent.includes('Journal Sample'));
-check(journal.innerText.includes('J-12345-2026') && journal.innerText.includes('Example Journal')===(innerWidth>=520),'responsive journal');
+check(journal.innerText.includes('J-12345-2026') && journal.innerText.includes(innerWidth>=520?'IEEE Transactions on Multimedia':'TMM'),'responsive journal');
 const oa=get('.score-label');
 check(oa.innerText==='Overall Assessment' && oa.getClientRects().length===1,'single-line assessment');
 const dates=all('.conference-dates summary').find(node=>node.closest('.group').textContent.includes('CVPR Sample'));
@@ -119,6 +119,66 @@ check(feedbackButton,'feedback menu');
 if(platform==='web'){
   feedbackButton.click();
   check(get('iframe.feedback-sheet').getAttribute('src')==='/feedback/','hosted feedback sheet');
+}
+if(platform==='windows'||platform==='android'){
+  // A headless WKWebView has no front window. Model foreground and background explicitly.
+  let hidden=false;
+  Object.defineProperty(document,'hidden',{get:()=>hidden});
+  const messages=[], send=s=>messages.push(JSON.parse(s));
+  if(platform==='windows')window.chrome.webview.postMessage=send;
+  else window.PaperDeck.post=send;
+  const wait=()=>new Promise(r=>setTimeout(r,65));
+  window.portableEvent({kind:'init',accounts:{},hasPin:false});
+  check(!get('#account-lock')&&!messages.some(m=>m.cmd==='authorize'),'unlocked ordinary settings');
+  get('.auto-settings .wide').click();
+  check(get('#account-lock')&&all('#account-lock input').length===2,'create app password');
+  all('#account-lock input').forEach(i=>i.value='abc');
+  get('#account-lock').requestSubmit();
+  check(!messages.some(m=>m.cmd==='authorize'),'short password');
+  all('#account-lock input').forEach(i=>i.value='mock-app-pin');
+  get('#account-lock').requestSubmit();
+  const request=messages.find(m=>m.cmd==='authorize');
+  check(request?.mode==='setup'&&request.name==='OpenReview','native setup');
+  window.portableEvent({kind:'editor',ticket:request.ticket,name:request.name,hasPin:true,username:'mock-user',password:'mock-site-password'});
+  check(get('.credential-line input')?.type==='password'&&get('.credential-line input').value==='mock-site-password','protected editor');
+  get('.credential-line button').click();
+  check(get('.credential-line input').type==='text','reveal');
+  get('#close').click();await wait();
+  check(!get('.credential-line')&&messages.some(m=>m.cmd==='lock'&&m.ticket===request.ticket),'closed editor');
+  get('#more').click();get('.auto-settings .wide').click();
+  check(all('#account-lock input').length===1,'locked again');
+  window.portableEvent({kind:'editor',ticket:request.ticket,name:request.name,hasPin:true,password:'mock-site-password'});
+  check(!get('.credential-line')&&get('#account-lock'),'stale unlock rejected');
+  get('#account-lock input').value='wrong';
+  get('#account-lock').requestSubmit();
+  const denied=messages.filter(m=>m.cmd==='authorize').pop();
+  window.portableEvent({...denied,kind:'pinError',hasPin:true});
+  check(!get('.credential-line')&&get('#error').textContent.length,'failed auth');
+  hidden=true;document.dispatchEvent(new Event('visibilitychange'));await wait();
+  check(!modal.open&&!get('#account-lock'),'relock on background');
+  hidden=false;document.dispatchEvent(new Event('visibilitychange'));
+  get('#refresh-now').click();
+  check(!get('#account-lock')&&!JSON.stringify(localStorage).includes('mock-'),'refresh has no editor or persisted passwords');
+  check(modal.open && get('#view .source') && !get('#account-lock'),'connection options on first refresh');
+  get('#close').click();await wait();
+  check(getComputedStyle(get('.auto-card')).position==='fixed','fixed sync status');
+  get('.sync-cell').click();
+  check(get('#view').textContent.includes('官网'),'status links');
+  get('#close').click();await wait();
+  save(Deck.merge([],[cvpr,article,arr]));
+  if(platform==='windows'){
+    check(all('.paper-columns').length===2 && get('.with-oa .paper-columns').textContent.includes('Overall Assessment'),'table headers');
+    check(get('.with-oa .assessment .score-value').innerText==='3/5','assessment with denominator');
+    get('#compact').click();
+    check(!visible() && get('.breakdown').textContent.includes('×1'),'desktop overview');
+    get('#compact').click();check(visible().includes('ARR Sample'),'desktop restore');
+  }else{
+    await wait();check(get('.summary-stats b').textContent==='3','compact header count');
+    get('#more').click();
+    const slider=get('#font-size');slider.value=130;slider.dispatchEvent(new Event('input'));
+    check(document.documentElement.classList.contains('large-text') && localStorage.getItem('paperdeck.fontPercent')==='130','mobile font persistence');
+    get('#font-reset').click();check(+slider.value===100,'reset font');
+  }
 }
 return document.documentElement.dataset.platform+' '+innerWidth;
 """#

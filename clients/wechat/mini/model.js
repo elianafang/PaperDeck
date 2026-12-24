@@ -7,6 +7,21 @@ const Deck = (() => {
   const sources = ['OpenReview','IEEE','Elsevier','其他'];
   const text = (s,n=500) => ['string','number'].includes(typeof s) ? String(s).trim().slice(0,n) : '';
   const norm = s => text(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const journalNames = new Map([
+    ['Big Data','TBD'],['Multimedia','TMM'],['Audio, Speech and Language Processing','TASLP'],
+    ['Circuits and Systems for Video Technology','TCSVT'],['Emerging Topics in Computational Intelligence','TETCI'],
+    ['Emerging Topics in Computing','TETC'],['Information Theory','TIT'],['Knowledge and Data Engineering','TKDE'],
+    ['Machine Learning in Communications and Networking','TMLCN'],['Pattern Analysis and Machine Intelligence','TPAMI'],
+    ['Signal Processing','TSP'],['Signal and Information Processing over Networks','TSIPN'],
+    ['Image Processing','TIP'],['Neural Networks and Learning Systems','TNNLS']
+  ].map(([name,abbr])=>[norm('IEEE Transactions on '+name).replace(/,/g,''),abbr]));
+  function journalLabel(p){
+    if(p.source!=='IEEE')return p.venue;
+    const abbr=journalNames.get(norm(p.venue).replace(/,/g,''));
+    if(abbr)return 'IEEE '+abbr;
+    if(!p.venue||p.venue==='IEEE')return 'IEEE · 未标明期刊';
+    return /^IEEE\b/i.test(p.venue)?p.venue:'IEEE · '+p.venue;
+  }
   const names = a => Array.isArray(a) ? a.slice(0,300).map(n=>text(n,120)) : [];
   // Mirror SubmissionIndex.titleKey. A placeholder title never identifies an attempt.
   function titleKey(title){
@@ -19,12 +34,16 @@ const Deck = (() => {
        !ids.includes(p.id)||ids.some(id=>typeof id!=='string'||!id||id.length>800)||new Set(ids).size!==ids.length)return {};
     return {transferMode:p.transferMode,transferIDs:ids.slice()};
   }
+  const validBoard = value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,180}$/.test(value);
+  const pendingBoard = p=>p.source==='IEEE' && p.number==='待分配稿号'
+    ? p.id.match(/\|pending:([A-Za-z0-9_-]+)$/)?.[1] : undefined;
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
-    return {...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
+    return {...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
+      ...(Number.isSafeInteger(p.portalOrder)&&p.portalOrder>=0?{portalOrder:p.portalOrder}:{}),...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
       rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
-      date:/^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
+      date:typeof p.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
       authors:names(p.authors),corresponding:names(p.corresponding),partial:p.partial===true};
   }
   function fromSite(p) {
@@ -33,29 +52,86 @@ const Deck = (() => {
     const venue = p.venue || p.publication || p.source;
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
     const awaiting=p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
-    return clean({id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
+    return clean({ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
       title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
       date:isNaN(date)?'':date.toISOString().slice(0,10),detail:p.source==='OpenReview'?'':status,
       status:/^completed - accept\/reject$/i.test(status)?'pending':/withdraw/i.test(status)?'withdrawn':/reject|declin|not accept/i.test(status)?'rejected':
         /^((?:completed - )?accept(ed|ance)?\b|published|in production)/i.test(status)?'accepted':'pending'});
   }
-  function merge(records,rows,online=false) {
+  // Older versions could save more than one import batch. Reading the local
+  // store must not reject those records or silently truncate their notes.
+  function restore(rows){
+    if(!Array.isArray(rows))throw Error('本机投稿列表格式无效。');
+    const db=new Map();
+    for(const row of rows){
+      const paper=clean(row);
+      db.set(paper.id,paper);
+    }
+    return [...db.values()];
+  }
+  function mergeBackup(records,data){
+    if(data?.version!==1)throw Error('仅支持 PaperDeck 便携版备份。');
+    if(!Array.isArray(data.papers))throw Error('备份中缺少投稿列表。');
+    if(data.author!=null && typeof data.author!=='string')throw Error('请检查备份中的作者姓名。');
+    const numbered=new Set(records.filter(p=>p.ieeeBoard && !pendingBoard(p)).map(p=>p.ieeeBoard));
+    const seen=new Set();
+    let batch=data.papers.map(raw=>{
+      const p=clean(raw);
+      if(seen.has(p.id))throw Error('备份中存在重复的投稿记录，请核对后再导入。');
+      seen.add(p.id);
+      if(raw.date!=null && raw.date!=='' && (!p.date || !Number.isFinite(Date.parse(p.date)) ||
+          new Date(p.date).toISOString().slice(0,10)!==p.date))throw Error('请检查备份中的投稿日期。');
+      // Board matching belongs to this device. Keep any existing local value.
+      delete p.ieeeBoard;
+      return p;
+    }).filter(p=>!numbered.has(pendingBoard(p)));
+    const skipped=data.papers.length-batch.length;
+    if(typeof data.secondAuthors==='string' && data.secondAuthors)
+      batch=migrate(batch,data.author||'',data.secondAuthors);
+    // A legacy library can exceed one import batch. Allow restoring its own
+    // export to an empty library or replaying it without growing the limit.
+    if(!records.length)return {papers:batch,skipped};
+    if(batch.length>Math.max(5000,records.length))throw Error('合并后超过 5000 条，请先备份并整理本机记录。');
+    let next=records;
+    for(let i=0;i<batch.length;i+=5000)next=merge(next,batch.slice(i,i+5000));
+    return {papers:next,skipped};
+  }
+  function merge(records,rows,online=false,assigned=new Map()) {
     if(!Array.isArray(rows)||rows.length>5000) throw Error('备份格式无效或稿件数量超过上限。');
     const db = new Map(records.map(p=>[p.id,p]));
-    for(const raw of rows){
+    const numbered=new Set(),pending=new Map();
+    if(online && rows.some(r=>r?.source==='IEEE')){
+      for(const p of records){
+        const board=pendingBoard(p);
+        if(board)pending.set(board,p.id);
+        else if(p.ieeeBoard)numbered.add(p.ieeeBoard);
+      }
+    }
+    for(const [index,raw] of rows.entries()){
       const p=online?fromSite(raw):clean(raw);
-      // Match the original board, even when IEEE has now assigned a manuscript number.
-      if(online && p.source==='IEEE' && raw.board && /^[A-Za-z0-9_-]+$/.test(raw.board)){
-        const temporary=['IEEE',raw.publication||raw.source,'pending:'+raw.board].join('|');
-        if(db.has(temporary) && temporary!==p.id){
-          const prev=db.get(temporary);
-          if(!db.has(p.id)) db.set(p.id,prev);
+      if(online && p.source==='IEEE')p.portalOrder=index;
+      // The portal may render an old provisional card after an ID is assigned.
+      // Match only stable IEEE boards, never the title or journal alone.
+      const provisional=online && pendingBoard(p);
+      if(provisional){
+        if(numbered.has(provisional))continue;
+        const prior=pending.get(provisional);
+        if(prior)p.id=prior;
+        pending.set(provisional,p.id);
+      }else if(online && p.ieeeBoard){
+        numbered.add(p.ieeeBoard);
+        const temporary=pending.get(p.ieeeBoard);
+        if(temporary && db.has(temporary)){
+          if(!db.has(p.id))db.set(p.id,db.get(temporary));
+          assigned.set(temporary,p.id);
           db.delete(temporary);
+          pending.delete(p.ieeeBoard);
         }
       }
       const old=db.get(p.id);
       if(old && online) Object.assign(p,{role:old.role,note:old.note,rating:p.rating||old.rating,assessment:p.assessment||old.assessment,score:p.score||old.score,date:p.date||old.date});
+      if(old?.ieeeBoard && !p.ieeeBoard && p.source==='IEEE')p.ieeeBoard=old.ieeeBoard;
       if(old && online){
         if(old.transferMode)Object.assign(p,correction(old));
         if(typeof old.correspondenceOverride==="boolean")p.correspondenceOverride=old.correspondenceOverride;
@@ -66,7 +142,22 @@ const Deck = (() => {
       }
       db.set(p.id,p);
     }
-    return [...db.values()];
+    if(db.size>Math.max(5000,records.length))throw new RangeError('合并后超过 5000 条，请先备份并整理本机记录。');
+    if(!assigned.size)return [...db.values()];
+    // Resolve both the owner and the other members of a same-title rule.
+    // Keep the original order so an open preference still refers to the same paper.
+    const ordered=new Map();
+    const include=id=>{
+      const row=db.get(id);
+      if(!row || ordered.has(id))return;
+      if(!row.transferIDs){ordered.set(id,row);return}
+      const ids=row.transferIDs.map(key=>assigned.get(key)||key);
+      const {transferMode,transferIDs,...rest}=row;
+      ordered.set(id,{...rest,...correction({...row,transferIDs:ids})});
+    };
+    for(const row of records)include(assigned.get(row.id)||row.id);
+    for(const id of db.keys())include(id);
+    return [...ordered.values()];
   }
   const authorKey = name => norm(name).replace(/[^\p{L}\p{M}]/gu,'');
   // One-time migration of an existing, user-entered rule. Never apply it to future papers.
@@ -133,9 +224,15 @@ const Deck = (() => {
       return {...rest,...edits.get(p.id)};
     });
   }
+  // A two-part byline may spell the same author in either order.
+  function nameKeys(name){
+    const key=authorKey(name), parts=String(name||'').trim().split(/[\s,，]+/).filter(Boolean);
+    if(!key)return [];
+    return parts.length===2?[key,authorKey(parts[1]+parts[0])]:[key];
+  }
   function describe(records,author) {
-    const aliases=author.split(/[,，;；]/).map(authorKey).filter(Boolean);
-    const match=n=>aliases.includes(authorKey(n));
+    const aliases=new Set(author.split(/[,，;；]/).flatMap(nameKeys));
+    const match=n=>nameKeys(n).some(k=>aliases.has(k));
 
     const result = records.map(p=>{
       const i=p.authors.findIndex(match);
@@ -195,10 +292,20 @@ const Deck = (() => {
     return {rebuttal:from+' → '+time(until).slice(5),notification:window(decision),
       zone:id==='system'?fmt.resolvedOptions().timeZone:zones.get(id),note};
   }
-  function points(p,value){
-    if(!value||p.source!=='OpenReview'||!(/\|aclweb\.org\/ACL\/ARR\//i.test(p.id)||/^(ACL )?ARR\b/i.test(p.venue)))return value;
-    return String(value).split(' / ').map(v=>/^\d+(?:\.\d+)?$/.test(v)&&Number(v)<=5?v+'/5':v).join(' / ');
+  // Score scales are tied to the review form, not the largest observed score.
+  function ratingMaximum(p){
+    if(p.source!=='OpenReview')return;
+    const key=p.id?.split('|')[1],name=norm(p.venue);
+    if(/^aclweb\.org\/ACL\/ARR\//i.test(key)||/^(ACL )?ARR\b/i.test(p.venue))return 5;
+    if(key==='ACM.org/TheWebConf/2027/Conference_Long_Papers/Authors'||
+       /^(?:acm)?(?:www|thewebconf)2027(?:conferencelongpapers|·?长文)?$/.test(name))return 10;
   }
-  return {transferOptions,applyTransfers,points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
+  function points(p,value,multiple=false){
+    const max=ratingMaximum(p);
+    if(!value||!max)return value;
+    const parts=multiple?String(value).split(' / '):[String(value).replace(/\s*\/\s*/g,'/')];
+    return parts.map(v=>/^\d+(?:\.\d+)?$/.test(v)&&Number(v)<=max?v+'/'+max:v).join(' / ');
+  }
+  return {restore,mergeBackup,fromSite,journalLabel,transferOptions,applyTransfers,points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
 })();
 if(typeof module!=='undefined') module.exports=Deck;

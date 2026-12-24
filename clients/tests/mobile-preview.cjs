@@ -34,7 +34,11 @@ for(const code of 'zh en de fr hi ja ko ru'.split(' ')){
  await p.goto(base+'/poster/?lang='+code);
  await p.click('#get');assert.equal(await p.locator('#platforms a:visible').count(),3);
  assert.equal(await p.locator('[href*="/app/"]').count(),0);
- assert.equal(await p.locator('video').getAttribute('src'),'https://paperdeck.pilab.work/poster/paperdeck'+(code==='zh'?'':'-en')+'.mp4');
+ const filmURL=new URL(await p.locator('video').getAttribute('src'),'https://paperdeck.pilab.work');
+   assert.equal(filmURL.origin,'https://paperdeck.pilab.work');
+   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filmURL.pathname))).digest('hex');
+   assert.equal(filmURL.search,'?v='+hash.slice(0,12));
+   assert.equal(filmURL.pathname,'/poster/paperdeck'+(code==='zh'?'':'-en')+'.mp4');
 }
 console.log('PASS 8 locales, iPhone, poster, Android switch');
 await p.goto(base+'/app/');assert.equal(await p.locator('#backup').isVisible(),false);
@@ -52,7 +56,9 @@ await a.goto('https://paperdeck.local/ui/index.html');
 await a.evaluate(()=>window.portableEvent({kind:'init',accounts:{OpenReview:true,IEEE:true,Elsevier:false}}));
 const ip=await page('iPhone');
 await ip.goto('https://ios.local/ui/index.html');
-assert.equal(await ip.locator('#begin').textContent(),'连接投稿账号');
+assert.equal(await ip.locator('#begin').count(),0);
+assert.equal(await ip.locator('#sync-all').isVisible(),true);
+assert.match(await ip.locator('#empty-copy').textContent(),/刷新.*连接投稿账号/);
 const ready=fs.readFileSync(ios+'/ready.js','utf8');
 assert.equal(fs.readFileSync(ios+'/reader.js','utf8'),read('reader.js'));
 for(const name of ['OpenReview','IEEE']){
@@ -79,7 +85,10 @@ await ip.reload();
 assert.equal(await ip.evaluate(()=>JSON.parse(localStorage.getItem('paperdeck.local.v1')).papers.length),2);
 await ip.click('#compact');
 assert.equal(await ip.locator('.paper').count(),0);
-await ip.locator('.row').first().click();
+const orGroup=ip.locator('[data-source="OpenReview"]');
+await orGroup.locator('.source-toggle').click();
+assert.equal(await orGroup.locator('.venue-toggle').count(),1);
+await orGroup.locator('.venue-toggle').click();
 assert.equal(await ip.locator('.paper').count(),1);
 console.log('PASS iOS portal readiness, reader, save and reload');
 assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('paperdeck.local.v1')).papers.length),2);

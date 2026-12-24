@@ -27,14 +27,14 @@
   },
   "faqA": {
     "upgrades": "Bei 1.0.0 die ZIP unter Windows in einen neuen Ordner entpacken oder unter Android die neue APK darüber installieren. 1.2.8 prüft beim Start und alle 12 Stunden. Automatische Installation ist voreingestellt. Android prüft auch bei Rückkehr und fragt ggf. nach.",
-    "login": "Unter Windows und Android die Zugangsdaten neben OpenReview oder IEEE in den Einstellungen speichern. Nach Sitzungsende erfolgt ein Anmeldeversuch. Zusätzliche Prüfungen auf der offiziellen Website abschließen. Die Aktualisierung erfolgt alle 30 Minuten. Android holt sie bei der Rückkehr nach.",
+    "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten. Windows und Android können Sie nach Sitzungsende erneut anmelden. Bestätigen Sie zusätzliche Prüfungen auf der offiziellen Website. Android aktualisiert im Vordergrund.",
     "macOpen": "PaperDeck einmal im Ordner Programme öffnen. Wenn macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Öffnen Sie dann Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit. Bei normalem Start entfällt dieser Schritt.",
     "extension": "Nein. Seit Mac-Version 1.2.0 nutzt die App getrennte Sitzungen für OpenReview und IEEE. Alte Erweiterungen können Sie entfernen.",
-    "macLogin": "In den Einstellungen das OpenReview- oder IEEE-Konto eingeben, die automatische Anmeldung aktivieren und speichern. Nach dem Update einmal neu eingeben. Bei Sitzungsablauf erfolgt ein Anmeldeversuch. Zusätzliche Prüfungen auf der offiziellen Website abschließen.",
-    "privacy": "Der Mac verschlüsselt Konten lokal mit dem PaperDeck-Passwort. Ohne Speicherung gelten sie nur bis zum Beenden. Alte Schlüsselbundeinträge bleiben unverändert. Zugangsdaten gehen nur an das jeweilige Portal.",
+    "macLogin": "Klicken Sie auf dem Mac zur Anmeldung auf ↗. Die Sitzung wird zum Aktualisieren verwendet. Melden Sie sich nach Ablauf über ↗ erneut an.",
+    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Beim Aktualisieren werden keine gespeicherten Passwörter gesendet.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
-    "update": "Version 1.2.8 prüft beim Start und alle 12 Stunden auf Updates. Im Leerlauf prüft sie die Signatur, installiert das Update und startet neu. Per Rechtsklick abschaltbar. Danach Konten entsperren.",
+    "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
     "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben."
@@ -129,7 +129,7 @@
   "macA": {
     "unzip": "ZIP-Datei entpacken, PaperDeck.app in den Ordner Programme ziehen und öffnen.",
     "gate": "Falls macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Nur bei Vertrauen in Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit auf „Dennoch öffnen“ und dann auf „Öffnen“ klicken.",
-    "login": "Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas. In den Einstellungen Autorenname und Konto eingeben und mit einem PaperDeck-Passwort von mindestens 4 Zeichen speichern. Bei jedem Start einmal entsperren.",
+    "login": "Speichern Sie Ihren Namen in den Einstellungen. Klicken Sie auf dem Mac zur Anmeldung auf ↗. Die Sitzung wird zum Aktualisieren verwendet. Melden Sie sich nach Ablauf über ↗ erneut an.",
     "refresh": "Oben rechts aktualisieren. Eine Konferenz oder Zeitschrift öffnen, um Bewertungen und Entscheidungen zu sehen."
   },
   "win": {
@@ -140,7 +140,7 @@
   "winA": {
     "unzip": "Per Rechtsklick auf die ZIP-Datei „Alle extrahieren“ wählen. DLL-Dateien und den Ordner assets zusammenlassen.",
     "open": "Im entpackten Ordner PaperDeck.exe doppelklicken. Erfordert .NET Framework 4.8 und Microsoft Edge WebView2.",
-    "login": "Speichere beim ersten Start deinen Namen. Unter ⋯ kannst du ihn ändern. Zugangsdaten neben dem Portal unter Einstellungen speichern. Das Intervall lässt sich unter ⋯ ändern."
+    "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten."
   },
   "android": {
     "file": "APK öffnen",
@@ -150,7 +150,7 @@
   "androidA": {
     "file": "Unter Downloads die APK von der offiziellen PaperDeck-Website antippen.",
     "install": "Quelle und Namen prüfen, dann auf „Installieren“ tippen. Bei einer Sicherheitswarnung oder Gerätesperre abbrechen.",
-    "login": "Speichere beim ersten Start deinen Namen. Unter ⋯ kannst du ihn ändern. Neben dem Portal unter Einstellungen anmelden. Die App aktualisiert im Vordergrund und holt verpasste Abfragen beim Öffnen nach."
+    "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten."
   },
   "ios": {
     "share": "In Safari teilen",

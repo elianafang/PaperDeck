@@ -24,25 +24,25 @@
 
 ## 下载安装
 
-[**v1.2.14**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.14) 统一了各端的同题投稿计数规则。Mac 导出的备份会保留你对同题稿件的选择。查看[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.15**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.15) 为 Windows 带来紧凑会议表格，Android 上滑可查看缩略总览。三端启动和刷新都无需输入 App 密码。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 
-- [iPhone 与 iPad](clients/ios) · 原生 App、Safari 扩展和主屏幕小组件。仍需模拟器和真实账号验证。旧网页版用户可在原浏览器里[找回本地备份](https://paperdeck.pilab.work/app/)。
+- [iPhone 与 iPad](clients/ios) · 原生 App、Safari 扩展和主屏幕小组件。已构建模拟器版，暂未上架。旧网页版用户可在原浏览器里[找回本地备份](https://paperdeck.pilab.work/app/)。
 - [微信小程序](clients/wechat) · 导入备份后可预览变化、逐篇选择要合并的记录、筛选和标记通讯作者。目前只读入本地备份，无法直接登录投稿网站。
 
 ## 快速上手
 
 1. **填写论文署名。** Mac 点击菜单栏小猫 →「首选项」。Windows 和 Android 点右上角「···」→「设置与备份」。使用论文中的实际署名，多种拼写用逗号分隔，例如 `Lin Chen, Chen Lin`。
-2. **连接需要的平台。** Mac 在首选项中保存账号，Windows 和 Android 在对应平台旁点「设置」。只跟踪期刊也可以，无需填写其他平台账号。
+2. **连接需要的平台。** Mac 点平台旁的 ↗ 在官网登录。Windows 和 Android 打开「···」，在「自动登录与刷新」中选择平台。只跟踪期刊也可以。
 3. **点击 ↻ 刷新。** 展开会议或期刊查看稿件。各来源分别显示刷新结果，判断数据新旧时请看对应平台的更新时间。
 
 | 投稿来源 | 如何连接 | 可以查看 |
@@ -80,9 +80,9 @@
 <details>
 <summary><strong>每次刷新都要重新登录吗？</strong></summary>
 
-PaperDeck 优先复用已有会话。开启自动登录并保存账号后，会话过期时会尝试重新登录。遇到验证码、二次验证或密码错误时，请在官方页面处理。Mac 不需要安装 Chrome 或 Edge 扩展。
+Mac 刷新会复用官网会话。登录过期后，点平台旁的 ↗ 在官网重新登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
 
-Mac 首次加密保存时设置至少 4 个字符的 **PaperDeck App 密码**，重启后用它解锁一次。这个密码用于解密本机保存的账号，遗忘后无法恢复原加密内容。
+查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。Mac 不读取系统钥匙串，也不会在刷新时提交已保存的密码。请妥善保管 App 密码。
 
 </details>
 

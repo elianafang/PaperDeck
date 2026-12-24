@@ -3,14 +3,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const script=fs.readFileSync(__dirname+'/../auto/automation.js','utf8');
 for(const platform of ['android','windows']) for(const opt of [undefined,false,true]){
   let now=1000,tick;
-  const requests=[],node=()=>({children:[],append(){},after(){},before(){},replaceChildren(){},addEventListener(){}});
+  const requests=[],node=()=>({children:[],setAttribute(){},append(){},after(){},before(){},replaceChildren(){},addEventListener(){}});
   const nodes=new Map();
   const $=key=>{if(!nodes.has(key))nodes.set(key,node());return nodes.get(key);};
   const emit=data=>requests.push(JSON.parse(data).cmd);
   const window={addEventListener(){},PaperDeck:{post:emit},chrome:{webview:{postMessage:emit}}};
-  const modal={open:false};
+  const modal={...node(),open:false};
   const env={window,modal,platform,E:node,button:node,$,notice(){},hasDraft:()=>false,Date:{now:()=>now},
-    document:{hidden:false,addEventListener(){}},localStorage:{getItem:()=>JSON.stringify({install:opt}),setItem(){}},
+    ResizeObserver:class{observe(){}},document:{body:node(),hidden:false,addEventListener(){}},localStorage:{getItem:()=>JSON.stringify({install:opt}),setItem(){}},
     setInterval:callback=>{tick=callback;}};
   vm.runInNewContext(script,env);
   window.portableEvent({kind:'init',accounts:{}});

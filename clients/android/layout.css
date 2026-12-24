@@ -1,0 +1,7 @@
+#refresh-now{color:var(--pink);font-size:14px;padding-inline:5px}
+@media(max-width:380px){#refresh-now{font-size:12px}}
+@media(max-width:350px){
+ header .brand{gap:3px}
+ header #more,header #refresh-now{padding-inline:3px}
+ .large-text header .brand img{display:none}
+}

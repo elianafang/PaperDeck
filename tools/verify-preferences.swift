@@ -74,7 +74,12 @@ import AppKit
             if let modal=NSApp.modalWindow {
                 let children=descendants(modal.contentView!)
                 let keys=children.compactMap{$0 as? SecretField}
-                if keys.count != (restart ? 1:2) || prompts != 0 {finish(2,"Unexpected prompt");return}
+                if keys.count != (phase==2 ? 2:1) || ![2,41,42,43,21].contains(phase) {finish(2,"Unexpected prompt");return}
+                if phase==41 {
+                    phase=42
+                    NSApp.stopModal(withCode:.alertSecondButtonReturn)
+                    return
+                }
                 prompts+=1
                 for key in keys {key.stringValue=testKey}
                 NSApp.stopModal(withCode:.alertFirstButtonReturn)
@@ -82,17 +87,17 @@ import AppKit
             }
             if phase==0 && restart {
                 guard b.requests==1 && a.requests==1 else {return}
-                guard a.login.sessionAccount==updated,b.login.sessionAccount==second else{finish(2,"restart lost fields");return}
+                guard a.login.sessionAccount==nil,b.login.sessionAccount==nil,prompts==0 else{finish(2,"startup unlocked encrypted credentials");return}
                 phase=1;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
             }
             if phase==3 && !Preferences.inUse {
                 phase=4;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
             }
             if phase==6 && !Preferences.inUse {
-                guard a.requests==2 && b.requests==1 && a.login.sessionAccount==updated && b.login.sessionAccount==second && prompts==1 && ticks>0 else {
+                guard a.requests==2 && b.requests==1 && a.login.sessionAccount==nil && b.login.sessionAccount==nil && prompts==2 && ticks>0 else {
                     finish(2,"Failed login counts or UI heartbeat");return
                 }
-                done=true;finish(0,"PASS two accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
+                done=true;finish(0,"PASS locked editor, cancellation, no credential handoff, two accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
             }
             if phase==7 && !Preferences.inUse {
                 phase=8;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
@@ -107,7 +112,18 @@ import AppKit
             let buttons=children.compactMap{$0 as? NSButton}
             let fields=children.compactMap{$0 as? NSTextField}.filter{$0.isEditable && !$0.isHidden}
             func field(_ label:String)->NSTextField?{fields.first{$0.accessibilityLabel()==label}}
-            guard buttons.filter({$0.title=="自动登录"}).count==2 else{finish(2,"missing independent controls");return}
+            let locked=buttons.first{$0.title=="查看或修改账号…" && !$0.isHidden}
+            if let entry=locked {
+                guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil else{finish(2,"Rendered protected fields");return}
+                if phase==4 || phase==42 || (restart && phase==1) {
+                    guard entry.isEnabled else{return}
+                    if phase==4 {phase=41} else if phase==42 {phase=43} else {phase=21}
+                    entry.performClick(nil)
+                    return
+                }
+                if phase==41 || phase==43 || phase==21 {return}
+            } else if phase==43 {phase=4} else if phase==21 {phase=1}
+            if locked==nil && buttons.filter({$0.title=="启动刷新"}).count != 2 {finish(2,"missing independent controls");return}
             guard let picker=children.compactMap({$0 as? NSPopUpButton}).first(where:{$0.accessibilityLabel()=="会议时区"}) else {finish(2,"missing timezone");return}
             let zone = picker.selectedItem?.representedObject as? String
             if phase==16 {
@@ -115,21 +131,19 @@ import AppKit
                 return
             }
             if phase==18 {
-                guard zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
-                done=true;finish(0,"PASS timezone-only save, re-open and no extra account requests");return
+                guard locked != nil,zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
+                done=true;finish(0,"PASS no prompt on restart, no login credentials, normal settings, timezone-only save, re-open and no extra account requests");return
             }
             if phase==2 || phase==5 || phase==9 {
                 if buttons.contains(where:{$0.title=="保存中…"}) {ticks+=1;return}
                 if buttons.contains(where:{$0.title=="已保存"}) {phase = phase == 9 ? 7 : phase+1}
                 return
             }
-            guard let save=buttons.first(where:{$0.title=="保存"}),
-                  let u=field("OpenReview 账号"),let p=field("OpenReview 密码"),
-                  let x=field("IEEE 账号"),let y=field("IEEE 密码") else{return}
+            guard let save=buttons.first(where:{$0.title=="保存"}) else{return}
             guard let rule=buttons.first(where:{$0.title=="自定义通讯规则"}), let author=field("跟踪的作者姓名"),author.placeholderString=="请填写你的名字"
               else {finish(2,"Missing author field");return}
             if phase==8 {
-                guard Correspondence.edits==["test":true,"auto":false], author.stringValue=="Alice Wu, 吴例",a.requests==1,b.requests==1,prompts==1,
+                guard locked != nil,Correspondence.edits==["test":true,"auto":false], author.stringValue=="Alice Wu, 吴例",a.requests==1,b.requests==1,prompts==1,
                       a.reassignments==1,b.reassignments==1,AuthorRole.matches("Alice Wu"),!AuthorRole.matches("Example Name")
                       else {finish(2,"Name change affected accounts or did not persist");return}
                 guard zone=="AoE" else {finish(2,"unexpected initial zone");return}
@@ -137,6 +151,8 @@ import AppKit
                 _ = picker.sendAction(picker.action,to:picker.target)
                 phase=16;save.performClick(nil);return
             }
+            guard let u=field("OpenReview 账号"),let p=field("OpenReview 密码"),
+                  let x=field("IEEE 账号"),let y=field("IEEE 密码") else{return}
             if restart && phase==1 {
                 guard u.stringValue==updated.account && p.stringValue==updated.password && x.stringValue==second.account && y.stringValue==second.password && prompts==1 else {finish(2,"unlock mismatch");return}
                 phase=10;rule.performClick(nil);return

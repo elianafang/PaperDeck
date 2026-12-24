@@ -55,14 +55,16 @@ final class Fixture {
     }
     static void log(String s){Log.i("PD_TEST",s);}
     static void save(int i)throws Exception{
-        eval("(()=>{document.querySelectorAll('.source')["+i+"].lastChild.click();const fields=document.querySelectorAll('#view input');fields[0].value='demo';fields[1].value='not-a-real-password';document.querySelector('#view form').requestSubmit();})()");
+        eval("(()=>{document.querySelectorAll('.source')["+i+"].lastChild.click();document.querySelectorAll('#account-lock input').forEach(f=>f.value='mock-pin');document.querySelector('#account-lock').requestSubmit()})()");
+        waitFor("!!document.querySelector('.credential-line')");
+        eval("(()=>{const fields=document.querySelectorAll('#view input');fields[0].value='demo';fields[1].value='not-a-real-password';document.querySelector('#view form').requestSubmit();})()");
     }
     static void expect(boolean ok,String test){if(!ok)throw new AssertionError(test);log("PASS "+test);}
     static void run(MainActivity activity){
         app=activity;new Thread(()->{
             try{
                 if(app.automation.prefs.contains("OpenReview") && app.automation.prefs.contains("IEEE")){
-                    waitFor("document.querySelector('.auto-card') && document.querySelector('.update-link').innerText.includes('1.2.14')");
+                    waitFor("document.querySelector('.auto-card') && document.querySelector('.update-link').innerText.includes('1.2.15')");
                     eval("window.__time=Date.now;Date.now=()=>window.__time()+10800000;window.dispatchEvent(new Event('focus'))");
                     waitFor("document.querySelector('.auto-card').innerText.split('自动登录').length===3 && !document.getElementById('refresh-now').disabled");
                     expect(attempts==2,"cold restart keystore reuse and session expiry login on both platforms");
@@ -74,7 +76,7 @@ final class Fixture {
                 }
                 waitFor("document.querySelector('#refresh-now')?.disabled===false");
                 expect(checks>0,"automatic update check");
-                waitFor("document.querySelector('.update-link')?.innerText.includes('1.2.14')");
+                waitFor("document.querySelector('.update-link')?.innerText.includes('1.2.15')");
                 expect(true,"RSA verified update available");
                 Updates.Release release=new Updates.Release(app.automation.read("android.txt"),app.automation.read("update-public.pem"));
                 byte[] bytes;

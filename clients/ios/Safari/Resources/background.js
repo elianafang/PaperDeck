@@ -10,8 +10,9 @@ browser.runtime.onMessage.addListener(async (request,sender)=>{
       !Array.isArray(request.rows)||request.rows.length>5000) return {ok:false};
   const allowed=['source','title','number','publication','status','submittedAt','submittedOn','authors',
     'correspondingAuthors','firstAuthor','correspondingAuthor','board','console','venue','overallAssessments','averageRating'];
+  if(request.rows.some(row=>row?.source!==source||typeof row.title!=='string'||!row.title.trim()))
+    return {ok:false,reason:'invalid'};
   const rows=request.rows.map(row=>{
-    if (row.source!==source||typeof row.title!=='string') throw Error('Invalid paper');
     return Object.fromEntries(allowed.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));
   });
   return browser.runtime.sendNativeMessage('app.paperdeck.mobile',{source,payload:JSON.stringify({rows})});

@@ -295,7 +295,7 @@ const installGuide = (() => {
           '<div class="guide-panel explorer"><div class="explorer-path">文件资源管理器　 ›　 下载</div><div class="file-list"><div>'+archive+'PaperDeck.zip</div><div class="extract">'+action('全部提取','全部提取…')+'</div></div></div>'],
         ['双击 PaperDeck.exe','打开解压后的文件夹，找到带有小猫图标的 PaperDeck.exe。','运行需要 .NET Framework 4.8 和 Microsoft Edge WebView2。若出现安全警告，请先核实文件来源。',
           '<div class="guide-panel explorer"><div class="explorer-path">下载　 ›　 PaperDeck</div><div class="file-list"><div><i class="folder-icon"></i>assets</div>'+action('PaperDeck.exe',icon+'PaperDeck.exe')+'<div><i class="dll-icon"></i>WebView2Loader.dll</div></div></div>'],
-        ['填写姓名并连接账号','首次打开时填写论文署名，点「保存姓名」。在投稿平台旁点「设置」，填写账号和密码后点「保存并登录」。','以后点右上角的「···」可修改姓名，多个名字用逗号分隔。',login]
+        ['填写姓名并连接账号','首次打开时填写论文署名，点「保存姓名」。点「···」选择平台，设置 App 密码，填写账号后点「保存并登录」。','以后点右上角的「···」可修改姓名，多个名字用逗号分隔。',login]
       ]
     },
     android:{
@@ -306,7 +306,7 @@ const installGuide = (() => {
           '<div class="guide-panel android-files"><div class="device-header">下载</div><div class="file-date">今天</div>'+action('下载的 APK',icon+'<span>PaperDeck.apk<small>下载完成</small></span>')+'</div>'],
         ['按系统提示安装','若系统询问安装来源，请先核对来源与应用名称，确认可信后再点「安装」。','若提示存在风险或设备策略禁止安装，请停止。',
           '<div class="guide-panel android-install">'+brand+'<p>要安装此应用吗？</p><div class="install-choice"><span>取消</span>'+action('安装')+'</div></div>'],
-        ['填写姓名并连接账号','首次打开时填写论文署名，点「保存姓名」。在投稿平台旁点「设置」，填写账号后点「保存并登录」。','以后点右上角的「···」可修改姓名，多个名字用逗号分隔。',login]
+        ['填写姓名并连接账号','首次打开时填写论文署名，点「保存姓名」。点「···」选择平台，设置 App 密码，填写账号后点「保存并登录」。','以后点右上角的「···」可修改姓名，多个名字用逗号分隔。',login]
       ]
     }
   };

@@ -10,9 +10,13 @@
    active=true;
    try{
      if((await browser.storage.local.get(until))[until]>Date.now()){message='官网限流，请稍后重试';return;}
-     const job=crypto.randomUUID(),page=location.href;
+     const job=crypto.randomUUID(),page=new URL(location.href);
+     // IEEE updates the URL as its three filters switch to All.
+     const dashboard=()=>source==='IEEE' && location.origin===page.origin &&
+       !location.username && !location.password && /^\/submission\/dashboard\/?$/.test(location.pathname) &&
+       /^\/submission\/dashboard\/?$/.test(page.pathname);
      for(let i=0;i<90;i++){
-       if(location.href!==page || document.hidden){message='请在投稿列表页重新导入';return;}
+       if((location.href!==page.href && !dashboard()) || document.hidden){message='请在投稿列表页重新导入';return;}
        const state=portalReady(job);
        if(state==='stop'){message='请在官方投稿页操作';return;}
        if(state==='limit'){await browser.storage.local.set({[until]:Date.now()+300000});message='官网限流，请稍后重试';return;}
@@ -24,7 +28,11 @@
            if(result.limited)await browser.storage.local.set({[until]:Date.now()+Math.max(300000,(Number(result.retry)||0)*1000)});
            if(result.error){message=result.error;return;}
            const reply=await browser.runtime.sendMessage({type:'import',source,rows:result.rows});
-           message=reply?.ok?'已读取 '+reply.count+' 篇，请打开 PaperDeck 查看。':'请打开 PaperDeck 完成导入后重试';
+           if(reply?.ok){
+             message=reply.count?'已读取 '+reply.count+' 篇，打开 PaperDeck 后合并。':'列表中没有稿件，已保留本机记录。';
+           }else if(reply?.reason==='full')message='待导入列表已满，请先打开 PaperDeck 合并，再回来重试。';
+           else if(reply?.reason==='invalid')message='投稿数据不完整，请刷新官网列表后重试。';
+           else message='未保存投稿，请检查本机存储空间并打开 PaperDeck 后重试。';
            return;
          }
        }else message='等待登录及投稿列表…';

@@ -8,7 +8,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let fields=NSView()
         let user = EntryField()
         let password: PasswordEntry
-        let automatic = NSButton(checkboxWithTitle:"自动登录",target:nil,action:nil)
+        let automatic = NSButton(checkboxWithTitle:"启动刷新",target:nil,action:nil)
         let remove = NSButton(title:"删除",target:nil,action:nil)
         let title = NSTextField(labelWithString:"")
         var deleting = false
@@ -18,9 +18,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             !password.stringValue.utf8.elementsEqual((original?.password ?? "").utf8) ||
             selected != (original == nil || login.enabled)
         }
-        @MainActor init(_ login:PortalLogin, area:NSView, y:CGFloat, owner:Preferences) {
+        @MainActor init(_ login:PortalLogin, saved:AccountSecret?, area:NSView, y:CGFloat, owner:Preferences) {
             self.login=login
-            original=login.sessionAccount
+            original=saved
             let name=login.portal.rawValue
             fields.frame=NSRect(x:0,y:y-2,width:412,height:63)
             area.addSubview(fields)
@@ -31,7 +31,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             automatic.state = original == nil || login.enabled ? .on : .off
             automatic.target=owner
             automatic.action=#selector(Preferences.mark)
-            automatic.setAccessibilityLabel(name+" 自动登录")
+            automatic.setAccessibilityLabel(name+" 启动刷新")
             remove.frame=NSRect(x:340,y:y+64,width:74,height:28)
             remove.target=owner
             remove.action=#selector(Preferences.toggleDeletion(_:))
@@ -99,14 +99,17 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let review: PaperStore
     private let ieee: IEEEStore
     private static var current:Preferences?
-    private static var vault:AccountVault?
-    private static var opening=false
-    static var inUse:Bool { opening || current != nil }
+    private var vault:AccountVault?
+    private let accountArea=NSView(frame:NSRect(x:0,y:0,width:408,height:295))
+    private let manage=NSButton(title:"查看或修改账号…",target:nil,action:nil)
+    private let accountNote=NSTextField(labelWithString:"仅管理账号时需要 App 密码。登录失效请点 ↗。")
+    private var locked:Bool {rows.isEmpty}
+    static var inUse:Bool { current != nil }
     private var initiallyRemembered=true
     private var saving=false
     private var finished=false
     private var changeRequested=false
-    private let remember=NSButton(checkboxWithTitle:"用 App 密码加密保存，重启后仍可使用",target:nil,action:nil)
+    private let remember=NSButton(checkboxWithTitle:"用 App 密码加密保存账号",target:nil,action:nil)
     private let changeButton=NSButton(title:"修改密码",target:nil,action:nil)
     private let storageHint=NSTextField(labelWithString:"")
     private let save=NSButton(title:"保存",target:nil,action:nil)
@@ -117,58 +120,69 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     private init(_ review:PaperStore,_ ieee:IEEEStore) { self.review=review; self.ieee=ieee; super.init() }
 
-    // Only one unlock prompt per process. Cancelling leaves the file locked and untouched.
-    private static func unlock(_ review:PaperStore,_ ieee:IEEEStore) async -> Bool {
-        if vault != nil { return true }
-        let file=AccountVault.location
-        guard FileManager.default.fileExists(atPath:file.path) else { return true }
-        NSApp.activate(ignoringOtherApps:true)
-        guard let text=prompt(new:false) else { return false }
-        do {
-            let (key,accounts)=try await Task.detached(priority:.userInitiated) {
-                try AccountVault.unlock(text,at:file)
-            }.value
-            vault=key
-            review.login.restoreSession(accounts.review)
-            ieee.login.restoreSession(accounts.ieee)
-            return true
-        } catch {
-            NSAlert(error:error).runModal()
-            return false
-        }
-    }
-
+    // A website session and permission to view stored passwords are independent.
     static func startup(_ review:PaperStore,_ ieee:IEEEStore) {
-        guard !opening,current == nil else { return }
-        opening=true
-        Task { @MainActor in
-            defer { opening=false }
-            guard await unlock(review,ieee) else { return }
-            if review.login.enabled && !review.login.paused && !review.login.limited { review.refresh() }
-            if ieee.login.enabled && !ieee.login.paused && !ieee.login.limited { ieee.refresh() }
-        }
+        if review.login.enabled && !review.login.paused && !review.login.limited { review.refresh() }
+        if ieee.login.enabled && !ieee.login.paused && !ieee.login.limited { ieee.refresh() }
     }
 
     static func show(_ review:PaperStore,_ ieee:IEEEStore, papers:@escaping ()->[Correspondence.Item] = {[]}) {
         NSApp.activate(ignoringOtherApps:true)
         if let current { current.panel.makeKeyAndOrderFront(nil); return }
-        guard !opening else { return }
-        opening=true
+        let prefs=Preferences(review,ieee)
+        prefs.papers=papers
+        current=prefs
+        prefs.present()
+    }
+
+    @objc private func editAccounts(){
+        guard locked,!saving,!finished,panel.attachedSheet==nil else {return}
+        panel.makeFirstResponder(nil)
+        guard let text=Self.prompt(new:false) else {return}
+        setBusy(true)
+        let file=AccountVault.location
         Task { @MainActor in
-            defer { opening=false }
-            guard await unlock(review,ieee) else { return }
-            let prefs=Preferences(review,ieee)
-            prefs.papers=papers
-            current=prefs
-            prefs.present()
+            do {
+                let (key,accounts)=try await Task.detached(priority:.userInitiated) {
+                    try AccountVault.unlock(text,at:file)
+                }.value
+                guard !finished else {return}
+                vault=key
+                configureRows(accounts)
+                manage.isHidden=true
+                accountNote.isHidden=true
+                accountArea.isHidden=false
+                resizeEditor(collapsed:false)
+                setBusy(false)
+                panel.makeFirstResponder(rows.first?.user)
+            } catch {
+                setBusy(false)
+                hint.textColor = .systemRed
+                hint.stringValue="解锁失败，账号未改动"
+                NSAlert(error:error).runModal()
+            }
         }
+    }
+    private func configureRows(_ accounts:AccountVault.Accounts){
+        rows=[Row(review.login,saved:accounts.review,area:accountArea,y:199,owner:self),
+              Row(ieee.login,saved:accounts.ieee,area:accountArea,y:90,owner:self)]
+    }
+    private let general=NSView()
+    private var fullHeight:CGFloat=0
+    private func resizeEditor(collapsed:Bool){
+        let delta:CGFloat=collapsed ? 222:0
+        general.frame.origin.y=62-delta
+        intro.frame.origin.y=fullHeight-31-delta
+        guidance.frame.origin.y=fullHeight-51-delta
+        panel.setContentSize(NSSize(width:448,height:fullHeight-delta))
+        panel.center()
     }
 
     private static func prompt(new:Bool) -> String? {
         let alert=NSAlert()
-        alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "解锁 PaperDeck 投稿账号"
+        alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "查看或修改投稿账号"
         alert.informativeText=new ? "至少 \(AccountVault.minimumPasswordLength) 个字符，建议使用更长的独立密码。请妥善保管，忘记后无法恢复已加密的账号。" :
-            "输入你为 PaperDeck 设置的 App 密码。本次运行期间只需解锁一次。"
+            "请输入 PaperDeck 的 App 密码。关闭首选项后，账号会重新锁定。"
         let area=NSView(frame:NSRect(x:0,y:0,width:315,height:new ? 62 : 26))
         let first=SecretField(frame:NSRect(x:0,y:new ? 34 : 0,width:315,height:26))
         let again=SecretField(frame:NSRect(x:0,y:0,width:315,height:26))
@@ -194,10 +208,13 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func present() {
         let first = !UserDefaults.standard.bool(forKey:"accountSetup12")
-        let area=NSView(frame:NSRect(x:20,y:62,width:408,height:298))
-        let logins=[review.login,ieee.login]
+        let area=general
+        area.frame=NSRect(x:20,y:62,width:408,height:298)
+        let protectedFile=FileManager.default.fileExists(atPath:AccountVault.location.path)
+        accountArea.frame.origin=NSPoint(x:20,y:62)
+        accountArea.isHidden=protectedFile
         remember.frame=NSRect(x:0,y:30,width:308,height:24)
-        initiallyRemembered = Self.vault != nil || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
+        initiallyRemembered = protectedFile || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
         remember.state=initiallyRemembered ? .on : .off
         remember.target=self
         remember.action=#selector(mark)
@@ -207,7 +224,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         storageHint.frame=NSRect(x:2,y:6,width:405,height:19)
         storageHint.font = .systemFont(ofSize:11)
         storageHint.textColor = .secondaryLabelColor
-        for view:NSView in [remember,changeButton,storageHint] { area.addSubview(view) }
+        for view:NSView in [remember,changeButton,storageHint] { accountArea.addSubview(view) }
         author.stringValue=initialName
         let label=NSTextField(labelWithString:"跟踪的作者姓名")
         label.font = .boldSystemFont(ofSize:13)
@@ -274,13 +291,21 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guidance.frame=NSRect(x:20,y:area.frame.maxY+9,width:408,height:19)
         guidance.font = .systemFont(ofSize:12)
         guidance.textColor = .secondaryLabelColor
-        rows=logins.enumerated().map { i,login in
-            Row(login,area:area,y:i == 0 ? 199 : 90,owner:self)
-        }
+        fullHeight=area.frame.maxY+60
+        root.addSubview(accountArea)
+        if protectedFile {
+            manage.frame=NSRect(x:15,y:95,width:418,height:32)
+            manage.target=self;manage.action=#selector(editAccounts)
+            accountNote.frame=NSRect(x:22,y:70,width:410,height:19)
+            accountNote.font = .systemFont(ofSize:12)
+            accountNote.textColor = .secondaryLabelColor
+            root.addSubview(manage);root.addSubview(accountNote)
+            resizeEditor(collapsed:true)
+        } else {configureRows(.init())}
         for y:CGFloat in [70,187] {
             let line=NSBox(frame:NSRect(x:0,y:y,width:408,height:1))
             line.boxType = .separator
-            area.addSubview(line)
+            accountArea.addSubview(line)
         }
         save.target=self;save.action=#selector(saveChanges)
         save.frame=NSRect(x:344,y:16,width:90,height:32)
@@ -292,9 +317,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         hint.frame=NSRect(x:20,y:20,width:229,height:22)
         hint.font = .systemFont(ofSize:12)
         for view:NSView in [intro,guidance,hint,cancel,save] { root.addSubview(view) }
-        if Self.vault != nil {
-            for row in rows where row.original != nil { row.password.setVisible(true) }
-        }
         panel.initialFirstResponder=author
         mark()
         panel.center()
@@ -323,6 +345,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.orderOut(nil)
         for row in rows { row.user.stringValue="";row.password.clear() }
         rows.removeAll()
+        vault=nil
         panel.delegate=nil
         panel.save=nil
         panel.close()
@@ -339,15 +362,23 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard !saving else { return }
         rows.forEach { $0.update() }
         intro.stringValue="按论文署名识别你的作者身份"
-        guidance.stringValue="会议时区和姓名可单独保存。只填用到的平台。"
-        if remember.state == .off { changeRequested=false }
-        changeButton.isHidden=Self.vault == nil || remember.state == .off
+        guidance.stringValue="仅复用网页登录状态。过期后请点 ↗ 在官网手动登录。"
+        if remember.state == .off {
+            changeRequested=false
+            for row in rows {
+                row.password.conceal()
+                row.user.isEnabled=false
+                row.password.active.isEnabled=false
+                row.password.eye.isEnabled=false
+            }
+        }
+        changeButton.isHidden=vault == nil || remember.state == .off
         changeButton.title=changeRequested ? "取消修改" : "修改密码"
         storageHint.stringValue=remember.state == .on ?
-            "保存在这台 Mac。每次重启 PaperDeck 后，用 App 密码解锁一次。" :
-            "仅在本次运行中记住密码，退出 PaperDeck 后清除。"
+            "保存在这台 Mac。查看或修改账号时才需 App 密码。" :
+            "不保存账号或密码。可直接使用官网会话。"
         hint.textColor=dirty ? .systemOrange : .secondaryLabelColor
-        hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "勾选自动登录后，保存时尝试登录"
+        hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "普通设置无需解锁账号"
     }
 
     @objc private func toggleDeletion(_ sender:NSButton) {
@@ -396,7 +427,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard panel.attachedSheet == nil,!saving,!finished else { return }
         panel.makeFirstResponder(nil)
         do {
-            guard !review.refreshing && !ieee.refreshing else {
+            guard locked || (!review.refreshing && !ieee.refreshing) else {
                 hint.stringValue="同步中，稍后可保存。内容已保留。"
                 return
             }
@@ -406,7 +437,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 panel.makeFirstResponder(author)
                 return
             }
-            if (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
+            if locked || (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
                 !changeRequested && (remember.state == .on) == initiallyRemembered {
                 setBusy(true)
                 saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)
@@ -416,11 +447,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let accounts=AccountVault.Accounts(review:edits[0],ieee:edits[1])
             let automatic=rows.map { $0.selected }
             let removed=rows.filter { $0.deleting }.map { $0.login.portal.rawValue }
-            let old=Self.vault
+            let old=vault
             let keep=remember.state == .on && !accounts.empty
-            if !removed.isEmpty || (old != nil && !keep) {
+            if !removed.isEmpty || (!accounts.empty && !keep) || (old != nil && !keep) {
                 let ask=NSAlert()
-                ask.messageText=removed.isEmpty ? "改为仅本次运行使用？" : "删除 "+removed.joined(separator:" 和 ")+" 的登录信息？"
+                ask.messageText=removed.isEmpty ? (old != nil ? "移除本机保存的账号？":"放弃保存填写的账号和密码？") : "删除 "+removed.joined(separator:" 和 ")+" 的登录信息？"
                 ask.informativeText=old != nil && !keep ? "保存后将移除本机加密文件，保留投稿记录。" : "将退出对应的 App 会话，保留投稿记录。"
                 ask.addButton(withTitle:"取消")
                 ask.addButton(withTitle:"确认")
@@ -449,7 +480,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                         else { throw SubmissionReadError("尚未设置 App 密码") }
                         return needsWrite ? try vault.saving(accounts) : vault
                     }.value
-                    Self.vault=result
+                    self.vault=result
                     self.saved(edits,automatic:automatic)
                 } catch {
                     self.setBusy(false)
@@ -471,7 +502,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             ieee.reassignAuthors()
             NotificationCenter.default.post(name:Notification.Name("PaperDeck.trackedNameChanged"),object:nil)
         }
-        UserDefaults.standard.set(remember.state != .on, forKey:"sessionOnlyLogin")
+        if !profileOnly {
+            UserDefaults.standard.set(remember.state != .on, forKey:"sessionOnlyLogin")
+        }
         UserDefaults.standard.set(true,forKey:"shownSetup")
         review.login.savingPreferences=false
         ieee.login.savingPreferences=false
@@ -482,10 +515,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let enabled=automatic[i] && record != nil
             let changed=row.original != record
             guard changed || (record != nil && enabled != login.enabled) else { continue }
-            login.apply(record,automatic:enabled)
+            // Never give the background portal a saved password.
+            if enabled {login.enable()} else {login.disable()}
             let start=enabled && !login.limited
             starting=starting || start
-            if changed {
+            if changed && row.original != nil && row.original?.account != record?.account {
                 if login.portal == .ieee { ieee.resetLogin(refreshAfter:start) }
                 else { review.resetLogin(refreshAfter:start) }
             } else if start {
@@ -495,8 +529,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         finished=true
         hint.textColor = .systemGreen
-        let result = edits.allSatisfy { $0 == nil } ? "设置已保存" : Self.vault != nil ? "已加密保存" : "本次运行已生效"
-        hint.stringValue=profileOnly ? (changedZone ? "已保存 · 会议时区已更新" : "已保存 · 作者统计已更新") : result + (starting ? " · 正在登录" : "")
+        let result = edits.allSatisfy { $0 == nil } ? "设置已保存" : vault != nil ? "已加密保存" : "未保存账号"
+        hint.stringValue=profileOnly ? (changedZone ? "已保存 · 会议时区已更新" : changedAuthor ? "已保存 · 作者统计已更新":"设置已保存") : result + (starting ? " · 正在刷新" : "")
         save.title="已保存"
         DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in self?.finish() }
     }
@@ -508,7 +542,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 private final class SetupGuide: NSView {
     init(y:CGFloat) {
         super.init(frame:NSRect(x:0,y:y,width:408,height:60))
-        let steps=[("person.crop.circle","1  填写姓名"),("key.fill","2  连接账号"),("arrow.triangle.2.circlepath","3  保存并同步")]
+        let steps=[("person.crop.circle","1  填写姓名"),("key.fill","2  连接账号"),("arrow.triangle.2.circlepath","3  保存设置")]
         let motion = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for (i,step) in steps.enumerated() {
             let x=CGFloat(i)*139

@@ -1,4 +1,4 @@
-const version='paperdeck-app-v11';
+const version='paperdeck-app-v11-domain';
 const files=['./','./index.html','./app.webmanifest','./deck.css','./model.js','./deck.js','./icon.png','./large.png','./touch.png'];
 const allowed=new Set(files.map(f=>new URL(f,self.location.href).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(c=>c.addAll(files))));

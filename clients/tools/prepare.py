@@ -27,4 +27,4 @@ if system=='windows':
 
 if system in ('windows','android'):
     from add_auto import add
-    add(root,ui,out)
+    add(root,ui,out,system)

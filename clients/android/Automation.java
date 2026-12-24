@@ -78,6 +78,76 @@ final class Automation {
             if(message!=null&&message.length()<=8192)handler.post(()->command(message));
         }
     }
+    // The editor is separate from automatic login. No grant is written to disk.
+    static final String GATE="Editor.v1";
+    String editorID,editorSite,editorOwner;
+    long editorUntil,nextTry;
+    boolean checking;
+    int failed;
+    void lockEditor(){editorSite=editorID=editorOwner=null;}
+    String consume(String name,String ticket){
+        if(ticket.isEmpty()||!ticket.equals(editorID)||!name.equals(editorSite)||
+           SystemClock.elapsedRealtime()>=editorUntil||editorOwner==null)throw new SecurityException();
+        String owner=editorOwner;lockEditor();return owner;
+    }
+    static byte[] derive(String pin,byte[] salt)throws Exception{
+        PBEKeySpec spec=new PBEKeySpec(pin.toCharArray(),salt,600000,256);
+        try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
+        finally{spec.clearPassword();}
+    }
+    String checkEditor(String mode,String pin,String next)throws Exception{
+        boolean setup="setup".equals(mode);
+        if(setup==prefs.contains(GATE))throw new SecurityException();
+        String owner;
+        if(!setup){
+            String[] parts=encrypt(GATE,prefs.getString(GATE,""),false).split(":");
+            if(parts.length!=3||!MessageDigest.isEqual(Base64.decode(parts[1],2),derive(pin,Base64.decode(parts[0],2))))
+                throw new SecurityException();
+            owner=parts[2];
+        }else owner=UUID.randomUUID().toString();
+        if(setup||"change".equals(mode)){
+            if(next.trim().length()<4||next.length()>128)throw new SecurityException();
+            byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);
+            String gate=Base64.encodeToString(salt,2)+":"+Base64.encodeToString(derive(next,salt),2)+":"+owner;
+            if(!prefs.edit().putString(GATE,encrypt(GATE,gate,true)).commit())throw new IOException();
+        }
+        return owner;
+    }
+    void authorize(String name,JSONObject request)throws Exception{
+        String ticket=request.getString("ticket"),mode=request.getString("mode");
+        if(!foreground||ticket.length()!=32||!Arrays.asList("unlock","setup","change").contains(mode))return;
+        if(checking||SystemClock.elapsedRealtime()<nextTry){
+            emit(obj("kind","pinError","name",name,"ticket",ticket,"mode",mode,"hasPin",prefs.contains(GATE),"blocked",true));return;
+        }
+        lockEditor();checking=true;editorID=ticket;
+        new Thread(()->{
+            try{
+                String owner=checkEditor(mode,request.getString("pin"),request.getString("next"));
+                boolean change="change".equals(mode);
+                JSONObject response=obj("kind",change?"pinChanged":"editor","ticket",ticket,"name",name,"hasPin",true);
+                if(!change&&prefs.contains(name)){
+                    JSONObject entry=new JSONObject(encrypt(name,prefs.getString(name,""),false));
+                    if(owner.equals(entry.optString("editor")))
+                        response.put("username",entry.getString("username")).put("password",entry.getString("password"));
+                    else response.put("legacy",true);
+                }
+                handler.post(()->{
+                    checking=false;failed=0;
+                    if(!foreground||!ticket.equals(editorID)||change){
+                        lockEditor();emit(obj("kind","pinChanged","name",name,"ticket",ticket,"hasPin",true));return;
+                    }
+                    editorSite=name;editorOwner=owner;editorUntil=SystemClock.elapsedRealtime()+300000;
+                    emit(response);
+                });
+            }catch(Exception ex){
+                handler.post(()->{
+                    checking=false;lockEditor();
+                    if(++failed>=5)nextTry=SystemClock.elapsedRealtime()+30000;
+                    emit(obj("kind","pinError","name",name,"ticket",ticket,"mode",mode,"hasPin",prefs.contains(GATE),"blocked",failed>=5));
+                });
+            }
+        },"PaperDeck-Editor").start();
+    }
     void command(String raw){
         if(activity.isDestroyed()||!(MainActivity.BASE+"index.html").equals(activity.home.getUrl()))return;
         String name="";
@@ -88,21 +158,25 @@ final class Automation {
             if("init".equals(cmd)){
                 JSONObject accounts=new JSONObject();
                 for(String item:SITES)accounts.put(item,prefs.contains(item));
-                emit(obj("kind","init","accounts",accounts));return;
+                lockEditor();emit(obj("kind","init","hasPin",prefs.contains(GATE),"accounts",accounts));return;
             }
+            if("lock".equals(cmd)){if(request.getString("ticket").equals(editorID))lockEditor();return;}
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
             if(!Arrays.asList(SITES).contains(name))return;
+            if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
             if("save".equals(cmd)){
+                String owner=consume(name,request.getString("ticket"));
                 String user=request.getString("username"),pass=request.getString("password");
                 if(user.trim().isEmpty()||(!"Elsevier".equals(name)&&pass.isEmpty()))throw new IOException();
                 if("Elsevier".equals(name))UUID.fromString(user);
-                String encoded=encrypt(name,obj("username",user,"password",pass).toString(),true);
+                String encoded=encrypt(name,obj("username",user,"password",pass,"editor",owner).toString(),true);
                 if(!prefs.edit().putString(name,encoded).remove("pending."+name).commit())throw new IOException();
                 emit(obj("kind","saved","name",name));return;
             }
             if("forget".equals(cmd)){
+                consume(name,request.getString("ticket"));
                 if(!prefs.edit().remove(name).remove("pending."+name).commit())throw new IOException();
                 emit(obj("kind","forgotten","name",name));return;
             }
@@ -116,7 +190,7 @@ final class Automation {
         }
     }
     void pause(){
-        foreground=false;
+        foreground=false;lockEditor();
         if(job!=null)job.finish(job.attempted?"manual":"offline",null);
     }
     static boolean permits(String name,Uri u){
@@ -238,7 +312,8 @@ final class Automation {
                 finish("manual",null);return;
             }
             try{
-                String secret=encrypt(name,prefs.getString(name,""),false);
+                JSONObject record=new JSONObject(encrypt(name,prefs.getString(name,""),false));
+                String secret=obj("username",record.getString("username"),"password",record.getString("password")).toString();
                 String js=read("fill.js").replace("__PROVIDER__",name).replace("__CREDENTIAL__",secret);
                 if(!prefs.edit().putBoolean("pending."+name,true).commit())throw new IOException();
                 attempted=true;submittedAt=SystemClock.elapsedRealtime();

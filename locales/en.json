@@ -27,14 +27,14 @@
   },
   "faqA": {
     "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
-    "login": "On Windows and Android, open Settings next to OpenReview or IEEE and save your credentials. If a session expires, PaperDeck tries once. Complete any extra verification on the official site. Refresh defaults to 30 minutes. Android catches up when you return.",
+    "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details. Windows and Android can sign in again when your session expires. Complete extra verification on the official site. Android refreshes in the foreground.",
     "macOpen": "Open PaperDeck from Applications once. If macOS cannot verify it, confirm you trust the download, then look under System Settings → Privacy & Security → Security. Skip this if it opens normally.",
     "extension": "No. Mac version 1.2.0 and later uses separate in-app sessions for OpenReview and IEEE. You can remove the old extension.",
-    "macLogin": "In Preferences, enter your OpenReview or IEEE account, enable automatic sign-in and save. Enter your details once after upgrading. PaperDeck reuses sessions and submits once on expiry. Complete security checks on the official site.",
-    "privacy": "Mac encrypts accounts locally with your PaperDeck password. Turn off saving to keep them only until you quit. Existing Keychain entries are left untouched. Only the selected submission site receives credentials.",
+    "macLogin": "On Mac, click ↗ next to the platform to sign in. Refresh reuses the session. If it expires, sign in again via ↗.",
+    "privacy": "Mac can encrypt saved accounts locally with an app password of at least four characters. Only viewing or editing accounts requires it. Refresh never submits a saved password.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
-    "update": "PaperDeck 1.2.8 checks at launch and every 12 hours while running. It verifies and installs updates when idle, then restarts. Right-click the update control to opt out. Unlock saved accounts after restart.",
+    "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
     "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work."
@@ -129,7 +129,7 @@
   "macA": {
     "unzip": "Extract the ZIP, drag PaperDeck.app to Applications and open it.",
     "gate": "If macOS cannot verify the developer, first check that the download is trustworthy. In System Settings → Privacy & Security → Security, click Open Anyway and confirm Open.",
-    "login": "Use the name on your papers. Separate name variants with commas. Enter your author name and account in Preferences. Save with a PaperDeck password of at least 4 characters. Unlock once each time you launch the app.",
+    "login": "Save your author name in Preferences. On Mac, click ↗ next to the platform to sign in. Refresh reuses the session. If it expires, sign in again via ↗.",
     "refresh": "Click the top-right refresh icon. Expand a conference or journal to see scores and decisions."
   },
   "win": {
@@ -140,7 +140,7 @@
   "winA": {
     "unzip": "Right-click the downloaded ZIP and select Extract All. Keep the DLL files and assets folder together.",
     "open": "Double-click PaperDeck.exe in the extracted folder. Requires .NET Framework 4.8 and Microsoft Edge WebView2.",
-    "login": "On first launch, save your name. Change it later under ⋯. Choose Settings next to the platform, enter your credentials and save. Adjust refresh under ⋯."
+    "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details."
   },
   "android": {
     "file": "Open the APK",
@@ -150,7 +150,7 @@
   "androidA": {
     "file": "Open Downloads and tap the APK from the official PaperDeck site.",
     "install": "Verify the source and app name before tapping Install. Stop if a security warning or device policy blocks installation.",
-    "login": "On first launch, save your name. Change it later under ⋯. Use Settings beside the platform to sign in. Refresh runs in the foreground and catches up when you return."
+    "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details."
   },
   "ios": {
     "share": "Share in Safari",

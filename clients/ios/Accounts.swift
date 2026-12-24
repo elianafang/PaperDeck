@@ -1,11 +1,12 @@
 import SwiftUI
 import Security
 import LocalAuthentication
+import CryptoKit
 
 // The optional biometric item belongs only to the app, not the shared group.
 enum Biometric {
     static let query:[String:Any] = [kSecClass as String:kSecClassGenericPassword,
-        kSecAttrService as String:"app.paperdeck.mobile.unlock",
+        kSecAttrService as String:(Bundle.main.bundleIdentifier ?? "app.paperdeck.mobile")+".unlock",
         kSecAttrAccount as String:"device"]
     static func forget() throws {
         let code = SecItemDelete(query as CFDictionary)
@@ -33,19 +34,118 @@ enum Biometric {
     }
 }
 
+// Device-local automatic login is independent of the account editor. This
+// item cannot unlock the vault and is never shared with widgets or Safari.
+enum DeviceLogin {
+    static let option = "deviceAutomaticLogin"
+    private struct Entry: Codable {
+        let revision:Data
+        let accounts:AccountVault.Accounts
+    }
+    private static var query:[String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:(Bundle.main.bundleIdentifier ?? "app.paperdeck.mobile")+".autologin.v1",
+         kSecAttrAccount as String:"local",
+         kSecAttrSynchronizable as String:false]
+    }
+    static func remove() throws {
+        let result=SecItemDelete(query as CFDictionary)
+        guard result==errSecSuccess || result==errSecItemNotFound else {
+            throw SubmissionReadError("未能移除本机自动登录凭据，请解锁设备后重试")
+        }
+    }
+    private static func revision() throws -> Data {
+        Data(SHA256.hash(data:try Data(contentsOf:AccountVault.location)))
+    }
+    static func replace(_ accounts:AccountVault.Accounts) throws {
+        if accounts.empty {try remove();return}
+        let entry=Entry(revision:try revision(),accounts:accounts)
+        let attrs:[String:Any]=[kSecValueData as String:try JSONEncoder().encode(entry),
+            kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        var result=SecItemUpdate(query as CFDictionary,attrs as CFDictionary)
+        if result==errSecItemNotFound {
+            result=SecItemAdd(query.merging(attrs){_,new in new} as CFDictionary,nil)
+        }
+        guard result==errSecSuccess else {throw SubmissionReadError("无法在本机启用自动登录，请解锁设备后重试")}
+    }
+    static func read() -> AccountVault.Accounts? {
+        var q=query
+        q[kSecReturnData as String]=true
+        var result:CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary,&result)==errSecSuccess,
+              let bytes=result as? Data,
+              let entry=try? JSONDecoder().decode(Entry.self,from:bytes),
+              let revision=try? revision(),entry.revision==revision else {return nil}
+        return entry.accounts
+    }
+}
+extension AccountVault.Accounts {
+    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ trackersOn:Bool)->Self {
+        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,trackers:trackersOn ? trackers:nil)
+    }
+}
+
+// Commit the platform choices with the account file, independently of optional
+// Keychain enrollment. A failed enrollment must not revive the previous session.
+struct RefreshSettings {
+    var review=true, ieee=true, trackers=true, cookies=false
+    var interval=30
+    func commit(_ previous:AccountVault.Accounts,_ next:AccountVault.Accounts,to defaults:UserDefaults) {
+        for (name,old,new) in [("OpenReview",previous.review,next.review),("IEEE",previous.ieee,next.ieee)] {
+            if old?.account != new?.account {
+                defaults.set(true,forKey:"reset."+name)
+                defaults.removeObject(forKey:"connected."+name)
+            }
+            if old != new {
+                RefreshSchedule(defaults:defaults).reset(name)
+                defaults.removeObject(forKey:"paused."+name)
+                defaults.removeObject(forKey:"denied."+name)
+            }
+        }
+        if previous.trackers != next.trackers {RefreshSchedule(defaults:defaults).reset("Elsevier")}
+        defaults.set(review,forKey:"auto.OpenReview")
+        defaults.set(ieee,forKey:"auto.IEEE")
+        defaults.set(trackers,forKey:"auto.Elsevier")
+        defaults.set(cookies,forKey:CookieChoice.key)
+        defaults.set(interval,forKey:"period")
+    }
+}
+
 @MainActor
 final class Credentials: ObservableObject {
     @Published private(set) var vault:AccountVault?
     @Published private(set) var list=AccountVault.Accounts()
+    private var session=AccountVault.Accounts()
+    private let defaults=UserDefaults.standard
+    private var lockGeneration=0
+    private let writeLogin:@Sendable (AccountVault.Accounts) throws ->Void
+    init(writeLogin:@escaping @Sendable (AccountVault.Accounts) throws ->Void = {try DeviceLogin.replace($0)}) {
+        self.writeLogin=writeLogin
+    }
+    func refreshAccounts(manual:Bool=false) async -> AccountVault.Accounts {
+        guard !busy, UIApplication.shared.isProtectedDataAvailable else {return .init()}
+        var active=locked ? session:list
+        if locked && defaults.bool(forKey:DeviceLogin.option) {
+            let stored=await Task.detached {DeviceLogin.read()}.value
+            if let stored {active=stored}
+            guard !busy, UIApplication.shared.isProtectedDataAvailable else {return .init()}
+            if manual && active.trackers==nil {active.trackers=session.trackers}
+        }
+        return active.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
+            defaults.object(forKey:"auto.IEEE") as? Bool ?? true,
+            manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true))
+    }
     @Published var busy=false
     @Published var status=""
     var locked:Bool {vault == nil && FileManager.default.fileExists(atPath:AccountVault.location.path)}
     var biometrics:Bool {UserDefaults.standard.bool(forKey:"biometric")}
     func lock(){
-        if vault != nil && !busy { list = .init(); vault=nil }
+        lockGeneration &+= 1
+        if vault != nil { list = .init(); vault=nil }
     }
     func unlock(_ password:String?, completion:@escaping ()->Void){
         guard !busy, locked else {return}
+        let generation=lockGeneration,writeLogin=self.writeLogin
         busy=true
         Task {
             defer {busy=false}
@@ -54,27 +154,41 @@ final class Credentials: ObservableObject {
                     let text=try password ?? Biometric.unlock()
                     return try AccountVault.unlock(text,at:AccountVault.location)
                 }.value
-                vault=loaded.0;list=loaded.1;status="";completion()
-            }catch{status=error.localizedDescription}
+                guard generation==lockGeneration else {return}
+                let automatic=loaded.1.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
+                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Elsevier") as? Bool ?? true)
+                var warning=""
+                if defaults.bool(forKey:DeviceLogin.option) {
+                    do {try await Task.detached {try writeLogin(automatic)}.value}
+                    catch {warning="已解锁，本机自动登录授权暂不可用。"}
+                }
+                guard generation==lockGeneration else {return}
+                session=defaults.bool(forKey:DeviceLogin.option) && warning.isEmpty ? .init():automatic
+                // Manual-only links are available after unlocking, never enrolled for background use.
+                session.trackers=loaded.1.trackers
+                vault=loaded.0;list=loaded.1;status=warning;completion()
+            }catch{if generation==lockGeneration {status=error.localizedDescription}}
         }
     }
-    func save(_ accounts:AccountVault.Accounts,remember:Bool,pass:String,face:Bool,completed:@escaping ()->Void){
+    func save(_ accounts:AccountVault.Accounts,remember:Bool,pass:String,face:Bool,settings:RefreshSettings,deviceLogin:Bool,completed:@escaping ()->Void){
         guard !busy,!locked else {return}
+        let generation=lockGeneration,writeLogin=self.writeLogin
+        let old=vault,previous=list,biometricsEnabled=biometrics
+        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.trackers)
         busy=true
-        let old=vault, biometricsEnabled=biometrics
+        let hadDeviceLogin=defaults.bool(forKey:DeviceLogin.option)
+        let enableDevice=remember && !accounts.empty && deviceLogin
         Task {
             defer {busy=false}
             do {
                 let saved=try await Task.detached { ()throws->AccountVault? in
                     if !remember || accounts.empty {
-                        if biometricsEnabled {try Biometric.forget()}
                         try old?.remove()
                         return nil
                     }
                     let next: AccountVault
                     if let old,pass.isEmpty {next=old}
                     else {next=try AccountVault.create(pass,at:AccountVault.location,replacing:old)}
-                    if biometricsEnabled && (!face || !pass.isEmpty){try Biometric.forget()}
                     let result=try next.saving(accounts)
                     var location=AccountVault.location
                     var flags=URLResourceValues()
@@ -83,16 +197,45 @@ final class Credentials: ObservableObject {
                     try? FileManager.default.setAttributes([.protectionKey:FileProtectionType.complete],ofItemAtPath:location.path)
                     return result
                 }.value
-                vault=saved;list=accounts
-                let enable=saved != nil && face
-                status=""
-                if enable && !pass.isEmpty {
-                    do {try Biometric.enroll(pass)}
-                    catch {UserDefaults.standard.set(false,forKey:"biometric");status="账号已保存。"+error.localizedDescription;return}
+                // The encrypted file is now committed. Do not put decrypted
+                // fields back on screen if the editor was locked meanwhile.
+                if generation==lockGeneration || saved==nil {vault=saved;list=accounts}
+                else {vault=nil;list = .init()}
+                settings.commit(previous,accounts,to:defaults)
+                session=enableDevice ? .init():automatic
+                session.trackers=accounts.trackers
+                defaults.set(false,forKey:DeviceLogin.option)
+                var warnings=[String]()
+                if enableDevice {
+                    do {
+                        try await Task.detached {try writeLogin(automatic)}.value
+                        defaults.set(true,forKey:DeviceLogin.option)
+                    }catch{
+                        session=automatic
+                        session.trackers=accounts.trackers
+                        warnings.append(error.localizedDescription)
+                        if hadDeviceLogin {
+                            do {try await Task.detached {try DeviceLogin.remove()}.value}
+                            catch {warnings.append(error.localizedDescription)}
+                        }
+                    }
+                }else if hadDeviceLogin {
+                    do {try await Task.detached {try DeviceLogin.remove()}.value}
+                    catch {warnings.append(error.localizedDescription)}
                 }
-                UserDefaults.standard.set(enable,forKey:"biometric")
-                completed()
-            }catch {status=error.localizedDescription}
+                let enable=saved != nil && face
+                do {
+                    if enable && !pass.isEmpty {try Biometric.enroll(pass)}
+                    else if biometricsEnabled && !enable {try Biometric.forget()}
+                    defaults.set(enable,forKey:"biometric")
+                }catch {
+                    defaults.set(false,forKey:"biometric")
+                    warnings.append(error.localizedDescription)
+                }
+                guard generation==lockGeneration else {return}
+                status=warnings.isEmpty ? "" : "账号设置已保存。"+warnings.joined(separator:" ")
+                if warnings.isEmpty {completed()}
+            }catch {if generation==lockGeneration {status=error.localizedDescription}}
         }
     }
 }
@@ -120,6 +263,7 @@ struct LoginFields:View {
 struct AccountSheet: View {
     @ObservedObject var store:Credentials
     let resume:Bool
+    let textScale:CGFloat
     var close:(Bool)->Void
     @State private var orName=""
     @State private var orPass=""
@@ -130,9 +274,11 @@ struct AccountSheet: View {
     @State private var unlock=""
     @State private var remember=true
     @State private var face=false
+    @State private var deviceLogin=false
     @State private var orAuto=true
     @State private var ieeeAuto=true
     @State private var interval=30
+    @State private var acceptCookies=false
     @State private var trackers=[UUID]()
     @State private var trackingLink=""
     @State private var trackAutomatically=true
@@ -152,10 +298,12 @@ struct AccountSheet: View {
         ieeeName=store.list.ieee?.account ?? "";ieeePass=store.list.ieee?.password ?? ""
         orAuto=defaults.object(forKey:"auto.OpenReview") as? Bool ?? true
         ieeeAuto=defaults.object(forKey:"auto.IEEE") as? Bool ?? true
-        interval=defaults.object(forKey:"period") as? Int ?? 30
+        interval=RefreshSchedule(defaults:defaults).minutes
         trackers=store.list.trackers ?? []
         trackAutomatically=defaults.object(forKey:"auto.Elsevier") as? Bool ?? true
         face=store.biometrics
+        deviceLogin=defaults.bool(forKey:DeviceLogin.option)
+        acceptCookies=defaults.bool(forKey:CookieChoice.key)
         remember=store.vault != nil || store.list.empty
         unlock="";pin="";again=""
     }
@@ -170,16 +318,8 @@ struct AccountSheet: View {
             if pin != again {store.status="两次输入的 App 密码不同";return}
             if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
         }
-        let switched=[store.list.review?.account != accounts.review?.account,store.list.ieee?.account != accounts.ieee?.account]
-        let changed=[store.list.review != accounts.review,store.list.ieee != accounts.ieee]
-        store.save(accounts,remember:remember,pass:pin,face:face){
-            for (i,name) in ["OpenReview","IEEE"].enumerated(){
-                if switched[i]{defaults.set(true,forKey:"reset."+name);defaults.removeObject(forKey:"connected."+name)}
-                if changed[i]{defaults.removeObject(forKey:"paused."+name)}
-                defaults.set(i==0 ? orAuto:ieeeAuto,forKey:"auto."+name)
-            }
-            defaults.set(trackAutomatically,forKey:"auto.Elsevier")
-            defaults.set(interval,forKey:"period")
+        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,trackers:trackAutomatically,cookies:acceptCookies,interval:interval)
+        store.save(accounts,remember:remember,pass:pin,face:face,settings:settings,deviceLogin:deviceLogin){
             close(sync)
         }
     }
@@ -187,7 +327,7 @@ struct AccountSheet: View {
         NavigationStack {
             Form {
                 if store.locked {
-                    Section("解锁本机账号"){
+                    Section(resume ? "授权本机自动登录" : "查看或修改账号"){
                         SecureField("PaperDeck 的 App 密码",text:$unlock)
                         Button("解锁"){store.unlock(unlock){if resume{close(true)}else{load()}}}
                         if store.biometrics {Button("使用 Face ID 或 Touch ID"){store.unlock(nil){if resume{close(true)}else{load()}}}}
@@ -210,11 +350,17 @@ struct AccountSheet: View {
                         if !trackers.isEmpty {Toggle("跟随定时刷新",isOn:$trackAutomatically)}
                         Text("每篇稿件添加一次。移除链接后保留已导入的记录。链接不随投稿备份导出。").font(.footnote)
                     }
+                    Section("网站提示"){
+                        Toggle("自动接受 Cookie",isOn:$acceptCookies)
+                        Text("在支持的投稿网站选择接受全部 Cookie，可能包含统计和广告用途。验证码和服务条款仍由你本人确认。").font(.footnote)
+                    }
                     Section("本机保护"){
                         Toggle("用 App 密码加密保存",isOn:$remember)
                         if remember {
                             SecureField(store.vault==nil ? "设置 App 密码，至少 4 个字符":"更改 App 密码，留空保持原密码",text:$pin)
                             SecureField("确认 App 密码",text:$again)
+                            Toggle("本机解锁时自动登录",isOn:$deviceLogin)
+                            Text("为开启自动登录的平台和自动追踪链接在本机钥匙串中保留凭据。打开和刷新无需 App 密码，查看或修改账号仍需验证。").font(.footnote)
                             Toggle("Face ID 或 Touch ID 解锁",isOn:$face)
                             Text("建议使用较长的独立密码。启用生物识别后，解锁凭据仅保存在此设备的受保护钥匙串中。").font(.footnote)
                         }else{Text("保存后移除加密文件，仅本次运行可用。").font(.footnote)}
@@ -224,7 +370,7 @@ struct AccountSheet: View {
                         Text("仅手动").tag(0)
                         ForEach([15,30,60,120],id:\.self){Text("\($0) 分钟").tag($0)}
                     }
-                    Button("保存并刷新"){apply(true)}
+                    Button("仅保存"){apply(false)}
                 }
                 if store.busy {ProgressView()}
             }.disabled(store.busy)
@@ -232,8 +378,9 @@ struct AccountSheet: View {
             .navigationTitle("账号与自动登录").navigationBarTitleDisplayMode(.inline)
             .toolbar{
                 ToolbarItem(placement:.cancellationAction){Button("关闭"){close(false)}.disabled(store.busy)}
-                ToolbarItem(placement:.confirmationAction){if !store.locked{Button("保存"){apply(false)}.disabled(store.busy)}}
+                ToolbarItem(placement:.confirmationAction){if !store.locked{Button("保存并刷新"){apply(true)}.disabled(store.busy)}}
             }
-        }.tint(Color(red:1,green:0.51,blue:0.7)).onAppear{store.status="";load()}.interactiveDismissDisabled(store.busy)
+        }.transformEnvironment(\.dynamicTypeSize){$0=$0.paperDeckSize(textScale)}
+        .tint(Color(red:1,green:0.51,blue:0.7)).onAppear{store.status="";load()}.interactiveDismissDisabled(store.busy).onDisappear{store.lock()}
     }
 }

@@ -1,0 +1,107 @@
+:root{--bg:#131114;--card:#201d21;--line:#3b353b;--muted:#b8afb7;--inset:clamp(12px,2.3vw,24px)}
+body{width:100%;padding:0 var(--inset) calc(var(--sync-height,54px) + 10px)}
+html{scroll-padding-top:128px}
+.desktop-band{
+ position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);
+ display:grid;grid-template-columns:1fr minmax(152px,31%);align-items:center;padding:8px 0;gap:3px 8px
+}
+.heading{display:none}
+header{grid-column:1/-1;gap:6px;padding:0;border:none}
+header button,header #more{min-height:30px;padding:4px 7px;font-size:13px;border-radius:8px}
+header .brand{font-size:20px;gap:8px;letter-spacing:-.4px}
+header .brand img{width:26px;height:26px;border-radius:6px}
+header #compact{padding:3px 2px;margin-left:-3px}
+header #refresh-now{margin:0;color:var(--pink)}
+header #add{font-size:0;padding:3px 6px}
+header #add span{font-size:18px}
+#counts{display:flex;gap:4px;flex-wrap:wrap}
+#counts button{flex-direction:row;align-items:center;background:transparent;color:var(--pink);gap:5px;padding:3px 6px;min-height:29px;border-radius:7px;font-size:13px}
+#counts button[aria-pressed=true]{background:var(--tint);border-color:var(--edge)}
+#counts b{font-size:16px;color:inherit}
+#counts button:nth-child(3) b{color:#84e5b5}
+#counts button:last-child:not([aria-pressed=true]){color:var(--muted)}
+#roles{grid-column:1/-1;display:flex;gap:2px 7px;margin:0;font-size:12px}
+#roles button{padding:3px 6px;min-height:26px;background:transparent}
+#roles button:hover,#counts button:hover,.paper:hover,.row:hover{background:#ffffff09}
+.search{grid-column:2;grid-row:2;margin:0;padding-left:8px;gap:3px;border-radius:7px}
+.search svg{width:16px;height:16px}
+.search input{padding:6px 4px;font-size:12px}
+.search[hidden]{display:none}
+#author-start{margin-top:8px}
+#notice{font-size:12px}
+#list .group{margin:0;background:transparent;border:none;border-radius:0;position:relative}
+#list .source-section{border-bottom:1px solid var(--line);padding-bottom:5px;--stat:54px}
+#list .row{padding:5px;min-height:32px;gap:9px}
+.row:before{border-color:var(--pink);width:6px;height:6px}
+#list .row b{font-size:13px}
+#list .source-toggle b{font-size:15px}
+#list .source-toggle{min-height:39px}
+#list .source-toggle.with-link{width:calc(100% - 34px)}
+#list .row small{font-size:12px}
+.portal{position:absolute;top:2px;right:0;min-height:33px;width:32px;padding:0;background:transparent;color:var(--pink);font-size:18px}
+.venue-columns{display:flex;color:var(--muted);font-size:11.5px;padding:3px 5px 5px 24px}
+.venue-columns span:first-child{flex:1}
+.venue-columns span:not(:first-child),.venue-count{width:var(--stat);text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.venue-columns{gap:9px}
+.venue-count{font-size:13px}
+#list .venue-group{border-top:1px solid var(--line);--cols:68px minmax(0,1fr) 106px 66px}
+#list .venue-group.with-oa{--cols:68px minmax(0,1fr) 106px 128px 66px}
+#list .row.scheduled{padding-bottom:0;min-height:26px}
+.conference-dates{margin:1px 5px 6px 24px;color:var(--muted);font-size:11.5px}
+.paper-columns,.paper:not(.journal){display:grid;grid-template-columns:var(--cols);align-items:center;column-gap:6px;padding:6px 9px;background:#ffffff0a}
+.paper-columns{border-radius:7px 7px 0 0;color:var(--muted);font-size:11.5px;font-weight:600;white-space:nowrap}
+.paper-columns span:nth-child(n+3){text-align:center}
+.paper-columns span:last-child{text-align:right}
+.paper{padding:7px 9px;min-height:32px}
+.paper:last-child{margin-bottom:6px;border-radius:0 0 7px 7px}
+.paper .item-head strong{font-size:12.5px;line-height:1.42}
+.paper .item-head{min-width:0;align-items:baseline}
+.paper .item-head .dot{width:8px;height:8px;margin-top:5px}
+.paper-summary,.paper-scores{display:contents}
+.paper-ref{font-size:11.5px;grid-column:1;grid-row:1}
+.id-date{display:none}
+.item-head{grid-column:2;grid-row:1}
+.metric,.blank{text-align:center;grid-row:1}
+.rating{grid-column:3}.assessment{grid-column:4}
+.metric+.metric{padding:0;border:none}
+.score-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.score-value,.blank{font-size:12.5px}
+.blank{color:#958b94}
+.paper-state{grid-row:1;grid-column:-2;max-width:100%;justify-self:end;padding:0;font-size:12px;text-align:right;background:none}
+.paper-state::before{content:none}
+.paper.old .paper-ref{text-decoration:line-through}
+.paper small{grid-column:2/-1;margin-top:2px;font-size:11px}
+.paper.journal{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,22%);gap:3px 8px;align-items:center}
+.journal .item-head{grid-column:1}
+.journal .paper-ref{grid-column:1;grid-row:2}
+.journal .paper-state{grid-row:1/3}
+.journal .paper-scores{display:flex;grid-column:1/-1;margin:0}
+.journal small{grid-column:1/-1}
+.journal .score-label{position:static;clip-path:none;width:auto;height:auto}
+.auto-card{max-width:none;padding:4px var(--inset)}
+.sync-row{font-size:11.5px}
+.mini .source-toggle{flex-wrap:wrap}
+.breakdown{width:100%;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 0 4px 20px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.breakdown b{margin-left:4px;color:var(--pink)}
+[data-source=IEEE] .breakdown b{color:#9cd6ff}
+[data-source=Elsevier] .breakdown b{color:#89e5b5}
+@media(max-width:600px){
+ .desktop-band{grid-template-columns:100%;gap:3px}
+ .search{grid-area:auto}
+ #roles{gap:2px}
+ #roles button{padding-inline:4px;font-size:11.5px}
+ #list .source-section{--stat:36px}
+ #list .venue-group,#list .venue-group.with-oa{--cols:50px minmax(0,1fr) 60px 48px}
+ #list .venue-group.with-oa{--cols:50px minmax(0,1fr) 54px 54px 42px}
+ .paper-columns,.paper:not(.journal){padding:6px 4px;column-gap:4px}
+ .paper-columns span:nth-child(n+3):not(:last-child){font-size:0}
+ .paper-columns span:nth-child(3)::before{content:"均分";font-size:11px}
+ .paper-columns span:nth-child(4):not(:last-child)::before{content:"总评";font-size:11px}
+ .score-value{font-size:11.5px}
+ header{gap:1px}
+ header button,header #more{padding-inline:4px;font-size:12px}
+ header .brand{font-size:17px;gap:4px}
+ header .brand img{width:22px;height:22px}
+ header #refresh-now{font-size:12px}
+ html{scroll-padding-top:158px}
+}

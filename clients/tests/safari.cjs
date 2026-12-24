@@ -5,8 +5,8 @@ const manifest=require(dir+'manifest.json');
 assert(!manifest.permissions.includes('cookies'));
 new vm.Script(script('portal'));
 (async()=>{
- let onMessage,send;
- const runtime={id:'demo',onMessage:{addListener:fn=>onMessage=fn},sendNativeMessage:async(id,data)=>{send=data;return {ok:true,count:1}}};
+ let onMessage,send,reply={ok:true,count:1};
+ const runtime={id:'demo',onMessage:{addListener:fn=>onMessage=fn},sendNativeMessage:async(id,data)=>{send=data;return reply}};
  vm.runInNewContext(script('background'),{browser:{runtime},URL});
  const background=onMessage;
  const sender={tab:{},id:'demo',frameId:0,url:'https://openreview.net/'};
@@ -15,6 +15,7 @@ new vm.Script(script('portal'));
  for(const mod of [{frameId:3},{id:'foreign'},{url:'http://openreview.net/'},{url:'https://openreview.net.invalid/'},{url:'https://ieee.submission.researchexchange.com/submission/dashboard'}]){
    assert.equal((await background(request,{...sender,...mod})).ok,false);
  }
+ assert.equal((await background({...request,rows:[{...row,title:'  '}]},sender)).reason,'invalid');
  assert.equal(send,undefined);
  const storage={};let reads=0,mode='ready';
  const context={window:{},location:new URL(sender.url),document:{hidden:false},crypto,URL,
@@ -29,5 +30,14 @@ new vm.Script(script('portal'));
  mode='limit';await onMessage({type:'read'});await tick();mode='ready';
  await onMessage({type:'read'});await tick();assert.equal(reads,1);
  assert.match((await onMessage({type:'status'})).message,/限流/);
+ delete storage['limit.OpenReview'];
+ for(const [answer,pattern] of [[{ok:false,reason:'full'},/已满/],[{ok:false,reason:'storage'},/未保存/],
+        [{ok:false,reason:'invalid'},/不完整/],[{ok:true,count:0},/没有稿件/]]){
+   reply=answer;
+   await onMessage({type:'read'});await tick();
+   const status=await onMessage({type:'status'});
+   assert.match(status.message,pattern);assert(!status.active);
+ }
+ console.log('PASS Safari queue full, storage failure, blank titles and empty list feedback');
  console.log('PASS Safari simulated runtime: origin, top frame, default off, import, metadata allowlist, cooldown');
 })();

@@ -38,7 +38,11 @@ xcodebuild -project PaperDeck.xcodeproj -scheme PaperDeck -configuration Debug -
 app="$stage/Build/Products/Debug-iphonesimulator/PaperDeck.app"
 [[ -f "$app/DeckAssets/ui/mobile.js" && -f "$app/PlugIns/PaperDeckSafari.appex/manifest.json" && -d "$app/PlugIns/PaperDeckWidget.appex" ]]
 xcrun simctl bootstatus "$device" -b
-open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
+if [[ -d "$DEVELOPER_DIR/Applications/Simulator.app" ]]; then
+  open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
+elif [[ -d "$DEVELOPER_DIR/../Applications/DeviceHub.app" ]]; then
+  open -a "$DEVELOPER_DIR/../Applications/DeviceHub.app"
+fi
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" app.paperdeck.mobile
 echo "Launched on PaperDeck Test ($device). Verify the UI before requesting an account."

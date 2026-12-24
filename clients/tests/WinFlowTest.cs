@@ -81,6 +81,24 @@ sealed partial class PaperDeck {
     static async Task Main(string[] args){
         var app=new PaperDeck{assets=args[0]};
         Directory.CreateDirectory(DataRoot);
+        string owner=CheckEditor("setup","","fixture-pass");
+        if(owner==null||CheckEditor("setup","","other")!=null||CheckEditor("unlock","bad","")!=null||
+           CheckEditor("change","fixture-pass","replacement")!=owner||
+           CheckEditor("unlock","fixture-pass","")!=null||CheckEditor("unlock","replacement","")!=owner)
+            throw new Exception("App password check");
+        const string ticket="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var req=new Dictionary<string,string>{{"ticket",ticket},{"mode","unlock"},{"pin","replacement"},{"next",""}};
+        StoreSecret("IEEE",app.json.Serialize(new {username="demo",password="fixture-only"}));
+        await app.Authorize("IEEE",req);
+        if(!WebView2.last.Contains("legacy")||WebView2.last.Contains("fixture-only"))throw new Exception("legacy exposure");
+        app.LockEditor();
+        StoreSecret("IEEE",app.json.Serialize(new {username="demo",password="fixture-only",editor=owner}));
+        await app.Authorize("IEEE",req);
+        if(!WebView2.last.Contains("fixture-only"))throw new Exception("editor read");
+        try{app.Consume("OpenReview",ticket);throw new Exception("wrong site");}catch(UnauthorizedAccessException){}
+        if(app.Consume("IEEE",ticket)!=owner)throw new Exception("missing editor grant");
+        try{app.Consume("IEEE",ticket);throw new Exception("duplicate grant");}catch(UnauthorizedAccessException){}
+        Console.WriteLine("PASS setup, denial, PIN change, legacy, single-use scoped edit, refresh after lock");
         foreach(string name in new[]{"OpenReview","IEEE"}){
             foreach(string mode in new[]{"fresh","session","blocked","denied","429","attack"}){
                 WebView2.scenario=mode;WebView2.submits=0;WebView2.last="";

@@ -27,14 +27,14 @@
   },
   "faqA": {
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
-    "login": "Sous Windows et Android, ouvrez les réglages près d’OpenReview ou d’IEEE et enregistrez vos identifiants. Une seule tentative est effectuée si la session expire. Terminez toute vérification sur le site officiel. L’actualisation se fait toutes les 30 minutes par défaut et à votre retour sous Android.",
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
     "macOpen": "Lancez PaperDeck depuis Applications. Si macOS ne peut pas vérifier le développeur et que la source est fiable, allez dans Réglages Système → Confidentialité et sécurité → Sécurité. Ignorez cette étape si l’app s’ouvre.",
     "extension": "Non. Depuis la version Mac 1.2.0, OpenReview et IEEE utilisent des sessions intégrées distinctes. Vous pouvez supprimer l’ancienne extension.",
-    "macLogin": "Dans les préférences, saisissez votre compte OpenReview ou IEEE, activez la connexion automatique et enregistrez. Ressaisissez le compte une fois après la mise à jour. À expiration de la session, PaperDeck essaie une seule fois. Effectuez toute vérification sur le site officiel.",
-    "privacy": "Sur Mac, les comptes sont chiffrés localement avec le mot de passe PaperDeck. Sans enregistrement, ils restent disponibles jusqu’à la fermeture. Le trousseau existant reste intact. Seul le portail concerné reçoit vos identifiants.",
+    "macLogin": "Sur Mac, cliquez sur ↗ pour vous connecter. L’actualisation réutilise la session. À son expiration, reconnectez-vous via ↗.",
+    "privacy": "Sur Mac, un mot de passe de quatre caractères minimum peut protéger vos comptes en local. Il sert uniquement à les consulter ou à les modifier. L’actualisation n’envoie aucun mot de passe enregistré.",
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
     "ieee": "Oui. PaperDeck sélectionne All pour la publication, le statut et le rôle. Si les filtres échouent, les données précédentes sont conservées.",
-    "update": "La version 1.2.8 vérifie au démarrage puis toutes les 12 h. Au repos, elle vérifie la signature, installe et redémarre. Un clic droit permet de désactiver cette option. Déverrouillez vos comptes après le redémarrage.",
+    "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
     "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci."
@@ -129,7 +129,7 @@
   "macA": {
     "unzip": "Décompressez le ZIP, glissez PaperDeck.app dans Applications puis ouvrez l’app.",
     "gate": "Si macOS ne peut pas vérifier le développeur, vérifiez la provenance. Dans Réglages Système → Confidentialité et sécurité → Sécurité, cliquez sur Ouvrir quand même puis Ouvrir.",
-    "login": "Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules. Dans les préférences, indiquez votre nom et votre compte. Enregistrez avec un mot de passe PaperDeck de 4 caractères minimum. Déverrouillez une fois par lancement.",
+    "login": "Enregistrez votre nom dans les préférences. Sur Mac, cliquez sur ↗ pour vous connecter. L’actualisation réutilise la session. À son expiration, reconnectez-vous via ↗.",
     "refresh": "Cliquez sur Actualiser en haut à droite. Dépliez une conférence ou une revue pour voir les notes et décisions."
   },
   "win": {
@@ -140,7 +140,7 @@
   "winA": {
     "unzip": "Faites un clic droit sur le ZIP et choisissez Extraire tout. Gardez les DLL et le dossier assets ensemble.",
     "open": "Double-cliquez sur PaperDeck.exe dans le dossier extrait. Nécessite .NET Framework 4.8 et Microsoft Edge WebView2.",
-    "login": "Au premier lancement, enregistrez votre nom. Modifiez-le ensuite via ⋯. Dans les réglages de la plateforme, enregistrez vos identifiants. Ajustez l’actualisation via ⋯."
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants."
   },
   "android": {
     "file": "Ouvrir l’APK",
@@ -150,7 +150,7 @@
   "androidA": {
     "file": "Dans Téléchargements, touchez l’APK du site officiel de PaperDeck.",
     "install": "Vérifiez la source et le nom avant de toucher Installer. Arrêtez si une alerte de sécurité ou une règle de l’appareil bloque l’installation.",
-    "login": "Au premier lancement, enregistrez votre nom. Modifiez-le ensuite via ⋯. Connectez-vous via les réglages de la plateforme. Les articles sont actualisés au premier plan et à votre retour."
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants."
   },
   "ios": {
     "share": "Partager dans Safari",

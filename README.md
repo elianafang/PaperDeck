@@ -24,25 +24,25 @@
 
 ## Download
 
-[**v1.2.14**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.14) brings the same resubmission rules to all clients. Mac backups now carry your choices about which submissions to count. [See all releases](https://github.com/elianafang/PaperDeck/releases).
+[**v1.2.15**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.15) adds compact conference tables on Windows and a pinned summary on Android. Launch and refresh without an app password on all three platforms. [All releases](https://github.com/elianafang/PaperDeck/releases).
 
 | System | Package | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/PaperDeck-1.2.14-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/PaperDeck-1.2.15-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.14/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.15/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
 
 **In development · no public install yet**
 
-- [iPhone and iPad](clients/ios) — Native app, Safari extension and Home Screen widget. Simulator and live account testing are pending. Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in the original browser profile.
+- [iPhone and iPad](clients/ios) — Native app, Safari extension and Home Screen widget. A simulator build is available from source. App Store distribution is pending. Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in the original browser profile.
 - [WeChat Mini Program](clients/wechat) — Preview changes in a backup, choose which records to merge, filter papers and mark corresponding authors. It reads local snapshots only and cannot sign in to a submission portal.
 
 ## Quick start
 
 1. **Enter your publishing name.** On Mac, click the menu bar cat and open Preferences (首选项). On Windows and Android, use **··· → Settings and backup** (设置与备份). Separate name variants with commas, for example `Lin Chen, Chen Lin`.
-2. **Connect the sources you use.** Save your accounts in Mac preferences or select **Settings** (设置) beside a source on Windows or Android. You can track a journal without setting up a conference account.
+2. **Connect the sources you use.** On Mac, use ↗ to sign in on the official site. On Windows and Android, open ⋯ and choose a platform under automatic sign-in and refresh. You can track journals without connecting a conference account.
 3. **Select ↻ to refresh.** Expand a venue to see individual papers. Each source reports its own refresh result. Check its timestamp to see how recent the data is.
 
 | Source | How to connect | What to look for |
@@ -80,9 +80,9 @@ Suppose a conference declines your paper and you send it to a journal. PaperDeck
 <details>
 <summary><strong>Do I need to sign in every time?</strong></summary>
 
-PaperDeck reuses an active session. If you saved your account and enabled automatic login, it tries to sign in again when the session expires. Complete verification challenges or resolve password errors on the official site. The Mac client works without Chrome or Edge extensions.
+On Mac, refresh reuses the current session. When it expires, click ↗ next to the platform to sign in again. On Windows and Android, use the ⋯ menu to save an account for automatic sign-in. Complete additional verification on the official site.
 
-On Mac, choose a **PaperDeck app password** of at least four characters when you first save encrypted credentials. Unlock once after restarting the app. If you lose that password, PaperDeck cannot recover the encrypted credentials.
+Use a **PaperDeck app password** of at least four characters to view or edit saved accounts. The Mac client does not read Keychain or submit stored passwords during refresh. Keep your app password safe.
 
 </details>
 

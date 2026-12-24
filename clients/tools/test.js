@@ -5,6 +5,14 @@ const vm=require('node:vm');
 const path=require('node:path');
 const D=require('../shared/model.js');
 const row={source:'IEEE',number:'ABC-01',title:'Example',status:'Under Review',publication:'Example Journal',password:'never save',authors:['A','B']};
+// A joined name and an inverted two-part byline should identify the same
+// person without matching a longer surname or assuming correspondence.
+const named=D.merge([],[{...row,authors:['Bo Yu','Amy Lee'],correspondingAuthors:['Lee Amy']}],true);
+assert.deepEqual(D.describe(named,'leeamy')[0].authorRoles,['第二作者','通讯作者','尾作者']);
+assert.deepEqual(D.describe(named,'Lee Amy')[0].authorRoles,['第二作者','通讯作者','尾作者']);
+assert.deepEqual(D.describe(named,'Lee Amyx')[0].authorRoles,[]);
+assert.deepEqual(D.describe(named,'')[0].authorRoles,[]);
+assert.deepEqual(D.describe(D.merge(named,[{...row,authors:undefined}],true),'leeamy')[0].authorRoles,['第二作者','通讯作者','尾作者']);
 const papers=D.merge([], [row,{...row,number:'ABC-02',status:'Rejected'},{...row,number:'ABC-03',status:'Withdrawn'},
     {...row,number:'ABC-04',title:' EXAMPLE ',status:'Accepted',submittedAt:1610000000}],true);
 assert.equal(JSON.stringify(papers).includes('never save'),false);
@@ -64,6 +72,24 @@ assert.equal(assigned[0].note,'Preserve this note');
 assert.equal(assigned[0].role,'第一作者');
 assert.equal(D.merge(assigned,[{...submitted,number:'MM-001'}],true).length,1);
 {
+ const restored=D.restore(JSON.parse(JSON.stringify(assigned)));
+ assert.equal(D.merge(restored,[submitted],true).length,1);
+ const numbered={...submitted,number:'MM-001',status:'Accepted'};
+ for(const rows of [[submitted,numbered],[numbered,submitted]]){
+   const result=D.merge([],rows,true);
+   assert.equal(result.length,1);
+   assert.equal(result[0].status,'accepted');
+ }
+ const full=D.merge([],Array.from({length:5000},(_,i)=>({...row,number:'roll-'+i})),true);
+ assert.throws(()=>D.merge(full,[row],true),/5000/);
+ const legacy=D.restore([...full,...assigned]);
+ assert.equal(legacy.length,5001);
+ assert.equal(legacy.at(-1).note,'Preserve this note');
+ assert.equal(D.merge(legacy,[numbered],true).length,5001);
+ console.log('PASS temporary IEEE number replay, restore over 5000 and safe merge limit');
+}
+
+{
  const sample=D.clean({...row,id:'example',venue:'Journal',status:'pending',authors:['A','Lee Bob','Alice Wu']});
  const roles=p=>D.describe([p],'Alice Wu')[0].authorRoles;
  assert.deepEqual(roles(sample),['尾作者']);
@@ -115,4 +141,21 @@ assert.equal(D.merge(assigned,[{...submitted,number:'MM-001'}],true).length,1);
  assert.deepEqual(ids([D.clean({...older,computedHistory:true}),initial[1]]),['ABC-01']);
  assert.deepEqual(ids([{...initial[0],title:'Study #1'},{...initial[1],title:'Study 1'}]),['ABC-01','ABC-09']);
  console.log('PASS same-title precedence, symbol differences, legacy history, manual refresh and stale-group rejection');
+}
+
+{
+ const www={source:'OpenReview',venue:'ACM WWW 2027 Conference Long Papers'};
+ const arr={source:'OpenReview',venue:'ACL ARR 2026 October'};
+ assert.equal(D.points(www,'6.00'),'6.00/10');
+ assert.equal(D.points({...www,venue:'WWW 2027 · 长文'},'6.00'),'6.00/10');
+ assert.equal(D.points({...www,venue:'Other',id:'OpenReview|ACM.org/TheWebConf/2027/Conference_Long_Papers/Authors|1'},'6'),'6/10');
+ assert.equal(D.points(www,'6.00/10'),'6.00/10');
+ assert.equal(D.points(www,'6.00 / 10'),'6.00/10');
+ assert.equal(D.points({...www,venue:'WWW 2026'},'6.00'),'6.00');
+ assert.equal(D.points({...www,source:'IEEE'},'4'),'4');
+ assert.equal(D.points(arr,'3 / 5',true),'3/5 / 5/5');
+ assert.equal(D.points(arr,'2.83'),'2.83/5');
+ assert.equal(D.points(arr,'—'),'—');
+ assert.equal(D.points(arr,''),'');
+ console.log('PASS conference scale scope, decimals, multiple assessments, missing and preformatted ratings');
 }

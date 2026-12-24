@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PaperDeck",
   "description": "读取已登录的投稿列表并导入本机 PaperDeck。",
-  "version": "1.2.14",
+  "version": "1.2.15",
   "permissions": ["nativeMessaging", "storage", "activeTab"],
   "host_permissions": ["https://openreview.net/*", "https://api2.openreview.net/*", "https://ieee.submission.researchexchange.com/*", "https://track.authorhub.elsevier.com/*"],
   "background": {"scripts":["background.js"],"persistent":false},

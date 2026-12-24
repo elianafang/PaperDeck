@@ -2,8 +2,15 @@ import UIKit
 import SwiftUI
 import WidgetKit
 import WebKit
+#if targetEnvironment(simulator)
+import OSLog
+// Simulator diagnostics never include web content, account identifiers, URLs or secrets.
+private let syncTest = Logger(subsystem:"app.paperdeck.mobile",category:"RefreshTest")
+#endif
 
+#if !PAPERDECK_TEST_FIXTURE
 @main
+#endif
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -29,28 +36,120 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+// Foreground refreshes are sequential. Finishing one platform must not
+// postpone another that never got a chance to start.
+struct RefreshSchedule {
+    let defaults:UserDefaults
+    var minutes:Int {
+        defaults.object(forKey:"period")==nil ? 30:defaults.integer(forKey:"period")
+    }
+    func due(at now:Date=Date())->Set<String> {
+        let interval=TimeInterval(minutes)*60
+        guard interval>0 else {return []}
+        return Set(Digest.sources.filter { name in
+            guard defaults.object(forKey:"auto."+name) as? Bool != false,
+                  !defaults.bool(forKey:"denied."+name),
+                  (defaults.object(forKey:"retry."+name) as? Date ?? .distantPast)<=now else {return false}
+            if let started=defaults.object(forKey:"refresh.started."+name) as? Date {
+                // An interrupted submit leaves the pause flag in place. PortalRun
+                // may read an existing session, but must not resubmit the form.
+                return now.timeIntervalSince(started)>=60 || started>now
+            }
+            guard !defaults.bool(forKey:"paused."+name) else {return false}
+            let finished=defaults.object(forKey:"refresh.finished."+name) as? Date ?? .distantPast
+            return now.timeIntervalSince(finished)>=interval || finished>now
+        })
+    }
+    func start(_ name:String,at time:Date=Date()){
+        defaults.set(time,forKey:"refresh.started."+name)
+    }
+    func finish(_ name:String,at time:Date=Date()){
+        defaults.set(time,forKey:"refresh.finished."+name)
+        defaults.removeObject(forKey:"refresh.started."+name)
+    }
+    func reset(_ name:String){
+        defaults.removeObject(forKey:"refresh.started."+name)
+        defaults.removeObject(forKey:"refresh.finished."+name)
+    }
+    func migrate(_ snapshot:Digest){
+        // The old global launch time did not mean any source had finished.
+        guard defaults.object(forKey:"lastRun") != nil else {return}
+        for name in Digest.sources {
+            if let ms=snapshot.updated[name],defaults.object(forKey:"refresh.finished."+name)==nil {
+                finish(name,at:Date(timeIntervalSince1970:ms/1000))
+            }
+        }
+        defaults.removeObject(forKey:"lastRun")
+    }
+}
+
+final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIAdaptivePresentationControllerDelegate {
     private let store=Credentials()
     private var background:WKWebView?
+    private var visibleRun:PortalRun?
+    // Keep the original verification page in memory only. An automatic check
+    // can continue to the next source without losing a one-time challenge.
+    private struct Challenge {
+        let run:PortalRun
+        let web:WKWebView
+        let expires:Date
+    }
+    private var challenges=[Portal:Challenge]()
+    private func retainChallenge(_ run:PortalRun,_ web:WKWebView){
+        let source=run.source
+        challenges[source]=Challenge(run:run,web:web,expires:Date().addingTimeInterval(300))
+        DispatchQueue.main.asyncAfter(deadline:.now()+300){ [weak self,weak run] in
+            guard let self,let run,self.challenges[source]?.run===run else {return}
+            self.challenges.removeValue(forKey:source)
+        }
+    }
+    private func takeChallenge(_ source:Portal)->Challenge? {
+        guard let saved=challenges.removeValue(forKey:source),saved.expires>Date(),
+              defaults.bool(forKey:"paused."+source.rawValue) else {return nil}
+        return saved
+    }
+    override func didReceiveMemoryWarning(){
+        super.didReceiveMemoryWarning()
+        challenges.removeAll()
+    }
+    #if targetEnvironment(simulator)
+    private var requestIEEERetry=CommandLine.arguments.contains("--test-ieee-retry-once")
+    // Test a real sign-in without deleting or reusing the saved website session.
+    private var isolatedIEEE:WKWebsiteDataStore?=CommandLine.arguments.contains("--test-ieee-fresh") ? .nonPersistent() : nil
+    private var requestTestUnlock=CommandLine.arguments.contains("--test-unlock")
+    #endif
+    private var preparing=false
     private var running:Task<Void,Never>?
     private var ready=false, importing=false
+    private var restoreWhenActive=false
+    private var lastRecovery:Date?
+    private var homeNavigation:WKNavigation?
+    private let retryDashboard=UIButton(type:.system)
     private var request:WidgetRoute?
     private var ticker:Timer?
+    private let schedule=RefreshSchedule(defaults:.standard)
+    private var availableSources:Set<String>?
+    #if PAPERDECK_TEST_FIXTURE
+    var makeTestWeb:((Portal,WKWebViewConfiguration)->WKWebView)?
+    #endif
     private let defaults=UserDefaults.standard
     private var allowedHome:URL {resources.appendingPathComponent("ui/index.html").standardizedFileURL}
     func route(_ url:URL?){
         guard let url, let action=WidgetRoute(url:url) else {return}
+        // A second widget tap during a refresh joins the run already in flight.
+        if action == .refresh && (running != nil || preparing) {return}
         request=action
         if ready {activate()}
     }
     func activate(){
-        guard ready,portal==nil,presentedViewController==nil,!importing,
-              view.window?.windowScene?.activationState == .foregroundActive else {return}
+        guard view.window?.windowScene?.activationState == .foregroundActive else {return}
+        if restoreWhenActive {loadDashboard();return}
+        guard ready,portal==nil,presentedViewController==nil,!importing else {return}
         // A filter is local. It can open even while a foreground refresh is running.
         if let action=request, action != .refresh, action != .settings {
             request=nil
             home.callAsyncJavaScript("return window.showWidgetList(action)",
-                arguments:["action":action.rawValue],in:nil,contentWorld:.page,completionHandler:nil)
+                arguments:["action":action.rawValue],in:nil,in:.page,completionHandler:nil)
         }
         guard running==nil else {return}
         importing=true
@@ -58,31 +157,61 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
             await clearSwitchedSessions()
             await consume()
             importing=false
-            if request == .settings {request=nil;home.evaluateJavaScript("window.showSettings()");return}
+            guard ready,view.window?.windowScene?.activationState == .foregroundActive else {return}
+            if request == .settings {request=nil;_ = try? await home.evaluateJavaScript("window.showSettings()");return}
             if request == .refresh {request=nil;start(true);return}
             if request != nil {activate();return}
+            #if targetEnvironment(simulator)
+            if requestTestUnlock {
+                requestTestUnlock=false
+                if store.locked {accounts(true,only:CommandLine.arguments.contains("--test-ieee-only") ? .ieee : nil)}
+                return
+            }
+            #endif
             due()
         }
     }
     private func due(){
-        let interval=defaults.object(forKey:"period") as? Int ?? 30
-        if interval>0 && Date().timeIntervalSince(defaults.object(forKey:"lastRun") as? Date ?? .distantPast) >= Double(interval)*60 {start(false)}
+        if defaults.object(forKey:"lastRun") != nil {schedule.migrate(Shared.snapshot)}
+        let sources=schedule.due()
+        guard !sources.isEmpty,availableSources?.isDisjoint(with:sources) != true else {return}
+        start(false,scheduled:sources)
     }
-    private func accounts(_ resume:Bool=false){
-        guard presentedViewController==nil, running==nil,portal==nil else {return}
-        let oldLocked=store.locked
-        let sheet=UIHostingController(rootView:AccountSheet(store:store,resume:resume){[weak self] sync in
+    private func accounts(_ resume:Bool=false,only:Portal?=nil){
+        guard presentedViewController==nil, !preparing,running==nil,portal==nil,!store.busy else {return}
+        availableSources=nil
+        challenges.removeAll()
+        store.lock()
+        let sheet=UIHostingController(rootView:AccountSheet(store:store,resume:resume,textScale:Shared.snapshot.textScale){[weak self] sync in
             guard let self else {return}
             self.dismiss(animated:true){
                 Task { @MainActor in
                     await self.clearSwitchedSessions()
-                    if sync || (resume && oldLocked && !self.store.locked){self.start(true)}
-                    else {self.home.evaluateJavaScript("notice('账号设置已关闭')")}
+                    self.store.lock()
+                    #if targetEnvironment(simulator)
+                    if resume && CommandLine.arguments.contains("--enroll-device-login") {
+                        let stored=await self.store.refreshAccounts()
+                        let ok=stored.ieee != nil && self.store.locked
+                        syncTest.notice("deviceLogin enrolled=\(ok,privacy:.public)")
+                        return
+                    }
+                    #endif
+                    if sync {
+                        if self.request == .refresh && only == nil {self.request=nil}
+                        self.start(true,only:only)
+                    }
+                    else {_ = try? await self.home.evaluateJavaScript("notice('账号设置已关闭')")}
+                    if self.request != nil {self.activate()}
                 }
             }
         })
         sheet.overrideUserInterfaceStyle = .dark
+        sheet.presentationController?.delegate=self
         present(sheet,animated:true)
+    }
+    func presentationControllerDidDismiss(_ presentationController:UIPresentationController){
+        // Interactive dismissal does not invoke AccountSheet's close callback.
+        if request != nil {activate()}
     }
     private func clearSwitchedSessions() async {
         for name in [Portal.openReview,.ieee] where defaults.bool(forKey:"reset."+name.rawValue) {
@@ -91,6 +220,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
     }
     private func resetSession(_ site:Portal) async {
+        challenges.removeValue(forKey:site)
         let db=WKWebsiteDataStore.default()
         let types=WKWebsiteDataStore.allWebsiteDataTypes()
         let hosts=site == .openReview ? ["openreview.net"]:["ieee.org","researchexchange.com","scienceconnect.io"]
@@ -108,6 +238,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         case "summary":
             guard let data=try? JSONSerialization.data(withJSONObject:command["value"] ?? [:]),
                   let digest=try? JSONDecoder().decode(Digest.self,from:data),digest != Shared.snapshot else {return}
+            let caption=UIFont.preferredFont(forTextStyle:.caption1)
+            domain.font=caption.withSize(caption.pointSize*digest.textScale)
             do {try Shared.publish(digest);WidgetCenter.shared.reloadTimelines(ofKind:Digest.kind)}
             catch {home.evaluateJavaScript("notice('未能更新小组件，请检查 App Group 配置')")}
         default:break
@@ -130,51 +262,144 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
     }
     func pause(){
+        if presentedViewController is UIHostingController<AccountSheet> {
+            store.lock()
+            dismiss(animated:false)
+        }
+        // Leave a foreground verification intact while the user checks their email.
+        if visibleRun != nil {return}
         running?.cancel()
         background?.stopLoading()
     }
-    private func start(_ manual:Bool){
-        guard ready,running==nil,portal==nil,presentedViewController==nil,!store.busy,
+    private func start(_ manual:Bool,only:Portal?=nil,scheduled:Set<String> = []){
+        guard ready,!preparing,running==nil,portal==nil,presentedViewController==nil,!store.busy,
               view.window?.windowScene?.activationState == .foregroundActive else {return}
-        if store.locked {if manual {accounts(true)};return}
-        let targets:[(Portal,AccountSecret?)]=[(.openReview,store.list.review),(.ieee,store.list.ieee)]
-        let selected=targets.filter { name,secret in
-            secret != nil || defaults.bool(forKey:"connected."+name.rawValue)
+        preparing=true
+        if manual {home.evaluateJavaScript("window.busySync(true)")}
+        Task { @MainActor in
+            // Also release the controls if the device locks or no source is connected.
+            defer {if running==nil {home.evaluateJavaScript("window.busySync(false)",completionHandler:nil)}}
+            await clearSwitchedSessions()
+            let saved=await store.refreshAccounts(manual:manual)
+            preparing=false
+            guard ready,view.window?.windowScene?.activationState == .foregroundActive,
+                  UIApplication.shared.isProtectedDataAvailable,
+                  running==nil,portal==nil,presentedViewController==nil else {return}
+            begin(manual,only:only,saved:saved,scheduled:scheduled)
         }
-        let trackEnabled=manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true)
-        let trackers=trackEnabled ? store.list.trackers ?? [] : []
-        guard !selected.isEmpty || !trackers.isEmpty else {if manual {accounts()};return}
-        defaults.set(Date(),forKey:"lastRun")
-        home.evaluateJavaScript("window.busySync(true)")
-        running=Task {
+    }
+    private func begin(_ manual:Bool,only:Portal?,saved:AccountVault.Accounts,scheduled:Set<String>){
+        let targets:[(Portal,AccountSecret?)]=[(.openReview,saved.review),(.ieee,saved.ieee)]
+        let connected=targets.filter { source,secret in
+            secret != nil || defaults.bool(forKey:"connected."+source.rawValue)
+        }
+        let links=saved.trackers ?? []
+        if only==nil {
+            availableSources=Set(connected.map{$0.0.rawValue})
+            if !links.isEmpty {availableSources?.insert("Elsevier")}
+        }
+        let selected=only != nil ? targets.filter{$0.0==only}:connected.filter{manual || scheduled.contains($0.0.rawValue)}
+        let trackers=only==nil && (manual || scheduled.contains("Elsevier")) ? links:[]
+        guard !selected.isEmpty || !trackers.isEmpty else {
+            if manual && !store.locked {accounts()}
+            else if manual {home.evaluateJavaScript("notice('请在账号设置中启用本机自动登录')")}
+            return
+        }
+        if !manual {home.evaluateJavaScript("window.busySync(true)")}
+        running=Task { [self] in
             defer {
                 background?.removeFromSuperview();background=nil;running=nil
-                home.evaluateJavaScript("window.busySync(false)")
+                home.evaluateJavaScript("window.busySync(false)",completionHandler:nil)
+                if request != nil {activate()}
             }
             for (source,secret) in selected {
                 guard !Task.isCancelled else {return}
                 let name=source.rawValue
                 let allow=defaults.object(forKey:"auto."+name) as? Bool ?? true
-                if !manual && (defaults.bool(forKey:"paused."+name) || !allow){continue}
-                let web=WKWebView(frame:view.bounds)
-                web.isUserInteractionEnabled=false;web.accessibilityElementsHidden=true
-                view.insertSubview(web,belowSubview:stack)
+                schedule.start(name)
+                let savedPage=manual ? takeChallenge(source):nil
+                let web:WKWebView
+                if let savedPage {web=savedPage.web}
+                else {
+                    let configuration=WKWebViewConfiguration()
+                    #if targetEnvironment(simulator)
+                    if source == .ieee,let isolatedIEEE {configuration.websiteDataStore=isolatedIEEE}
+                    #endif
+                    #if PAPERDECK_TEST_FIXTURE
+                    guard let makeTestWeb else {preconditionFailure("A portal test must use synthetic HTML")}
+                    web=makeTestWeb(source,configuration)
+                    #else
+                    web=WKWebView(frame:view.bounds,configuration:configuration)
+                    #endif
+                }
+                backdrop.placeBehind(web)
                 background=web
-                defer {web.removeFromSuperview();background=nil}
+                let run=savedPage?.run ?? PortalRun(source,assets:resources)
+                defer {
+                    if visibleRun===run {hideLogin()}
+                    web.removeFromSuperview();background=nil
+                }
+                // A scheduled foreground login can also be rejected. Keep its
+                // response available, without opening a page on routine timers.
+                let showSite:(String,String)->Void={ [weak self,weak run,weak web] message,host in
+                    guard let self, let run,let web,self.background===web else {return}
+                    self.showLogin(web,run:run,message:message,host:host)
+                }
+                if manual {run.presentPage=showSite}
+                else {run.presentLoginFailure=showSite}
+                #if targetEnvironment(simulator)
+                if requestIEEERetry && manual && only == .ieee && allow && secret != nil {
+                    requestIEEERetry=false
+                    run.retryAfterUnlock=true
+                }
+                let available=secret != nil && self.store.locked
+                syncTest.notice("\(name, privacy:.public) start manual=\(manual, privacy:.public) credentialsWhileEditorLocked=\(available,privacy:.public)")
+                #endif
                 do {
-                    let run=PortalRun(source,assets:resources)
-                    let raw=try await run.run(in:web,account:allow ? secret:nil)
+                    let raw=try await run.run(in:web,account:allow && savedPage==nil ? secret:nil,interactive:manual,visible:only != nil)
                     try Task.checkCancellation()
                     guard await deliver(name,raw,Date().timeIntervalSince1970*1000,run.attempted ? "自动登录":"已刷新")
                     else {throw SubmissionReadError("保存失败，已保留原记录")}
+                    schedule.finish(name)
+                    defaults.set(true,forKey:"connected."+name)
+                    #if targetEnvironment(simulator)
+                    let count = ((try? JSONSerialization.jsonObject(with:Data(raw.utf8))) as? [String:Any])?["rows"] as? [Any]
+                    syncTest.notice("\(name, privacy:.public) saved loginAttempt=\(run.attempted, privacy:.public) rows=\(count?.count ?? -1, privacy:.public)")
+                    #endif
+                    if source == .ieee {
+                        if visibleRun===run {
+                            web.removeFromSuperview()
+                            hideLogin()
+                            backdrop.placeBehind(web)
+                        }
+                        let overview=IEEEOverviewReader()
+                        let updated=await overview.read(web:web,home:home,payload:raw,assets:resources)
+                        if overview.limited {
+                            defaults.set(Date().addingTimeInterval(300),forKey:"retry.IEEE")
+                            _ = try? await home.evaluateJavaScript("window.updateSource('IEEE','列表已更新，作者详情限流',false,0)")
+                        }
+                        #if targetEnvironment(simulator)
+                        syncTest.notice("IEEE bylines saved=\(updated,privacy:.public)")
+                        #endif
+                    }
                 }catch {
                     if Task.isCancelled {return}
+                    if run.pendingVerification {retainChallenge(run,web)}
+                    schedule.finish(name)
                     let msg=(error as? SubmissionReadError)?.message ?? "读取失败，请稍后重试"
+                    #if targetEnvironment(simulator)
+                    let reason = ["限流","验证","账号","密码","超时","网络","读取","保存","登录"].first(where:{msg.contains($0)}) ?? "other"
+                    syncTest.notice("\(name, privacy:.public) failed loginAttempt=\(run.attempted, privacy:.public) reason=\(reason, privacy:.public)")
+                    #endif
                     _ = try? await home.callAsyncJavaScript("window.updateSource(name,msg,false,0)",
                         arguments:["name":name,"msg":msg],in:nil,contentWorld:.page)
                 }
             }
-            if !trackers.isEmpty && !Task.isCancelled {await updateTrackers(trackers)}
+            if !trackers.isEmpty && !Task.isCancelled {
+                schedule.start("Elsevier")
+                await updateTrackers(trackers)
+                if !Task.isCancelled {schedule.finish("Elsevier")}
+            }
         }
     }
 
@@ -187,9 +412,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
             let config=WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             let web=WKWebView(frame:view.bounds,configuration:config)
-            web.isUserInteractionEnabled=false
-            web.accessibilityElementsHidden=true
-            view.insertSubview(web,belowSubview:stack)
+            backdrop.placeBehind(web)
             background=web
             defer {web.removeFromSuperview();background=nil}
             do {
@@ -222,13 +445,19 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var autoReadStarted = false
     private lazy var read = UIBarButtonItem(title: "读取投稿", style: .done, target: self, action: #selector(refresh))
     private lazy var back = UIBarButtonItem(title: "返回列表", style: .plain, target: self, action: #selector(reloadList))
+    private let backdrop = PortalBackdrop()
     private let stack = UIStackView()
     private let toolbar = UIToolbar()
     private let domain = UILabel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        #if targetEnvironment(simulator)
+        // Used only for the explicitly opted-in test simulator.
+        if CommandLine.arguments.contains("--enroll-device-login") {defaults.set(true,forKey:DeviceLogin.option)}
+        if CommandLine.arguments.contains("--accept-cookie-banners") {defaults.set(true,forKey:CookieChoice.key)}
+        #endif
+        backdrop.install(in:view)
         stack.axis = .vertical
         view.addSubview(stack)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -239,7 +468,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
             stack.trailingAnchor.constraint(equalTo: bounds.trailingAnchor)])
         let close = UIBarButtonItem(title: "关闭", style: .plain, target: self, action: #selector(dismissSite))
         toolbar.items = [close, .flexibleSpace(), back, .flexibleSpace(), read]
-        domain.font = .preferredFont(forTextStyle: .caption1)
+        let caption=UIFont.preferredFont(forTextStyle:.caption1)
+        domain.font=caption.withSize(caption.pointSize*Shared.snapshot.textScale)
         domain.textAlignment = .center
         domain.adjustsFontSizeToFitWidth = true
         for item in [toolbar, domain, home] as [UIView] { stack.addArrangedSubview(item) }
@@ -252,23 +482,109 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         home.navigationDelegate = self
         home.uiDelegate = self
         home.isOpaque = false
-        let ui = resources.appendingPathComponent("ui")
-        home.loadFileURL(ui.appendingPathComponent("index.html"), allowingReadAccessTo: ui)
+        home.backgroundColor=backdrop.backgroundColor
+        home.scrollView.backgroundColor=backdrop.backgroundColor
+        home.underPageBackgroundColor=backdrop.backgroundColor
+        retryDashboard.setTitle("投稿列表加载失败，点此重试",for:.normal)
+        retryDashboard.accessibilityIdentifier="dashboard-retry"
+        retryDashboard.addTarget(self,action:#selector(loadDashboard),for:.touchUpInside)
+        retryDashboard.translatesAutoresizingMaskIntoConstraints=false
+        retryDashboard.backgroundColor=backdrop.backgroundColor
+        home.addSubview(retryDashboard)
+        NSLayoutConstraint.activate([
+            retryDashboard.leadingAnchor.constraint(equalTo:home.leadingAnchor),
+            retryDashboard.trailingAnchor.constraint(equalTo:home.trailingAnchor),
+            retryDashboard.centerYAnchor.constraint(equalTo:home.centerYAnchor),
+            retryDashboard.heightAnchor.constraint(greaterThanOrEqualToConstant:52)])
+        loadDashboard()
+    }
+    @objc private func loadDashboard(){
+        ready=false
+        restoreWhenActive=false
+        retryDashboard.isHidden=true
+        homeNavigation=home.loadFileURL(allowedHome,allowingReadAccessTo:allowedHome.deletingLastPathComponent())
+        if homeNavigation==nil {dashboardFailed()}
+    }
+    private func dashboardFailed(){
+        ready=false
+        restoreWhenActive=false
+        retryDashboard.isHidden=false
+        home.bringSubviewToFront(retryDashboard)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
+        guard webView === home else {portalFailed(webView,"追踪页面已关闭");return}
+        // Reload the bundled UI, never resubmit a login or interrupt a visible challenge.
+        ready=false
+        homeNavigation=nil
+        if let lastRecovery,Date().timeIntervalSince(lastRecovery)<15 {dashboardFailed();return}
+        lastRecovery=Date()
+        restoreWhenActive=true
+        activate()
+    }
+    private func navigationFailed(_ webView:WKWebView,_ navigation:WKNavigation?,_ error:Error){
+        if (error as? URLError)?.code == .cancelled {return}
+        if webView === home {
+            if navigation === homeNavigation {dashboardFailed()}
+        }else{
+            portalFailed(webView,"追踪页加载失败，请检查网络")
+        }
+    }
+    func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error){
+        navigationFailed(webView,navigation,error)
+    }
+    func webView(_ webView:WKWebView,didFail navigation:WKNavigation!,withError error:Error){
+        navigationFailed(webView,navigation,error)
+    }
+    private func portalFailed(_ web:WKWebView,_ message:String){
+        guard web === portal else {return}
+        job=nil
+        waiting=nil
+        read.title="读取投稿"
+        read.isEnabled=false
+        back.title="重新加载"
+        domain.text=message
+    }
+    // Keep the same WKWebView and navigation delegate so that the portal retains
+    // its challenge, form state and cookies across the handoff.
+    private func showLogin(_ web:WKWebView,run:PortalRun,message:String,host:String) {
+        if visibleRun==nil {
+            visibleRun=run
+            home.isHidden=true
+            web.removeFromSuperview()
+            web.isUserInteractionEnabled=true
+            web.accessibilityElementsHidden=false
+            stack.addArrangedSubview(web)
+            toolbar.items=[UIBarButtonItem(title:"关闭",style:.plain,target:self,action:#selector(dismissSite)),
+                           .flexibleSpace(),UIBarButtonItem(title:run.source.rawValue,style:.plain,target:nil,action:nil)]
+            toolbar.isHidden=false
+            domain.isHidden=false
+            domain.numberOfLines=2
+        }
+        domain.text=host+"\n"+message
+    }
+    private func hideLogin(){
+        visibleRun=nil
+        toolbar.items=[UIBarButtonItem(title:"关闭",style:.plain,target:self,action:#selector(dismissSite)),.flexibleSpace(),back,.flexibleSpace(),read]
+        toolbar.isHidden=true
+        domain.isHidden=true
+        domain.numberOfLines=1
+        home.isHidden=false
     }
     private func open(_ command: URL) {
         guard portal == nil,running == nil,command.scheme == "paperdeck", command.host == "connect" else { return }
-        var link: String
         switch command.path {
-        case "/openreview": link = "https://openreview.net/"
-        case "/ieee": link = "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all"
+        case "/openreview": start(true,only:.openReview);return
+        case "/ieee": start(true,only:.ieee);return
         default:
             guard command.path.hasPrefix("/elsevier/"), let id = UUID(uuidString: command.lastPathComponent) else {return}
-            link = "https://track.authorhub.elsevier.com/?uuid=" + id.uuidString.lowercased()
+            openTracker(id,in:WKWebView())
         }
-        autoReadStarted = false
-        entry = URL(string: link)
+    }
+    func openTracker(_ id:UUID,in site:WKWebView) {
+        guard portal==nil,running==nil,!preparing else {return}
+        entry=URL(string:"https://track.authorhub.elsevier.com/?uuid="+id.uuidString.lowercased())
         home.isHidden = true
-        let site = WKWebView()
+        CookieChoice.configure(site,assets:resources)
         site.navigationDelegate = self
         site.allowsBackForwardNavigationGestures = true
         toolbar.isHidden = false
@@ -278,10 +594,22 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         reloadList()
     }
     @objc private func reloadList() {
-        read.isEnabled = false
-        if let entry { portal?.load(URLRequest(url: entry)) }
+        guard let entry,let portal else {return}
+        waiting=nil
+        job=nil
+        autoReadStarted=false
+        domain.text=entry.host
+        back.title="重新加载"
+        read.title="读取投稿"
+        read.isEnabled=false
+        portal.load(URLRequest(url:entry,timeoutInterval:25))
     }
     @objc private func dismissSite() {
+        if let run=visibleRun {
+            run.dismiss()
+            background?.stopLoading()
+            return
+        }
         waiting = nil
         job = nil
         portal?.stopLoading()
@@ -291,6 +619,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         toolbar.isHidden = true
         domain.isHidden = true
         home.isHidden = false
+        if request != nil {activate()}
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -323,7 +652,17 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if webView === home {ready=true;activate();return}
+        if webView === home {
+            guard navigation === homeNavigation else {return}
+            home.evaluateJavaScript("typeof window.mergeDelivery==='function' && typeof window.showWidgetList==='function' && typeof window.busySync==='function'"){ [weak self] value,_ in
+                guard let self,navigation === self.homeNavigation else {return}
+                guard value as? Bool==true else {self.dashboardFailed();return}
+                self.ready=true
+                if self.preparing || self.running != nil {self.home.evaluateJavaScript("window.busySync(true)",completionHandler:nil)}
+                self.activate()
+            }
+            return
+        }
         guard webView === portal, webView.url?.host == entry?.host else { return }
         read.isEnabled = true
         guard !autoReadStarted, job == nil,
@@ -334,10 +673,12 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     private func awaitList(_ token: UUID, _ script: String, _ left: Int) {
         guard token == waiting, let site = portal, site.url?.host == entry?.host,
-              job == nil, left > 0 else {return}
+              job == nil else {return}
+        guard left>0 else {portalFailed(site,"等待追踪页超时");return}
         site.evaluateJavaScript(script) { [weak self] value, error in
             guard let self, self.waiting == token, self.portal === site,
-                  site.url?.host == self.entry?.host, error == nil else {return}
+                  site.url?.host == self.entry?.host else {return}
+            guard error==nil else {self.portalFailed(site,"无法读取追踪页");return}
             switch value as? String {
             case "ready":
                 self.refresh()

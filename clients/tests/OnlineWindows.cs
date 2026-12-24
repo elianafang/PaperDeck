@@ -48,8 +48,8 @@ sealed partial class PaperDeck {
         var app=new PaperDeck();
         if(args.Length>0)await Cleanup(args);
         await app.Update(false);
-        if(Publisher.Build==12){
-            if(!app.result.Contains("1.2.14"))throw new Exception("No upgrade found");
+        if(Publisher.Build==13){
+            if(!app.result.Contains("1.2.15"))throw new Exception("No upgrade found");
             await app.Update(true);
             if(!app.closed)throw new Exception("No verified archive staged");
         }else if(!app.result.Contains("已是最新版"))throw new Exception("Client did not report latest");

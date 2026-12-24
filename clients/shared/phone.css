@@ -1,0 +1,128 @@
+@media(max-width:450px){
+ header{gap:4px}
+ header .brand{font-size:19px;gap:6px}
+ header .brand img{width:29px;height:29px}
+ header #more{padding-inline:8px}
+ #add{padding-inline:9px;white-space:nowrap}
+ .counts button{font-size:12px;padding-inline:8px;white-space:nowrap}
+}
+@media(max-width:380px){
+ header .brand{font-size:16px;letter-spacing:-.6px}
+ header .brand img{width:26px;height:26px}
+ #add{font-size:0;padding-inline:8px}
+ #add span{font-size:18px}
+ .counts button{padding-inline:5px;font-size:calc(clamp(10px,3.1vw,12px) * var(--text-scale,1))}
+}
+/* Keep touch targets wide while removing vertical gaps between groups. */
+header{padding-bottom:6px}
+.heading{margin:6px 0}
+.heading h1{font-size:22px}
+.counts button{padding-block:8px;gap:2px}
+.counts b{font-size:23px}
+#roles{margin-top:7px}
+#roles button{min-height:34px;padding-block:4px}
+.search{margin:8px 0}
+.search input{padding-block:8px}
+#list{margin:8px 0}
+#list .source-section{margin:7px 0}
+#list .row{padding:6px 12px;min-height:38px;gap:7px}
+#list .row b{font-size:14px}
+#list .venue-toggle{min-height:34px;padding-left:17px}
+#list .venue-toggle b{font-size:13px}
+#list .row.scheduled{min-height:26px;padding-bottom:0}
+#list .conference-dates{margin:0 12px 5px 17px}
+#list .row>small,#list .paper small{font-size:11px}
+#list .paper{padding:8px 12px}
+#list .paper strong{font-size:13.5px;line-height:1.28}
+#list .paper-ref{font-size:11px;line-height:1.3}
+#list .paper-state{font-size:12px;padding:2px 7px;flex-shrink:0}
+#list .paper-summary{margin-bottom:3px}
+#list .paper-scores{margin-top:5px;gap:4px 10px}
+#list .metric{gap:1px}
+#list .metric+.metric{padding-left:10px}
+#list .score-label{font-size:10.5px}
+#list .score-value{font-size:14px}
+@media(min-width:375px){
+ #list .metric{display:flex;align-items:baseline;gap:5px}
+}
+
+.author-coverage{margin-top:5px;font-size:11px;color:var(--muted)}
+#list .paper small{margin-top:3px;line-height:1.3}
+#list .paper-state::before{content:none}
+#list .paper-state{padding-inline:8px}
+
+/* The dashboard already sits inside the native safe area. */
+.scroll-summary{
+ position:fixed;z-index:5;inset:0 0 auto;margin:auto;max-width:876px;
+ display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:1px 4px;
+ padding:3px 10px 5px;background:var(--bg);border-bottom:1px solid var(--line);
+ box-shadow:0 5px 12px #0005;font-variant-numeric:tabular-nums;
+ visibility:hidden;pointer-events:none;
+}
+.scroll-summary.is-pinned{visibility:visible;pointer-events:auto}
+@media(prefers-reduced-motion:no-preference){
+ .scroll-summary.is-pinned{animation:summary-in .16s ease-out}
+ .summary-sync:disabled{animation:summary-spin 1s linear infinite}
+}
+@keyframes summary-in{from{transform:translateY(-5px)}to{transform:none}}
+@keyframes summary-spin{to{transform:rotate(1turn)}}
+.scroll-summary button{
+ display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+ min-width:0;min-height:35px;padding:0 2px;font-size:12px;border-radius:9px;
+ background:transparent;color:var(--muted);font-weight:500;
+}
+.scroll-summary b{font-size:13px;color:var(--light);font-weight:700}
+.summary-top img{width:25px;height:25px}
+.summary-stats,.summary-roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.summary-roles{grid-column:1/3}
+.summary-roles button{background:var(--card)}
+.summary-roles .dot{margin:0;width:7px;height:7px}
+.summary-stats b{font-size:15px}
+.summary-stats button:nth-child(3) b{color:#89e5b5}
+.scroll-summary button[aria-pressed=true],.scroll-summary .has-query{background:var(--tint);color:var(--pink);border-color:var(--edge)}
+.scroll-summary button[aria-pressed=true] b{color:var(--pink)}
+.scroll-summary .summary-sync{font-size:23px;color:var(--pink)}
+.scroll-summary .summary-find{color:var(--pink)}
+.summary-find svg{width:19px;height:19px}
+@media(max-width:365px){
+ .scroll-summary{padding-inline:4px;column-gap:1px}
+ .scroll-summary button:not(.summary-sync){font-size:11px;gap:2px}
+ .scroll-summary b{font-size:12px}
+}
+html{scroll-padding-top:var(--summary-height,80px)}
+
+
+/* Text size is independent of the system browser zoom. */
+.text-size-control{padding:5px 10px 9px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.text-size-heading,.text-size-row{display:flex;align-items:center;gap:6px}
+.text-size-heading label{margin:0;color:var(--light);font-weight:600}
+.text-size-heading output{font-size:13px;font-weight:650;color:var(--pink);font-variant-numeric:tabular-nums}
+.text-size-heading button{margin-left:auto;min-height:34px;padding:0;font-size:12px}
+.text-size-row input{flex:1;min-width:0;height:38px;margin:0}
+.text-size-row button{color:var(--pink);width:34px;min-height:38px;background:none;padding:0}
+.text-size-row .smaller{font-size:13px}
+.text-size-row .larger{font-size:21px}
+.text-size-control button:disabled{opacity:.55}
+.text-size-control small{display:block;font-size:11px;line-height:1.35}
+html:root .conference-dates .date-short{font-size:calc(clamp(9px,3.45cqi,12px) * var(--text-scale,1))}
+html:root .search input,html:root label :is(input,textarea,select){font-size:max(16px,calc(16px * var(--text-scale,1)))}
+@media(max-width:480px){
+ .large-text #add{font-size:0;padding-inline:7px}
+ .large-text #add span{font-size:18px}
+ .large-text #list .metric{display:grid;gap:1px}
+ .large-text .counts button{padding-inline:3px;align-items:center}
+ .large-text .scroll-summary button{gap:2px}
+ .large-text .summary-stats button,.large-text .summary-roles button{flex-wrap:wrap;row-gap:0}
+ .large-text .heading button{padding-inline:0}
+ .large-text .pair{grid-template-columns:1fr;gap:0}
+}
+@media(max-width:375px){
+ .large-text header .brand{font-size:15px;gap:3px}
+ .large-text header #more,.large-text :is(#sync-all,#refresh-now){padding-inline:3px}
+ .large-text .sync-status{padding-inline:7px}
+ .large-text .sync-status div{gap:4px}
+ .large-text .text-size-control{padding-inline:6px}
+ .large-text .text-size-heading{gap:4px}
+ .large-text .heading h1{font-size:18px}
+ .large-text .summary-stats b{font-size:12px}
+}

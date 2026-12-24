@@ -1,14 +1,48 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict'),path=require('path');
 (async()=>{
  const b=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--disable-background-networking','--disable-extensions']});
- const root=process.argv[2];
+ const root=path.resolve(process.argv[2]);
+ const version=JSON.parse(fs.readFileSync(path.join(root,'release.js'),'utf8').split(' = ')[1].trim().replace(/;$/,'')).version;
+ const files={mac:'mac.zip',windows:'windows-x64.zip',android:'android.apk'};
+ const pkg=k=>'/releases/PaperDeck-'+version+'-'+files[k];
+ for(const k in files)assert(fs.statSync(path.join(root,pkg(k))).size>0);
+ const played=new Set();
  try{
  const p=await b.newPage({reducedMotion:'reduce'});
  await p.route('**/*',r=>{const u=new URL(r.request().url()),file=path.join(root,u.pathname)+(u.pathname.endsWith('/')?'index.html':'');
- return u.hostname==='paperdeck.pilab.work'&&fs.existsSync(file)&&!file.endsWith('.mp4')?r.fulfill({path:file}):r.abort()});
+ return u.hostname==='paperdeck.pilab.work'&&file.startsWith(root+path.sep)&&fs.existsSync(file)?r.fulfill({path:file}):r.abort()});
  for(const lang of ['zh','en','ja','ko','de','fr','ru','hi'])for(const loc of ['/'+lang+'/','/poster/?lang='+lang]){
  await p.goto('https://paperdeck.pilab.work'+loc);
  assert.equal(await p.locator('header .source-link').getAttribute('href'),'https://github.com/elianafang/PaperDeck');
+ if(loc.startsWith('/poster/')){
+   const suffix=lang==='zh'?'':'-en';
+   const filmURL=new URL(await p.locator('video').getAttribute('src'),'https://paperdeck.pilab.work');
+   assert.equal(filmURL.origin,'https://paperdeck.pilab.work');
+   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filmURL.pathname))).digest('hex');
+   assert.equal(filmURL.search,'?v='+hash.slice(0,12));
+   assert.equal(filmURL.pathname,'/poster/paperdeck'+suffix+'.mp4');
+   assert.equal(await p.locator('video').getAttribute('poster'),'/poster/cover'+suffix+'.jpg');
+   assert.equal(await p.locator('#fallback').getAttribute('href'),filmURL.href);
+   assert.equal(await p.locator('a[data-os]').count(),3);
+   for(const k in files)assert.equal(await p.locator('a[data-os='+k+']').getAttribute('href'),pkg(k));
+   if(!played.has(suffix)){
+     await p.locator('video').evaluate(v=>v.muted=true);
+     await p.locator('#art').click();
+     await p.waitForFunction(()=>document.querySelector('video').currentTime>0.1,null,{timeout:10000});
+     assert(await p.locator('#cinema').isVisible());
+     assert(Math.abs(await p.locator('video').evaluate(v=>v.duration)-38)<0.2);
+     await p.locator('#close').click();
+     await p.waitForFunction(()=>document.querySelector('video').paused);
+     played.add(suffix);
+   }
+ }else{
+   assert.equal(await p.locator('[data-device]').count(),3);
+   for(const k in files){
+     await p.locator('[data-device='+k+']').evaluate(n=>n.click());
+     assert.equal(await p.locator('body').getAttribute('data-os'),k);
+     assert.deepEqual(await p.locator('.mac-download').evaluateAll(all=>all.map(a=>a.getAttribute('href'))),[pkg(k),pkg(k)]);
+   }
+ }
  for(const width of [320,375,430,768,1024,1440]){
  await p.setViewportSize({width,height:870});
  const ok=await p.evaluate(()=>{
@@ -19,6 +53,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
  if(!ok){console.log('header issue',lang,loc,width);process.exitCode=1}
  }
  }
- if(!process.exitCode)console.log('PASS GitHub nav and link hit testing in 96 layouts');
+ assert.equal(played.size,2);
+ if(!process.exitCode)console.log('PASS 96 GitHub navigation layouts, 8 localized download selectors, poster links and playback of both films');
  }finally{await b.close()}
 })();

@@ -24,18 +24,21 @@ let conferenceZone='AoE';
 let records=[],author='',filter=0,folded=new Set(),storageOK=true;
 try{
   const data=JSON.parse(localStorage.getItem(key)||'{"papers":[]}');
-  records=Deck.merge([],data.papers);
+  records=Deck.restore(data.papers);
   author=String(data.author||'');
   conferenceZone=Deck.zoneID(data.conferenceZone);
   if(data.secondAuthors)records=Deck.migrate(records,author,String(data.secondAuthors));
 }catch{
   storageOK=false;notice('无法读取本机数据，已暂停写入。请检查存储权限。');
 }
-function save(next,name=author,zone=conferenceZone){
+function save(next,name=author,zone=conferenceZone,resetView=false){
   try{
     if(!storageOK)throw Error();
     localStorage.setItem(key,JSON.stringify({version:1,author:name,conferenceZone:zone,papers:next}));
   }catch{throw Error('无法保存，请检查本机存储空间和权限。');}
+  if(resetView){
+    roleFilter='';normalFolds=undefined;filter=0;compact=false;folded.clear();$('search').value='';
+  }
   if(name!==author && roleFilter){roleFilter='';folded=normalFolds||folded;}
   records=next;author=name;conferenceZone=zone;
   if(author) $('author-start').hidden=true;
@@ -67,83 +70,142 @@ function render(){
   $('compact').hidden=!records.length;
   $('compact').textContent=compact?'详情':'总览';
   $('compact').setAttribute('aria-pressed',compact);
-  const query=Deck.norm($('search').value), groups=new Map();
+  const query=Deck.norm($('search').value);
+  const bySource=new Map(),keys=new Set();
   for(const p of (filter||roleFilter?sets[filter]:papers)){
-    if(query && ![p.title,p.number,p.venue,p.source,p.note].some(s=>Deck.norm(s).includes(query))) continue;
-    const label=p.venue+' · '+p.source;
-    if(!groups.has(label))groups.set(label,[]);
-    groups.get(label).push(p);
+    if(query && ![p.title,p.number,p.venue,p.source,p.note,Deck.journalLabel(p)].some(s=>Deck.norm(s).includes(query))) continue;
+    if(!bySource.has(p.source))bySource.set(p.source,{rows:[],venues:new Map()});
+    const source=bySource.get(p.source);
+    source.rows.push(p);
+    keys.add(p.source);
+    if(p.source==='OpenReview'||p.source==='其他'){
+      if(!source.venues.has(p.venue))source.venues.set(p.venue,[]);
+      source.venues.get(p.venue).push(p);
+      keys.add(p.source+'|'+p.venue);
+    }
   }
   $('empty').hidden=!!records.length;$('search').parentElement.hidden=!records.length;
   $('list').replaceChildren();
-  if(records.length && !groups.size)$('list').append(E('p','没有符合条件的投稿。'));
-  for(const [label,rows] of groups){
-    const group=E('section','','group');
-    const show=!compact&&!folded.has(label);
+  if(records.length && !bySource.size)$('list').append(E('p','没有符合条件的投稿。'));
+  function disclosure(group,key,title,rows,source){
+    const open=!compact&&!folded.has(key);
     const row=button('',()=>{
-      if(compact){compact=false;folded=new Set(groups.keys())}
-      show?folded.add(label):folded.delete(label);render();},'row');
-    row.append(E('b',label),E('small',filter===3?rows.length+' 条':rows.filter(p=>p.active).length+' 篇'));
-    row.setAttribute('aria-expanded',show);group.append(row);
-    const schedule=Deck.conference(rows[0],conferenceZone);
-    const journal=['IEEE','Elsevier'].includes(rows[0].source);
-    if(journal){
-      const name=row.querySelector('b');
-      name.title=label;
-      const short=rows[0].number||'待分配稿号';
-      name.replaceChildren(E('span',label,'journal-full'),E('span',show?rows[0].source:short,'journal-brief'));
-    }
-    if(compact){
-      const counts=rows.filter(p=>p.active);
-      const summary=filter===3?rows.length+' 条历史':'待定 '+counts.filter(p=>p.status==='pending').length+' · 录用 '+counts.filter(p=>p.status==='accepted').length;
-      row.querySelector('small').textContent=summary;
-      $('list').append(group);
+      if(compact){compact=false;folded=new Set(keys)}
+      open?folded.add(key):folded.delete(key);render();
+    },source?'row source-toggle':'row venue-toggle');
+    const active=rows.filter(p=>p.active);
+    let summary=filter===3?rows.length+' 条':active.length+' 篇';
+    if(compact)summary=filter===3?rows.length+' 条历史':'待定 '+active.filter(p=>p.status==='pending').length+' · 录用 '+active.filter(p=>p.status==='accepted').length;
+    const name=E('b',title);
+    if(source&&source!==title)name.append(E('span',source,'source-name'));
+    row.setAttribute('aria-expanded',open);
+    row.append(name,E('small',summary));
+    group.append(row);
+    window.desktopUI?.section(group,row,rows,source,open);
+    return {row,open};
+  }
+  for(const source of Deck.sources){
+    const bucket=bySource.get(source);
+    if(!bucket)continue;
+    const section=E('section','','group source-section');
+    section.dataset.source=source;
+    const title=source==='OpenReview'?'会议投稿':source==='其他'?source:'期刊投稿';
+    const {open}=disclosure(section,source,title,bucket.rows,source);
+    $('list').append(section);
+    if(!open)continue;
+    if(!bucket.venues.size){
+      // The input list is reversed for the conference view. Restore dashboard
+      // order for tied or absent journal dates, including historical records.
+      const ordered=bucket.rows.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date) ||
+         (a.portalOrder??Number.MAX_SAFE_INTEGER)-(b.portalOrder??Number.MAX_SAFE_INTEGER));
+      for(const p of ordered)appendPaper(section,p,true);
       continue;
     }
-    if(schedule){
-      row.classList.add('scheduled');
-      const info=E('details','','conference-dates'),head=E('summary');
-      const line=(r,n)=>'Rebuttal '+r+' | Notification '+n;
-      const full=line(schedule.rebuttal,schedule.notification);
-      const range=schedule.rebuttal.slice(5).replace(' → ','→');
-      const dates=schedule.notification.slice(5).split(' – ');
-      const notice=dates.length===2?dates[0].slice(0,5)+'–'+dates[1].slice(dates[0].slice(0,3)===dates[1].slice(0,3)?3:0,5):dates[0];
-      head.title=full;
-      head.setAttribute('aria-label',full);
-      head.append(E('span',full,'date-full'),E('span',line(range,notice).replace(/\b0(?=\d\/)/g,''),'date-short'));
-      info.append(head,E('p',full,'date-detail'),E('p',schedule.note));
-      row.querySelector('b').append(E('small',schedule.zone));
-      group.append(info);
-    }
-    if(show)for(const p of rows.sort((a,b)=>Number(b.active)-Number(a.active)||b.date.localeCompare(a.date))){
-      const b=button('',()=>edit(records.find(x=>x.id===p.id)),'paper'+(p.active?'':' old'));
-      const line=E('div','','item-head');
-      for(const role of p.authorRoles)line.append(roleDot(role));
-      line.append(E('strong',p.title),E('span',!p.active&&['pending','accepted'].includes(p.status)?'旧稿':Deck.states[p.status],p.status));
-      const meta=E('small');
-      const number=p.number||(journal?'待分配稿号':'');
-      const score=p.source==='OpenReview' && /^OA\s/.test(p.score)
-        ? ['Overall Assessment',p.score.slice(3)] : ['评分',p.score];
-      for(const part of [number,p.detail,p.rating&&['Average Rating',Deck.points(p,p.rating)],p.assessment&&['Overall Assessment',Deck.points(p,p.assessment)],!p.rating&&!p.assessment&&p.score&&score,p.date,p.authorRoles.join('、')].filter(Boolean)){
-        if(meta.childNodes.length)meta.append(' · ');
-        if(Array.isArray(part))meta.append(E('span',part[0],'score-label'),' '+part[1]);
-        else meta.append(part);
+    for(const [venue,rows] of bucket.venues){
+      const group=E('div','','group venue-group');
+      section.append(group);
+      const label=venue.replace(/^ACM WWW (\d{4}) Conference Long Papers$/i,'WWW $1 · 长文')
+        .replace(/^CVPR (\d{4}) Conference$/i,'CVPR $1')
+        .replace(/^KDD (\d{4}) Research Track Cycle (\d+)$/i,'KDD $1 · R$2');
+      const {row,open:show}=disclosure(group,source+'|'+venue,label,rows);
+      const schedule=Deck.conference(rows[0],conferenceZone);
+      if(schedule){
+        row.classList.add('scheduled');
+        const info=E('details','','conference-dates'),head=E('summary');
+        const line=(r,n)=>'Rebuttal '+r+' | Notification '+n;
+        const full=line(schedule.rebuttal,schedule.notification);
+        const range=schedule.rebuttal.slice(5).replace(' → ','→');
+        const dates=schedule.notification.slice(5).split(' – ');
+        const notice=dates.length===2?dates[0].slice(0,5)+'–'+dates[1].slice(dates[0].slice(0,3)===dates[1].slice(0,3)?3:0,5):dates[0];
+        head.title=full;
+        head.setAttribute('aria-label',full);
+        head.append(E('span',full,'date-full'),E('span',line(range,notice).replace(/\b0(?=\d\/)/g,''),'date-short'));
+        info.append(head,E('p',full,'date-detail'),E('p',schedule.note));
+        row.querySelector('b').append(E('small',schedule.zone));
+        group.append(info);
       }
-      b.append(line,meta);
-      if(p.note)b.append(E('small',p.note));group.append(b);
+      if(show)for(const p of rows.sort((a,b)=>Number(b.active)-Number(a.active)||b.date.localeCompare(a.date)))appendPaper(group,p,false);
     }
-    $('list').append(group);
   }
-  const allOpen=[...groups.keys()].every(k=>!folded.has(k));
-  $('expand').hidden=compact||!groups.size;$('expand').textContent=allOpen?'全部收起':'全部展开';
-  $('expand').onclick=()=>{folded=allOpen?new Set(groups.keys()):new Set();render();};
+  window.desktopUI?.summary(compact);
+  const allOpen=[...keys].every(k=>!folded.has(k));
+  $('expand').hidden=compact||!keys.size;$('expand').textContent=allOpen?'全部收起':'全部展开';
+  $('expand').onclick=()=>{for(const key of keys)allOpen?folded.add(key):folded.delete(key);render();};
+}
+function appendPaper(group,p,journal){
+  const b=button('',()=>edit(records.find(x=>x.id===p.id)),'paper'+(p.active?'':' old'));
+  const line=E('div','','item-head');
+  for(const role of p.authorRoles){
+    const dot=roleDot(role);
+    dot.setAttribute('role','img');
+    dot.setAttribute('aria-label',role);
+    line.append(dot);
+  }
+  line.append(E('strong',p.title));
+  const number=p.number||(journal?'待分配稿号':'');
+  const previous=!p.active && ['pending','accepted'].includes(p.status);
+  const state=previous?'旧稿':journal && p.detail?p.detail:Deck.states[p.status];
+  const top=E('div','','paper-summary');
+  top.append(E('span',[number,p.date].filter(Boolean).join(' · '),'paper-ref'),
+    E('span',state,'paper-state '+(previous?'historical':p.status)));
+  if(journal){
+    const ref=top.firstElementChild;
+    const full=p.venue, short=Deck.journalLabel(p).replace(/^IEEE /,'');
+    const badge=E('span','','journal-tag');
+    badge.title=full;
+    badge.append(E('span',full,'journal-full'),E('span',short,'journal-brief'));
+    ref.prepend(badge,' ');
+  }
+  b.append(top,line);
+  const scores=E('div','','paper-scores');
+  const metric=(label,value,kind)=>{
+    if(!value)return;
+    const item=E('span','','metric '+kind);
+    item.append(E('span',label,'score-label'),E('b',value,'score-value'));
+    scores.append(item);
+  };
+  metric('Average Rating',Deck.points(p,p.rating),'rating');
+  metric('Overall Assessment',Deck.points(p,p.assessment,true),'assessment');
+  if(!p.rating && !p.assessment && p.score){
+    const oa=p.source==='OpenReview' && /^OA\s/.test(p.score);
+    metric(oa?'Overall Assessment':'评分',Deck.points(p,oa?p.score.slice(3):p.score,oa),oa?'assessment':'rating');
+  }
+  if(scores.childElementCount)b.append(scores);
+  const detail=p.detail!==state && p.detail;
+  if(detail)b.append(E('small',detail));
+  if(p.note)b.append(E('small',p.note));group.append(b);
+  window.desktopUI?.paper(group,b,p,journal);
 }
 const hasDraft=()=>Boolean(!$('author-start').hidden && $('author-start').elements.author.value);
 function feedback(){
   if(web){show('反馈','feedback-form');return;}
   location.href=bridge+'feedback';
 }
+// Only retain board-to-number changes during this editor's lifetime.
+const draftIDs=new Map();
+const liveID=id=>draftIDs.get(id)||id;
 function show(title,id){
+  draftIDs.clear();
   $('modal-title').textContent=title;$('error').textContent='';
   $('view').replaceChildren(...(id?[$(id).content.cloneNode(true)]:[]));
   modal.showModal();modal.scrollTop=0;
@@ -159,24 +221,43 @@ function edit(p){
   const f=$('form');
   if(p?.role===Deck.legacyRole)f.elements.role.add(new Option(Deck.legacyRole,Deck.legacyRole));
   if(p)for(const el of f.elements)if(el.name)el.value=p[el.name]||'';
+  if(p){
+    f.dataset.paperId=p.id;
+    const score=p.score||p.rating||'';
+    f.elements.score.value=score.startsWith('OA ')?'OA '+Deck.points(p,score.slice(3),true):Deck.points(p,score);
+  }
   const byline=(p?.authors||[]).join('\n').trim();
   f.elements.authorList.value=byline;
+  // A refresh may finish while the editor is open. Only apply fields the user changed.
+  const initial=new FormData(f);
+  const current=()=>{
+    const item=p && records.find(r=>r.id===f.dataset.paperId);
+    if(p&&!item)throw Error('这篇稿件已变更，请关闭后重新打开。');
+    return item;
+  };
   $('remove').hidden=!p;
   $('remove').onclick=attempt(()=>{
-    if(confirm('从本机删除这条记录？')){save(records.filter(r=>r.id!==p.id));done('已删除本机记录');}
+    if(confirm('从本机删除这条记录？')){const id=current().id;save(records.filter(r=>r.id!==id));done('已删除本机记录');}
   });
   f.onsubmit=attempt(()=>{
+    const live=current();
     const row=Object.fromEntries(new FormData(f));
+    if(live)for(const name of Object.keys(row)){
+      if(name!=='authorList' && row[name]===initial.get(name))delete row[name];
+    }
     if(row.authorList.trim()!==byline){
       row.authors=row.authorList.split(/\r?\n/).map(n=>n.trim()).filter(Boolean);
       if(row.authors.length>300 || row.authors.some(n=>n.length>120))throw Error('最多 300 位作者，每个姓名最多 120 字');
       row.partial=false;
     }
-    if(p && row.score!==p.score){row.rating=row.score;row.assessment="";}
-    const next=Deck.clean({...p,...row,detail:p && p.status===row.status?p.detail:'',id:p?p.id:'manual-'+Date.now()});
-    if(p && row.role!==p.role && [p.role,row.role].includes(Deck.roles[2]))delete next.correspondenceOverride;
-    if(!p){roleFilter='';normalFolds=undefined;filter=0;$('search').value='';folded.clear();}
-    save(Deck.merge(records,[next]));done('已保存到本机');
+    if(live && row.score!==undefined){
+      if(live.source==='OpenReview' && row.score.startsWith('OA '))row.assessment=row.score.slice(3);
+      else {row.rating=row.score;if(live.score.startsWith('OA '))row.assessment='';}
+    }
+    const next=Deck.clean({...live,...row,detail:live && (!row.status||live.status===row.status)?live.detail:'',
+      id:live?live.id:'manual-'+Date.now()});
+    if(live && row.role!==undefined && [live.role,row.role].includes(Deck.roles[2]))delete next.correspondenceOverride;
+    save(Deck.merge(records,[next]),author,conferenceZone,!p);done('已保存到本机');
   });
 }
 $('more').onclick=()=>{
@@ -227,23 +308,34 @@ $('more').onclick=()=>{
     });
     f.querySelector('button[type=submit]').before(box);
   }
-  f.onsubmit=attempt(()=>{saveAuthor(f,Deck.applyTransfers(records,[...edits.values()]));done('设置已保存，投稿统计已更新');});
+  f.onsubmit=attempt(()=>{
+    const changes=[...edits.values()].map(edit=>({...edit,ids:edit.ids.map(liveID)}));
+    saveAuthor(f,Deck.applyTransfers(records,changes));
+    done('设置已保存，投稿统计已更新');
+  });
   $('export').onclick=()=>{
-    const t=$('transfer');t.value=JSON.stringify({version:1,author,conferenceZone,papers:records});t.focus();t.select();
+    const t=$('transfer');
+    const papers=records.map(({ieeeBoard,...paper})=>paper);
+    t.value=JSON.stringify({version:1,author,conferenceZone,papers});t.focus();t.select();
   };
   $('import').onclick=attempt(()=>{
     let data;
     try{data=JSON.parse($('transfer').value);}catch{throw Error('请输入有效的 JSON 备份。');}
-    if(data?.version!==1)throw Error('仅支持 PaperDeck 便携版备份。');
-    const next=Deck.merge(records,data.papers);
+    const {papers:next,skipped}=Deck.mergeBackup(records,data);
     if(records.length && !confirm('合并备份？相同编号的本机记录将由备份覆盖。'))return;
-    save(next,author||String(data.author||'').slice(0,260),records.length?conferenceZone:Deck.zoneID(data.conferenceZone));done('已导入 '+data.papers.length+' 条记录');
+    save(next,author||String(data.author||'').slice(0,260),records.length?conferenceZone:Deck.zoneID(data.conferenceZone),!records.length);
+    done('已导入 '+(data.papers.length-skipped)+' 条记录'+(skipped?'，跳过 '+skipped+' 条已分配稿号的旧记录':''));
   });
-  $('clear').onclick=attempt(()=>{if(confirm('清空本机全部论文与备注？此操作无法撤销。')){save([]);done('本机论文记录已清空');}});
-  $('about').textContent='PaperDeck 1.2.14 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('clear').onclick=attempt(()=>{
+    if(!confirm('清空本机全部论文与备注？此操作无法撤销。'))return;
+    save([],author,conferenceZone,true);
+    window.dispatchEvent(new Event('paperdeck-cleared'));
+    done('本机论文记录已清空');
+  });
+  $('about').textContent='PaperDeck 1.2.15 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
-modal.onclose=()=>$('view').replaceChildren();
+modal.onclose=()=>{if(!modal.open){draftIDs.clear();$('view').replaceChildren()}};
 $('add').onclick=$('begin').onclick=()=>edit();
 $('search').oninput=render;
 function saveAuthor(form,next=records){
@@ -271,15 +363,24 @@ function connect(i){
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
   show('追踪 Elsevier 稿件');
+  trackerForm($('view'),()=>modal.close());
+}
+function trackerForm(container,finish){
   const input=E('input');input.type='url';input.placeholder='https://track.authorhub.elsevier.com/?uuid=…';
   const label=E('label','粘贴邮件中的 Track your submission 链接');label.append(input);
-  $('view').append(label,button('打开官方页面',attempt(()=>{
+  const error=E('p');error.setAttribute('role','alert');error.hidden=true;
+  input.oninput=()=>{error.hidden=true;input.removeAttribute('aria-invalid')};
+  container.append(label,button('打开官方页面',()=>{
     let url;try{url=new URL(input.value);}catch{}
     const uuid=url?.searchParams.get('uuid')||'';
-    if(url?.origin!=='https://track.authorhub.elsevier.com'||!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid))
-      throw Error('请检查链接，需包含有效的 uuid。');
-    modal.close();location.href=bridge+'elsevier/'+uuid;
-  }),'primary wide'));
+    if(url?.origin!=='https://track.authorhub.elsevier.com'||!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid)){
+      error.textContent='请检查 Elsevier 追踪链接，需包含有效的 uuid。';
+      error.hidden=false;input.setAttribute('aria-invalid','true');
+      error.scrollIntoView({block:'nearest'});
+      return;
+    }
+    finish();location.href=bridge+'elsevier/'+uuid;
+  },'primary wide'),error);
 }
 Deck.sources.slice(0,3).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
@@ -290,11 +391,19 @@ window.receivePapers=payload=>{
   try{
     const data=JSON.parse(payload);
     if(data.error){notice(data.error);return;}
-    save(Deck.merge(records,data.rows,true));
+    const form=$('form'),editedId=form?.dataset.paperId;
+    const keepScroll=document.querySelector('.scroll-summary.is-pinned');
+    const assigned=new Map();
+    const next=Deck.merge(records,data.rows,true,assigned);
+    save(next);
+    if(modal.open){
+      for(const [oldID,newID] of assigned)draftIDs.set(oldID,newID);
+      if(editedId)form.dataset.paperId=liveID(editedId);
+    }
     notice('已读取 '+data.rows.length+' 条投稿 · '+new Date().toLocaleTimeString()+'。未返回的本机记录已保留。');
-    window.scrollTo(0,0);
+    if(!keepScroll)window.scrollTo(0,0);
     return true;
-  }catch{notice('导入失败，请检查投稿页面和本机存储空间。');return false;}
+  }catch(error){notice(error instanceof RangeError?error.message:'导入失败，请检查投稿页面和本机存储空间。');return false;}
 };
 $('empty-copy').textContent=web?'手动记录投稿进度，或在右上角「···」导入备份。':'在下方连接投稿平台，也可以手动添加。';
 $('foot').textContent=web?'网页 App · 手动记录，不会读取平台账号。数据仅在本机，清理网站数据前请先备份。':'在官方页面登录后点「读取投稿」。本机保留会话，可在官网退出账号。';
@@ -369,9 +478,10 @@ function showCorrespondence(){
   $('paper-cancel').onclick=()=>sheet.close();
   $('paper-save').onclick=()=>{
     try{
+      const current=new Map([...draft].map(([id,override])=>[liveID(id),override]));
       save(records.map(p=>{
-        if(!draft.has(p.id))return p;
-        const next={...p}, override=draft.get(p.id);
+        if(!current.has(p.id))return p;
+        const next={...p}, override=current.get(p.id);
         if(override===undefined)delete next.correspondenceOverride;
         else next.correspondenceOverride=override;
         return next;
