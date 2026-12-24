@@ -108,7 +108,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var initiallyRemembered=true
     private var saving=false
     private var finished=false
-    private var changeRequested=false
     private let remember=NSButton(checkboxWithTitle:"用 App 密码加密保存账号",target:nil,action:nil)
     private let changeButton=NSButton(title:"修改密码",target:nil,action:nil)
     private let storageHint=NSTextField(labelWithString:"")
@@ -116,7 +115,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let cancel=NSButton(title:"取消",target:nil,action:nil)
     private var dirty:Bool {
         selectedZone != initialZone || author.stringValue != initialName || rows.contains { $0.changed } ||
-        (remember.state == .on) != initiallyRemembered || changeRequested
+        (remember.state == .on) != initiallyRemembered
     }
     private init(_ review:PaperStore,_ ieee:IEEEStore) { self.review=review; self.ieee=ieee; super.init() }
 
@@ -138,7 +137,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @objc private func editAccounts(){
         guard locked,!saving,!finished,panel.attachedSheet==nil else {return}
         panel.makeFirstResponder(nil)
-        guard let text=Self.prompt(new:false) else {return}
+        guard let text=Self.prompt(.unlock) else {return}
         setBusy(true)
         let file=AccountVault.location
         Task { @MainActor in
@@ -178,21 +177,31 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.center()
     }
 
-    private static func prompt(new:Bool) -> String? {
+    private enum PasswordAction { case unlock, setup, change }
+
+    private static func prompt(_ action:PasswordAction) -> String? {
+        let new = action != .unlock
+        let changing = action == .change
         let alert=NSAlert()
         alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "查看或修改投稿账号"
         alert.informativeText=new ? "至少 \(AccountVault.minimumPasswordLength) 个字符，建议使用更长的独立密码。请妥善保管，忘记后无法恢复已加密的账号。" :
             "请输入 PaperDeck 的 App 密码。关闭首选项后，账号会重新锁定。"
+        if changing {
+            alert.messageText="修改 PaperDeck 的 App 密码"
+            alert.informativeText="新密码至少 \(AccountVault.minimumPasswordLength) 个字符。保存后立即生效，其他未保存的设置不受影响。"
+        }
         let area=NSView(frame:NSRect(x:0,y:0,width:315,height:new ? 62 : 26))
         let first=SecretField(frame:NSRect(x:0,y:new ? 34 : 0,width:315,height:26))
         let again=SecretField(frame:NSRect(x:0,y:0,width:315,height:26))
-        first.placeholderString="PaperDeck 的 App 密码"
-        again.placeholderString="再次输入 App 密码"
+        first.placeholderString=changing ? "新 App 密码" : "PaperDeck 的 App 密码"
+        again.placeholderString=changing ? "再次输入新 App 密码" : "再次输入 App 密码"
+        first.setAccessibilityLabel(first.placeholderString)
+        again.setAccessibilityLabel(again.placeholderString)
         area.addSubview(first)
         if new { area.addSubview(again);first.nextKeyView=again }
         defer { first.stringValue="";again.stringValue="" }
         alert.accessoryView=area
-        alert.addButton(withTitle:new ? "确认" : "解锁")
+        alert.addButton(withTitle:changing ? "保存新密码" : new ? "确认" : "解锁")
         alert.addButton(withTitle:"取消")
         alert.window.initialFirstResponder=first
         while alert.runModal() == .alertFirstButtonReturn {
@@ -220,7 +229,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         remember.action=#selector(mark)
         changeButton.frame=NSRect(x:307,y:27,width:104,height:28)
         changeButton.target=self
-        changeButton.action=#selector(toggleChange)
+        changeButton.action=#selector(changePassword)
         storageHint.frame=NSRect(x:2,y:6,width:405,height:19)
         storageHint.font = .systemFont(ofSize:11)
         storageHint.textColor = .secondaryLabelColor
@@ -353,10 +362,34 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if Self.current === self { Self.current=nil }
     }
     func controlTextDidChange(_ obj:Notification) { mark() }
-    @objc private func toggleChange() {
-        guard !saving else { return }
-        changeRequested.toggle()
-        mark()
+    @objc private func changePassword() {
+        guard let old=vault, !locked, !saving, !finished, remember.state == .on,
+              panel.attachedSheet == nil else { return }
+        panel.makeFirstResponder(nil)
+        rows.forEach { $0.password.conceal() }
+        guard let password=Self.prompt(.change) else { return }
+
+        // A password change only re-encrypts the saved accounts. Never commit
+        // pending edits, deletions or refresh choices from the preference form.
+        let stored=AccountVault.Accounts(review:rows[0].original,ieee:rows[1].original)
+        setBusy(true)
+        hint.textColor = .secondaryLabelColor
+        hint.stringValue="正在修改 App 密码…"
+        Task { @MainActor in
+            do {
+                vault=try await Task.detached(priority:.userInitiated) {
+                    try AccountVault.create(password,at:old.file,replacing:old).saving(stored)
+                }.value
+                setBusy(false)
+                hint.textColor = dirty ? .systemOrange : .systemGreen
+                hint.stringValue = dirty ? "App 密码已修改 · 其他修改未保存" : "App 密码已修改"
+            } catch {
+                setBusy(false)
+                hint.textColor = .systemRed
+                hint.stringValue="App 密码未修改"
+                NSAlert(error:error).runModal()
+            }
+        }
     }
     @objc private func mark() {
         guard !saving else { return }
@@ -364,7 +397,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         intro.stringValue="按论文署名识别你的作者身份"
         guidance.stringValue="仅复用网页登录状态。过期后请点 ↗ 在官网手动登录。"
         if remember.state == .off {
-            changeRequested=false
             for row in rows {
                 row.password.conceal()
                 row.user.isEnabled=false
@@ -373,7 +405,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             }
         }
         changeButton.isHidden=vault == nil || remember.state == .off
-        changeButton.title=changeRequested ? "取消修改" : "修改密码"
         storageHint.stringValue=remember.state == .on ?
             "保存在这台 Mac。查看或修改账号时才需 App 密码。" :
             "不保存账号或密码。可直接使用官网会话。"
@@ -438,7 +469,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 return
             }
             if locked || (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
-                !changeRequested && (remember.state == .on) == initiallyRemembered {
+                (remember.state == .on) == initiallyRemembered {
                 setBusy(true)
                 saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)
                 return
@@ -457,9 +488,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 ask.addButton(withTitle:"确认")
                 guard ask.runModal() == .alertSecondButtonReturn else { return }
             }
-            let rekey=keep && (old == nil || changeRequested)
-            let password=rekey ? Self.prompt(new:true) : nil
-            guard !rekey || password != nil else { return }
+            let setup=keep && old == nil
+            let password=setup ? Self.prompt(.setup) : nil
+            guard !setup || password != nil else { return }
             guard !review.refreshing && !ieee.refreshing else {
                 hint.stringValue="同步中，稍后可保存。内容已保留。"
                 hint.toolTip=hint.stringValue
@@ -468,7 +499,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             setBusy(true)
             hint.textColor = .secondaryLabelColor
             hint.stringValue=keep ? "正在加密保存…" : "正在应用设置…"
-            let needsWrite=rekey || zip(rows,edits).contains { $0.original != $1 }
+            let needsWrite=setup || zip(rows,edits).contains { $0.original != $1 }
             let file=AccountVault.location
             Task { @MainActor in
                 do {

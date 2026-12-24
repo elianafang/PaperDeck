@@ -20,3 +20,4 @@ PY
 swiftc -module-cache-path "$d/modules" -D LOCAL_WIDGET ConferenceSchedule.swift SubmissionRefresh.swift PortalLogin.swift Editing.swift "$d"/{offline,prefs}.swift ../tools/verify-preferences.swift -o "$d/uitest"
 "$d/uitest" "$d"
 "$d/uitest" "$d" --restart
+"$d/uitest" "$d" --check-password-change

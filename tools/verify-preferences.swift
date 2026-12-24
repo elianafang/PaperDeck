@@ -50,6 +50,18 @@ import AppKit
         let first=AccountSecret(account:"fixture one",password:"A-Example-1")
         let second=AccountSecret(account:"fixture two",password:"B-Example-2")
         let updated=AccountSecret(account:first.account,password:"A-Example-3")
+        let replacement="A9b!"
+        if CommandLine.arguments.contains("--check-password-change") {
+            defer { defaults.removePersistentDomain(forName:suite) }
+            guard let (_,stored) = try? AccountVault.unlock(replacement,at:AccountVault.location),
+                  stored.review == updated, stored.ieee == second,
+                  (try? AccountVault.unlock(testKey,at:AccountVault.location)) == nil
+                  else { fatalError("App password change did not survive process restart") }
+            print("PASS fresh process accepts only the new password and preserves both accounts")
+            return
+        }
+        var pressingSubmit=false
+        var beforeChange:Data?
         var phase=0, prompts=0, ticks=0, done=false
         let finish={ (status:Int32, reason:String) in
             print(reason)
@@ -58,7 +70,7 @@ import AppKit
         }
         func descendants(_ view:NSView)->[NSView] { [view]+view.subviews.flatMap{descendants($0)} }
         func drive(){
-            if done {return}
+            if done || pressingSubmit {return}
             if let sheet=NSApp.windows.first(where:{$0.title=="自定义通讯规则" && $0.isVisible}) {
                 guard [10,12,14].contains(phase),sheet.sheetParent != nil else{return}
                 let boxes=descendants(sheet.contentView!).compactMap{$0 as? NSButton}
@@ -74,14 +86,36 @@ import AppKit
             if let modal=NSApp.modalWindow {
                 let children=descendants(modal.contentView!)
                 let keys=children.compactMap{$0 as? SecretField}
-                if keys.count != (phase==2 ? 2:1) || ![2,41,42,43,21].contains(phase) {finish(2,"Unexpected prompt");return}
+                if [50,52,53,54].contains(phase) {
+                    guard keys.count==2,
+                          let first=keys.first(where:{$0.placeholderString=="新 App 密码"}),
+                          let confirm=keys.first(where:{$0.placeholderString=="再次输入新 App 密码"}),
+                          let submit=children.compactMap({$0 as? NSButton}).first(where:{$0.title=="保存新密码"}),
+                          first.isEnabled && confirm.isEnabled && !first.isHidden && !confirm.isHidden,
+                          (try? Data(contentsOf:AccountVault.location))==beforeChange
+                    else {finish(2,"Missing password fields or premature write");return}
+                    if phase==50 {
+                        first.stringValue="discard"
+                        phase=51
+                        NSApp.stopModal(withCode:.alertSecondButtonReturn)
+                    } else {
+                        first.stringValue=phase==52 ? "abc":replacement
+                        confirm.stringValue=phase==53 ? "mismatch":first.stringValue
+                        phase+=1
+                        pressingSubmit=true
+                        submit.performClick(nil)
+                        pressingSubmit=false
+                    }
+                    return
+                }
+                if keys.count != (phase==2 ? 2:1) || ![2,41,42,43,21,57].contains(phase) {finish(2,"Unexpected prompt at phase \(phase), secure fields \(keys.count)");return}
                 if phase==41 {
                     phase=42
                     NSApp.stopModal(withCode:.alertSecondButtonReturn)
                     return
                 }
                 prompts+=1
-                for key in keys {key.stringValue=testKey}
+                for key in keys {key.stringValue=phase==57 ? replacement:testKey}
                 NSApp.stopModal(withCode:.alertFirstButtonReturn)
                 return
             }
@@ -115,6 +149,11 @@ import AppKit
             let locked=buttons.first{$0.title=="查看或修改账号…" && !$0.isHidden}
             if let entry=locked {
                 guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil else{finish(2,"Rendered protected fields");return}
+                if phase==56 {
+                    guard entry.isEnabled else{return}
+                    phase=57;entry.performClick(nil);return
+                }
+                if phase==57 {return}
                 if phase==4 || phase==42 || (restart && phase==1) {
                     guard entry.isEnabled else{return}
                     if phase==4 {phase=41} else if phase==42 {phase=43} else {phase=21}
@@ -132,7 +171,8 @@ import AppKit
             }
             if phase==18 {
                 guard locked != nil,zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
-                done=true;finish(0,"PASS no prompt on restart, no login credentials, normal settings, timezone-only save, re-open and no extra account requests");return
+                print("PASS no prompt on restart, normal settings, timezone-only save and no extra account requests")
+                phase=56;return
             }
             if phase==2 || phase==5 || phase==9 {
                 if buttons.contains(where:{$0.title=="保存中…"}) {ticks+=1;return}
@@ -155,7 +195,37 @@ import AppKit
                   let x=field("IEEE 账号"),let y=field("IEEE 密码") else{return}
             if restart && phase==1 {
                 guard u.stringValue==updated.account && p.stringValue==updated.password && x.stringValue==second.account && y.stringValue==second.password && prompts==1 else {finish(2,"unlock mismatch");return}
+                beforeChange=try? Data(contentsOf:AccountVault.location)
+                guard beforeChange != nil else {finish(2,"Missing test vault");return}
+                author.stringValue="Not saved"
+                guard let change=buttons.first(where:{$0.title=="修改密码" && !$0.isHidden && $0.isEnabled}) else {finish(2,"Missing change button");return}
+                phase=50;change.performClick(nil)
+                if phase==50 {finish(2,"Clicking change password did not immediately show the password dialog")}
+                return
+            }
+            if phase==51 {
+                guard (try? Data(contentsOf:AccountVault.location))==beforeChange,author.stringValue=="Not saved",
+                      let change=buttons.first(where:{$0.title=="修改密码"}) else{finish(2,"Cancel lost edits or changed vault");return}
+                p.stringValue="unsaved login draft"
+                phase=52;change.performClick(nil);return
+            }
+            if phase==55 {
+                guard save.isEnabled else {ticks+=1;return}
+                guard let (_,stored)=try? AccountVault.unlock(replacement,at:AccountVault.location),
+                    (try? AccountVault.unlock(testKey,at:AccountVault.location))==nil,
+                    stored.review==updated,stored.ieee==second,p.stringValue=="unsaved login draft",
+                    author.stringValue=="Not saved",a.requests==1,b.requests==1,
+                    children.compactMap({$0 as? NSTextField}).contains(where:{$0.stringValue.contains("App 密码已修改")})
+                    else{finish(2,"Password change did not preserve the two accounts and drafts");return}
+                p.stringValue=updated.password
+                author.stringValue="Example Name"
+                print("PASS immediate password dialog, cancel, minimum length, mismatch, new key, old key rejected and drafts preserved")
                 phase=10;rule.performClick(nil);return
+            }
+            if phase==57 {
+                guard prompts==2,u.stringValue==updated.account,p.stringValue==updated.password,
+                      x.stringValue==second.account,y.stringValue==second.password else{finish(2,"New password did not reopen saved accounts");return}
+                done=true;finish(0,"PASS reopened both saved accounts using the new App password");return
             }
             if phase==11 || phase==13 {phase+=1;rule.performClick(nil);return}
             if phase==15 {
