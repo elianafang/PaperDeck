@@ -22,7 +22,7 @@ class Process:IDisposable{
             Console.WriteLine("Verified live archive and requested update helper");
         }else{
             var version=AssemblyName.GetAssemblyName(info.FileName).Version;
-            if(version!=new Version(1,2,14,0))throw new Exception("Wrong installed assembly: "+version);
+            if(version!=Version.Parse("1.2.15.0"))throw new Exception("Wrong installed assembly: "+version);
             Console.WriteLine("Installed Windows files v"+version+" and requested restart");
             File.WriteAllText(Path.Combine(info.WorkingDirectory,"restart-args"),info.Arguments);
         }
