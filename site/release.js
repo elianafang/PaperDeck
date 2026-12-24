@@ -1,1 +1,1 @@
-const release = {"version": "1.2.16", "build": 26, "sha256": "8cf1fb00f859a14f0e4c7b3d440add48bf0a0aab89d93b20bc841037538ca74a", "bytes": 2527193};
+const release = {"version": "1.2.17", "build": 27, "sha256": "8fb64decf534eabc0a77be691700fd916963a4fffb75e4d1428507e073ceca40", "bytes": 2556593};

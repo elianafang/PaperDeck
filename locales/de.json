@@ -30,8 +30,8 @@
     "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten. Windows und Android können Sie nach Sitzungsende erneut anmelden. Bestätigen Sie zusätzliche Prüfungen auf der offiziellen Website. Android aktualisiert im Vordergrund.",
     "macOpen": "PaperDeck einmal im Ordner Programme öffnen. Wenn macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Öffnen Sie dann Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit. Bei normalem Start entfällt dieser Schritt.",
     "extension": "Nein. Seit Mac-Version 1.2.0 nutzt die App getrennte Sitzungen für OpenReview und IEEE. Alte Erweiterungen können Sie entfernen.",
-    "macLogin": "Klicken Sie auf dem Mac zur Anmeldung auf ↗. Die Sitzung wird zum Aktualisieren verwendet. Melden Sie sich nach Ablauf über ↗ erneut an.",
-    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Beim Aktualisieren werden keine gespeicherten Passwörter gesendet. Um das App-Passwort zu ändern, entsperre deine Konten in den Einstellungen und wähle „Passwort ändern“. Gib das neue Passwort zweimal ein und speichere es. Es gilt sofort.",
+    "macLogin": "Entsperre deine Konten in den Einstellungen. Aktiviere die automatische Anmeldung per Schlüsselbund und die Aktualisierung beim Start für die gewünschten Plattformen und speichere die Auswahl. Läuft die Sitzung ab, versucht PaperDeck auf dem entsperrten Mac eine erneute Anmeldung. Zusätzliche Bestätigungen erfolgen über ↗.",
+    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Der lokale Schlüsselbund schützt einen separaten Schlüssel für die optionale Anmeldung. Um das App-Passwort zu ändern, entsperre deine Konten in den Einstellungen und wähle „Passwort ändern“. Gib das neue Passwort zweimal ein und speichere es. Es gilt sofort.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
@@ -129,7 +129,7 @@
   "macA": {
     "unzip": "ZIP-Datei entpacken, PaperDeck.app in den Ordner Programme ziehen und öffnen.",
     "gate": "Falls macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Nur bei Vertrauen in Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit auf „Dennoch öffnen“ und dann auf „Öffnen“ klicken.",
-    "login": "Speichern Sie Ihren Namen in den Einstellungen. Klicken Sie auf dem Mac zur Anmeldung auf ↗. Die Sitzung wird zum Aktualisieren verwendet. Melden Sie sich nach Ablauf über ↗ erneut an.",
+    "login": "Speichere deinen Namen in den Einstellungen. Entsperre deine Konten in den Einstellungen. Aktiviere die automatische Anmeldung per Schlüsselbund und die Aktualisierung beim Start für die gewünschten Plattformen und speichere die Auswahl. Läuft die Sitzung ab, versucht PaperDeck auf dem entsperrten Mac eine erneute Anmeldung. Zusätzliche Bestätigungen erfolgen über ↗.",
     "refresh": "Oben rechts aktualisieren. Eine Konferenz oder Zeitschrift öffnen, um Bewertungen und Entscheidungen zu sehen."
   },
   "win": {

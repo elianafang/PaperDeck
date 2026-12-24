@@ -24,15 +24,15 @@
 
 ## Download
 
-[**v1.2.16**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.16) fixes the Mac app password dialog. After unlocking your accounts in Preferences, click **Change Password** to enter and confirm a new password. Saving it leaves other edits pending. [All releases](https://github.com/elianafang/PaperDeck/releases).
+[**v1.2.17**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.17) adds optional Keychain auto sign-in on Mac. Existing sessions are reused first. [All releases](https://github.com/elianafang/PaperDeck/releases).
 
 | System | Package | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
 
 **In development · no public install yet**
 
@@ -42,7 +42,7 @@
 ## Quick start
 
 1. **Enter your publishing name.** On Mac, click the menu bar cat and open Preferences (首选项). On Windows and Android, use **··· → Settings and backup** (设置与备份). Separate name variants with commas, for example `Lin Chen, Chen Lin`.
-2. **Connect the sources you use.** On Mac, use ↗ to sign in on the official site. On Windows and Android, open ⋯ and choose a platform under automatic sign-in and refresh. You can track journals without connecting a conference account.
+2. **Connect the sources you use.** On Mac, select Keychain Auto Sign-In (钥匙串自动登录) and Refresh at Launch (启动刷新) for the accounts you want to use, then save. For manual sign-in, click ↗. On Windows and Android, open ⋯ and choose a platform under automatic sign-in and refresh. You can track journals without connecting a conference account.
 3. **Select ↻ to refresh.** Expand a venue to see individual papers. Each source reports its own refresh result. Check its timestamp to see how recent the data is.
 
 | Source | How to connect | What to look for |
@@ -80,9 +80,9 @@ Suppose a conference declines your paper and you send it to a journal. PaperDeck
 <details>
 <summary><strong>Do I need to sign in every time?</strong></summary>
 
-On Mac, refresh reuses the current session. When it expires, click ↗ next to the platform to sign in again. On Windows and Android, use the ⋯ menu to save an account for automatic sign-in. Complete additional verification on the official site.
+In Preferences, unlock saved accounts, select Keychain Auto Sign-In and Refresh at Launch for the desired platforms, then save. PaperDeck reuses your session first. If it expires while your Mac is unlocked, PaperDeck tries to sign you in. On Windows and Android, use the ⋯ menu to save an account for automatic sign-in. Complete additional verification on the official site.
 
-Use a **PaperDeck app password** of at least four characters to view or edit saved accounts. The Mac client does not read Keychain or submit stored passwords during refresh. Keep your app password safe.
+Use a **PaperDeck app password** of at least four characters to view or edit saved accounts. Mac automatic sign-in is off by default. Keychain protects a separate local sign-in key. If a new build loses access, unlock and save your accounts again. Keep your app password safe.
 
 </details>
 

@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.16.0")]
+[assembly: AssemblyVersion("1.2.17.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");

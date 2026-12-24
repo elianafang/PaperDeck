@@ -30,8 +30,8 @@
     "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
     "macOpen": "Lancez PaperDeck depuis Applications. Si macOS ne peut pas vérifier le développeur et que la source est fiable, allez dans Réglages Système → Confidentialité et sécurité → Sécurité. Ignorez cette étape si l’app s’ouvre.",
     "extension": "Non. Depuis la version Mac 1.2.0, OpenReview et IEEE utilisent des sessions intégrées distinctes. Vous pouvez supprimer l’ancienne extension.",
-    "macLogin": "Sur Mac, cliquez sur ↗ pour vous connecter. L’actualisation réutilise la session. À son expiration, reconnectez-vous via ↗.",
-    "privacy": "Sur Mac, un mot de passe de quatre caractères minimum peut protéger vos comptes en local. Il sert uniquement à les consulter ou à les modifier. L’actualisation n’envoie aucun mot de passe enregistré. Pour modifier le mot de passe de l’application, déverrouillez vos comptes dans les préférences et choisissez « Modifier le mot de passe ». Saisissez le nouveau mot de passe deux fois et enregistrez-le. Il prend effet immédiatement.",
+    "macLogin": "Dans les préférences, déverrouillez vos comptes et cochez la connexion automatique via le trousseau et l’actualisation au démarrage des plateformes choisies. Enregistrez. Si la session expire et que le Mac est déverrouillé, PaperDeck tente de se reconnecter. Utilisez ↗ pour toute vérification supplémentaire.",
+    "privacy": "Sur Mac, un mot de passe de quatre caractères minimum peut protéger vos comptes en local. Il sert uniquement à les consulter ou à les modifier. Le trousseau local protège une clé distincte pour la connexion automatique facultative. Pour modifier le mot de passe de l’application, déverrouillez vos comptes dans les préférences et choisissez « Modifier le mot de passe ». Saisissez le nouveau mot de passe deux fois et enregistrez-le. Il prend effet immédiatement.",
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
     "ieee": "Oui. PaperDeck sélectionne All pour la publication, le statut et le rôle. Si les filtres échouent, les données précédentes sont conservées.",
     "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
@@ -129,7 +129,7 @@
   "macA": {
     "unzip": "Décompressez le ZIP, glissez PaperDeck.app dans Applications puis ouvrez l’app.",
     "gate": "Si macOS ne peut pas vérifier le développeur, vérifiez la provenance. Dans Réglages Système → Confidentialité et sécurité → Sécurité, cliquez sur Ouvrir quand même puis Ouvrir.",
-    "login": "Enregistrez votre nom dans les préférences. Sur Mac, cliquez sur ↗ pour vous connecter. L’actualisation réutilise la session. À son expiration, reconnectez-vous via ↗.",
+    "login": "Enregistrez votre nom dans les préférences. Dans les préférences, déverrouillez vos comptes et cochez la connexion automatique via le trousseau et l’actualisation au démarrage des plateformes choisies. Enregistrez. Si la session expire et que le Mac est déverrouillé, PaperDeck tente de se reconnecter. Utilisez ↗ pour toute vérification supplémentaire.",
     "refresh": "Cliquez sur Actualiser en haut à droite. Dépliez une conférence ou une revue pour voir les notes et décisions."
   },
   "win": {

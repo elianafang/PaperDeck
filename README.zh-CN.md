@@ -24,15 +24,15 @@
 
 ## 下载安装
 
-[**v1.2.16**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.16) 修复了 Mac 版点「修改密码」不显示输入框的问题。在首选项解锁账号后，点「修改密码」即可输入并确认新密码。点「保存新密码」立即生效，其他编辑仍保留为草稿。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.17**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.17) 新增 Mac 钥匙串自动登录，已有会话优先复用。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/PaperDeck-1.2.16-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/PaperDeck-1.2.17-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.16/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.17/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 
@@ -42,7 +42,7 @@
 ## 快速上手
 
 1. **填写论文署名。** Mac 点击菜单栏小猫 →「首选项」。Windows 和 Android 点右上角「···」→「设置与备份」。使用论文中的实际署名，多种拼写用逗号分隔，例如 `Lin Chen, Chen Lin`。
-2. **连接需要的平台。** Mac 点平台旁的 ↗ 在官网登录。Windows 和 Android 打开「···」，在「自动登录与刷新」中选择平台。只跟踪期刊也可以。
+2. **连接需要的平台。** Mac 可在首选项中勾选「钥匙串自动登录」和平台的「启动刷新」后保存，也可点 ↗ 手动登录。Windows 和 Android 打开「···」，在「自动登录与刷新」中选择平台。只跟踪期刊也可以。
 3. **点击 ↻ 刷新。** 展开会议或期刊查看稿件。各来源分别显示刷新结果，判断数据新旧时请看对应平台的更新时间。
 
 | 投稿来源 | 如何连接 | 可以查看 |
@@ -80,9 +80,9 @@
 <details>
 <summary><strong>每次刷新都要重新登录吗？</strong></summary>
 
-Mac 刷新会复用官网会话。登录过期后，点平台旁的 ↗ 在官网重新登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
+在「首选项」里点「查看或修改账号」，解锁后勾选「钥匙串自动登录」和对应平台的「启动刷新」，再点「保存」。刷新优先复用会话。会话过期且 Mac 已解锁时，PaperDeck 会尝试自动登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
 
-查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。Mac 不读取系统钥匙串，也不会在刷新时提交已保存的密码。请妥善保管 App 密码。
+查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。自动登录默认关闭。启用后，由钥匙串保护单独的自动登录密钥。更新后如无法访问密钥，请在首选项里解锁并重新保存。请妥善保管 App 密码。
 
 </details>
 
