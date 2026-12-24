@@ -10,23 +10,48 @@ function parse(text){
   return {version:1,papers,author:typeof data.author==='string'?data.author.slice(0,260):'',
     conferenceZone:Deck.zoneID(data.conferenceZone)};
 }
-function merge(old,text){
-  const next=parse(text);
-  if(old.papers.length){
-    const edits=new Map(old.papers.map(r=>[r.id,r]));
-    for(const row of next.papers){
-      const prev=edits.get(row.id);
-      if(!prev)continue;
-      if(prev.note)row.note=prev.note;
-      if(typeof prev.correspondenceOverride==='boolean')row.correspondenceOverride=prev.correspondenceOverride;
+// Version 1 backups have no reliable revision. Compare records before replacing local decisions.
+function preview(old,text){
+  const next=parse(text),changes=[];
+  const existing=new Map(old.papers.map(p=>[p.id,p]));
+  let added=0;
+  for(const row of next.papers){
+    const prev=existing.get(row.id);
+    if(!prev){added++;continue}
+    if(prev.note)row.note=prev.note;
+    if(typeof prev.correspondenceOverride==='boolean')row.correspondenceOverride=prev.correspondenceOverride;
+    // A local override may have been appended after the other fields.
+    const keys=new Set([...Object.keys(prev),...Object.keys(row)]);
+    if([...keys].every(k=>prev[k]===row[k] || JSON.stringify(prev[k])===JSON.stringify(row[k])))continue;
+    const reasons=[];
+    const stateChanged=row.status!==prev.status;
+    if(stateChanged)reasons.push(Deck.states[prev.status]+' → '+Deck.states[row.status]);
+    if(!!prev.superseded!==!!row.superseded)reasons.push(row.superseded?'移至历史':'旧稿恢复');
+    const retitled=Deck.norm(prev.title)!==Deck.norm(row.title);
+    if(retitled)reasons.push('标题不同');
+    const scoreKeys=['rating','assessment','score'];
+    const lostScore=scoreKeys.some(k=>prev[k]&&!row[k]);
+    if(lostScore)reasons.push('缺少原有评分');
+    else if(scoreKeys.some(k=>prev[k]!==row[k])){
+      const show=r=>[r.rating,r.assessment&&'OA '+r.assessment].filter(Boolean).join(' / ')||r.score||'—';
+      reasons.push('评分 '+show(prev)+' → '+show(row));
     }
-    next.papers=Deck.merge(old.papers,next.papers);
+    const protect=(stateChanged&&prev.status!=='pending')||!!(prev.superseded&&!row.superseded)||lostScore||retitled;
+    changes.push({id:row.id,title:row.title,venue:row.venue,reason:reasons.join(' · ')||'资料变更',protect,selected:!protect});
+  }
+  changes.sort((a,b)=>Number(b.protect)-Number(a.protect));
+  if(old.papers.length){
     next.author=old.author||next.author;
     next.conferenceZone=old.conferenceZone;
   }
-  next.imported=Date.now();
-  return next;
+  return {next,added,changes};
 }
+function resolve(old,plan){
+  const skipped=new Set(plan.changes.filter(c=>!c.selected).map(c=>c.id));
+  const incoming=plan.next.papers.filter(row=>!skipped.has(row.id));
+  return {...plan.next,papers:Deck.merge(old.papers,incoming),imported:Date.now()};
+}
+function merge(old,text){return resolve(old,preview(old,text))}
 function commit(next){
   const json=JSON.stringify(next);
   if(next.papers.length>1000 || encodeURIComponent(json).replace(/%[A-F0-9]{2}/g,'x').length>850000)
@@ -65,8 +90,10 @@ function present(db,params){
   }
   const groups=[...byVenue.values()].map(g=>{
     const open=!params.compact&&!params.folds.has(g.key),n=g.rows.length;
-    return {...g,n,open,rows:open?g.rows:[]};
+    const pending=g.rows.filter(r=>r.status===Deck.states.pending).length;
+    const summary=params.filter===3?n+' 条历史':'待定 '+pending+' · 录用 '+(n-pending);
+    return {...g,n,summary,open,rows:open?g.rows:[]};
   });
   return {counts,roles,groups,hasPapers:papers.length>0,allOpen:groups.length>0&&groups.every(g=>g.open)};
 }
-module.exports={Deck,key,load,commit,merge,present};
+module.exports={Deck,key,load,commit,preview,resolve,merge,present};

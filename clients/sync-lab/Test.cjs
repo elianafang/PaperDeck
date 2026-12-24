@@ -21,6 +21,9 @@ assert.throws(()=>pull(pair,{...one,sealed:one.sealed.slice(0,20)+'!!'+one.seale
 relay.put(writer,two);
 const changes=S.merge(saved,pull(pair,get(),1,decode));
 assert.equal(changes.papers.length,1);
+assert.equal(saved.papers[0].status,'pending');
+assert.equal(changes.papers[0].status,'accepted');
+assert.equal(S.merge(changes,file).papers[0].status,'accepted');
 assert.throws(()=>pull(pair,get(),1,decode,two.expires*1000));
 assert.equal(relay.get(pair.channel,pair.read,two.expires*1000),null);
 relay.revoke(pair.channel,writer);assert.throws(get);

@@ -17,6 +17,7 @@
   <view data-key="{{item.key}}" bindtap="fold">
    <view class="bar"><text class="grow">{{item.venue}}</text><text class="accent">×{{item.n}} {{item.open?'⌃':'⌄'}}</text></view>
    <text class="muted">{{item.source}}</text>
+   <text wx:if="{{compact}}" class="muted"> · {{item.summary}}</text>
    <scroll-view scroll-x wx:if="{{!compact ? item.dates : false}}" class="dates">{{item.dates}}</scroll-view>
   </view>
   <view wx:for="{{item.rows}}" wx:for-item="row" wx:key="id" class="paper {{filter===3?'old':''}}">
@@ -36,7 +37,7 @@
 <button class="help" bindtap="feedback">复制官网反馈地址 ↗</button>
 <view wx:if="{{panel}}" class="shade" bindtap="close"></view>
 <view wx:if="{{panel}}" class="sheet">
- <view class="bar"><text class="grow">{{panel==='prefs'?'偏好设置':'更新本机投稿'}}</text><button bindtap="close">关闭</button></view>
+ <view class="bar"><text class="grow">{{panel==='prefs'?'偏好设置':panel==='review'?'确认投稿变更':'更新本机投稿'}}</text><button bindtap="close">关闭</button></view>
  <scroll-view scroll-y class="inside">
   <block wx:if="{{panel==='prefs'}}">
    <view class="muted">跟踪的作者姓名 · 多个署名用逗号分隔</view>
@@ -46,6 +47,15 @@
    <view class="muted">勾选你担任通讯作者的论文</view>
    <view class="line" wx:for="{{items}}" wx:key="i" data-index="{{item.i}}" bindtap="edit"><text class="accent">{{item.selected?'☑':'☐'}} </text>{{item.venue}} · {{item.title}}</view>
   </block>
+  <block wx:elif="{{panel==='review'}}">
+   <view>新增 {{added}} 条 · 变更 {{changes.length}} 条</view>
+   <view class="muted">勾选采用备份的稿件。未勾选的保留本机版本。请确认备份来自自己的账号。</view>
+   <view wx:if="{{protectedCount}}" class="accent">{{protectedCount}} 条需要核对，默认保留本机记录。</view>
+   <view class="line" wx:for="{{changes}}" wx:key="id" data-index="{{index}}" bindtap="pick">
+    <text class="accent">{{item.selected?'☑':'☐'}} </text>{{item.venue}} · {{item.title}}
+    <view class="{{item.protect?'accent':'muted'}}">{{item.reason}}</view>
+   </view>
+  </block>
   <block wx:else>
    <view class="muted">小程序不登录投稿网站。仅导入你自己的备份，数据保存在本机。使用微信传文件时请注意未公开论文的保密要求。</view>
    <button class="primary" bindtap="file">从微信会话选择 JSON</button>
@@ -53,5 +63,6 @@
   </block>
  </scroll-view>
  <button wx:if="{{panel==='prefs'}}" class="primary" bindtap="apply">保存设置</button>
+ <button wx:elif="{{panel==='review'}}" class="primary" bindtap="accept">{{added+picked?'确认合并 '+(added+picked)+' 条':'保留本机记录'}}</button>
  <button wx:else class="primary" bindtap="paste">导入粘贴内容</button>
 </view>

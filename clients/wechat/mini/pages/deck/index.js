@@ -11,8 +11,9 @@ Page({
     const last=this.db.imported?new Date(this.db.imported).toLocaleString():'暂无记录';
     this.setData({...S.present(this.db,{...this.data,folds:this.folds}),last,author:this.db.author});
   },
-  save(next){
+  save(next,reset=false){
     try{S.commit(next)}catch(e){message(e.message);return}
+    if(reset){this.folds.clear();this.setData({filter:0,role:'',search:''})}
     this.db=next;this.close();this.render();message('已保存到本机');
   },
   search(e){this.setData({search:e.detail.value});this.render()},
@@ -33,7 +34,7 @@ Page({
     if(this.folds.has(key))this.folds.delete(key);else this.folds.add(key);
     this.render();
   },
-  openImport(){this.setData({panel:'import',input:''})},
+  openImport(){this.plan=null;this.inputText='';this.setData({panel:'import',input:''})},
   input(e){this.inputText=e.detail.value},
   paste(){this.read(this.inputText)},
   file(){
@@ -46,10 +47,30 @@ Page({
   },
   read(text){
     if(this.data.broken)return;
-    let next;
-    try{next=S.merge(this.db,text)}catch(e){message(e.message);return}
-    wx.showModal({title:'合并到本机？',content:'新增 '+(next.papers.length-this.db.papers.length)+' 条，合并后共 '+next.papers.length+' 条。同编号稿件会更新。请确认备份较新且来自自己的账号。',confirmText:'合并',
-      success:r=>{if(r.confirm){this.folds.clear();this.setData({filter:0,role:'',search:''});this.save(next)}}});
+    try{this.plan=S.preview(this.db,text)}catch(e){message(e.message);return}
+    const {changes,added}=this.plan;
+    if(changes.length){
+      this.inputText='';
+      this.setData({panel:'review',input:'',added,changes,
+        protectedCount:changes.filter(c=>c.protect).length,
+        picked:changes.filter(c=>c.selected).length});
+      return;
+    }
+    if(!added){this.close();message('没有需要合并的变更');return}
+    const plan=this.plan;
+    wx.showModal({title:'合并到本机？',content:'新增 '+added+' 条，合并后共 '+(this.db.papers.length+added)+' 条。请确认备份来自自己的账号。',confirmText:'合并',
+      success:r=>{if(r.confirm&&this.plan===plan)this.accept()}});
+  },
+  pick(e){
+    const i=e.currentTarget.dataset.index,c=this.plan.changes[i];
+    c.selected=!c.selected;
+    this.setData({changes:this.plan.changes,picked:this.plan.changes.filter(c=>c.selected).length});
+  },
+  accept(){
+    if(!this.plan)return;
+    if(!this.plan.added&&!this.plan.changes.some(c=>c.selected)){this.close();message('已保留本机记录');return}
+    const next=S.resolve(this.db,this.plan);
+    this.save(next,true);
   },
   settings(){
     this.setData({panel:'prefs',name:this.db.author,zone:[...D.zones.keys()].indexOf(this.db.conferenceZone)});
@@ -82,5 +103,5 @@ Page({
     }});
   },
   feedback(){wx.setClipboardData({data:'https://paperdeck.pilab.work/feedback/',success:()=>message('已复制反馈地址，请在浏览器打开')})},
-  close(){this.inputText='';this.setData({panel:'',items:[],name:'',input:''})}
+  close(){this.plan=null;this.inputText='';this.setData({panel:'',changes:[],items:[],name:'',input:''})}
 });
