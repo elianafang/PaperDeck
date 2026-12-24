@@ -17,6 +17,7 @@ struct SnapshotWriter {
     private struct Paper: Codable {
         let source:String, title:String, id:String, venue:String, status:String
         let number:String?, date:String?, detail:String?, role:String?, rating:String?, assessment:String?
+        let transferMode:String?, transferIDs:[String]?, computedHistory:Bool?
         let corresponding:[String]?, authors:[String]?, partial:Bool?, correspondenceOverride:Bool?, superseded:Bool?
     }
     private struct Snapshot: Codable {

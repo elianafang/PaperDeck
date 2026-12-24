@@ -71,6 +71,8 @@ Import [clients/wechat](../clients/wechat) in WeChat DevTools in guest mode. The
 
 ```sh
 bash tools/check.sh
+# On macOS, compile the Mac exporter and compare it with all four client models.
+zsh -f tools/test-export.zsh
 ```
 
 The offline checks cover portal fixtures, saved records, author roles, resubmissions, time zones, update timing, languages and platform selection. On a Mac with a graphical login, the following scripts also test the view models and interface with disposable data.

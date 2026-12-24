@@ -1,7 +1,7 @@
 const S=require('../../store'),D=S.Deck;
 const message=title=>wx.showToast({title,icon:'none',duration:2500});
 Page({
-  data:{filter:0,role:'',compact:false,search:'',panel:'',zones:[...D.zones.values()],zone:0},
+  data:{version:'1.2.14',filter:0,role:'',compact:false,search:'',panel:'',zones:[...D.zones.values()],zone:0},
   onLoad(){
     this.folds=new Set();
     try{this.db=S.load();this.render()}
@@ -74,7 +74,15 @@ Page({
   },
   settings(){
     this.setData({panel:'prefs',name:this.db.author,zone:[...D.zones.keys()].indexOf(this.db.conferenceZone)});
+    this.transfers=D.transferOptions(this.db.papers);
+    this.setData({transfers:this.transfers.map(({title,choices,current,selected},i)=>({title,choices,current,selected,i}))});
     this.overrides=new Map();this.listEdits();
+  },
+  pickTransfer(e){
+    const i=e.currentTarget.dataset.index;
+    const transfers=this.data.transfers.slice();
+    transfers[i]={...transfers[i],selected:Number(e.detail.value)};
+    this.setData({transfers});
   },
   listEdits(){
     const rows=S.Deck.describe(this.db.papers,this.data.name);
@@ -89,7 +97,11 @@ Page({
   apply(){
     const author=this.data.name.trim();
     const papers=this.db.papers.map((p,i)=>this.overrides.has(i)?{...p,correspondenceOverride:this.overrides.get(i)}:p);
-    this.save({...this.db,author,papers,conferenceZone:[...D.zones.keys()][this.data.zone]});
+    const edits=this.data.transfers.filter(r=>r.selected!==this.transfers[r.i].selected)
+      .map(r=>({ids:this.transfers[r.i].ids,selected:r.selected}));
+    try{
+      this.save({...this.db,author,papers:D.applyTransfers(papers,edits),conferenceZone:[...D.zones.keys()][this.data.zone]});
+    }catch(err){message(err.message)}
   },
   copy(){
     wx.showModal({title:'复制备份？',content:'剪贴板中将含论文标题、作者、备注和评分。请仅粘贴到可信设备。',success:r=>{
@@ -103,5 +115,5 @@ Page({
     }});
   },
   feedback(){wx.setClipboardData({data:'https://paperdeck.pilab.work/feedback/',success:()=>message('已复制反馈地址，请在浏览器打开')})},
-  close(){this.plan=null;this.inputText='';this.setData({panel:'',changes:[],items:[],name:'',input:''})}
+  close(){this.plan=null;this.inputText='';this.setData({panel:'',changes:[],items:[],transfers:[],name:'',input:''})}
 });

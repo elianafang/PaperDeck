@@ -211,7 +211,23 @@ $('more').onclick=()=>{
   picker.value=conferenceZone;
   $('correspondence').onclick=showCorrespondence;
   updateMarked();
-  f.onsubmit=attempt(()=>{saveAuthor(f);done('设置已保存，作者统计已更新');});
+  const groups=Deck.transferOptions(records);
+  const edits=new Map();
+  if(groups.length){
+    const box=E('details','','transfer-controls');
+    box.append(E('summary','同题投稿 · '+groups.length+' 组'),E('p','转投时只统计当前稿件。同名的不同论文可选择「分别计数」。'));
+    groups.forEach((group,i)=>{
+      const label=E('label',group.title);
+      const select=E('select');
+      group.choices.forEach((text,j)=>select.add(new Option(text,String(j))));
+      select.value=String(group.selected);
+      select.onchange=()=>edits.set(i,{ids:group.ids,selected:Number(select.value)});
+      label.append(E('small','当前统计 · '+group.current),select);
+      box.append(label);
+    });
+    f.querySelector('button[type=submit]').before(box);
+  }
+  f.onsubmit=attempt(()=>{saveAuthor(f,Deck.applyTransfers(records,[...edits.values()]));done('设置已保存，投稿统计已更新');});
   $('export').onclick=()=>{
     const t=$('transfer');t.value=JSON.stringify({version:1,author,conferenceZone,papers:records});t.focus();t.select();
   };
@@ -224,16 +240,16 @@ $('more').onclick=()=>{
     save(next,author||String(data.author||'').slice(0,260),records.length?conferenceZone:Deck.zoneID(data.conferenceZone));done('已导入 '+data.papers.length+' 条记录');
   });
   $('clear').onclick=attempt(()=>{if(confirm('清空本机全部论文与备注？此操作无法撤销。')){save([]);done('本机论文记录已清空');}});
-  $('about').textContent='PaperDeck 1.2.13 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.14 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>$('view').replaceChildren();
 $('add').onclick=$('begin').onclick=()=>edit();
 $('search').oninput=render;
-function saveAuthor(form){
+function saveAuthor(form,next=records){
   const name=form.elements.author.value.trim();
   if((name || form.id==='author-start') && !/\p{L}/u.test(name))throw Error('请填写有效的作者姓名');
-  save(records,name,form.elements.conferenceZone?.value||conferenceZone);
+  save(next,name,form.elements.conferenceZone?.value||conferenceZone);
   dismissAuthorGuide();
 }
 function dismissAuthorGuide(){

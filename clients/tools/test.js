@@ -94,3 +94,25 @@ assert.equal(D.merge(assigned,[{...submitted,number:'MM-001'}],true).length,1);
  assert.deepEqual(D.conference(cvpr,'unknown'),D.conference(cvpr));
  console.log('PASS four schedules, final notifications, AoE and converted deadlines');
 }
+{
+ const ids=rows=>D.describe(rows,'').filter(r=>r.active).map(r=>r.number);
+ const trial=[{...row,title:'Paper: title',status:'Accepted'}, {...row,title:'Paper title!',number:'ABC-09',submittedAt:1610000000}];
+ const initial=D.merge([],trial,true);
+ const group=D.transferOptions(initial)[0];
+ const select=(rows,selected)=>D.applyTransfers(rows,[{...group,selected}]);
+ assert.deepEqual(ids(initial),['ABC-01']);
+ const manual=select(initial,3);
+ assert.deepEqual(ids(D.merge(manual,trial,true)),['ABC-09']);
+ assert.deepEqual(ids(select(manual,0)),['ABC-01']);
+ const both=select(manual,1);
+ assert.deepEqual(ids(both),['ABC-01','ABC-09']);
+ assert.deepEqual(ids(D.merge(both,[{...trial[0],status:'Withdrawn'}],true)),['ABC-09']);
+ const later=D.merge(both,[{...row,title:'Paper title',number:'ABC-12'}],true);
+ assert.deepEqual(ids(later),['ABC-01']);
+ assert.throws(()=>select(later,1),/投稿已变更/);
+ const older=D.clean({...initial[0],superseded:true});
+ assert.deepEqual(ids([older,initial[1]]),['ABC-09']);
+ assert.deepEqual(ids([D.clean({...older,computedHistory:true}),initial[1]]),['ABC-01']);
+ assert.deepEqual(ids([{...initial[0],title:'Study #1'},{...initial[1],title:'Study 1'}]),['ABC-01','ABC-09']);
+ console.log('PASS same-title precedence, symbol differences, legacy history, manual refresh and stale-group rejection');
+}

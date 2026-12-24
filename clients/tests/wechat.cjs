@@ -56,3 +56,16 @@ wx.setStorageSync=()=>{throw Error('full')};
 page.accept();assert.equal(saved,stable);assert.equal(page.data.panel,'review');assert.match(notice,/空间不足/);
 wx.setStorageSync=write;page.accept();assert.equal(page.data.counts[2].n,2);
 console.log('PASS mini app change review, cancellation, protected decisions and scores, selective updates, retry, compact counts');
+
+page.read(backup({...paper,id:'copy',title:'Example!',source:'IEEE',venue:'Demo'}));
+assert.equal(page.data.counts[0].n,2);
+page.settings();
+assert.equal(page.data.transfers.length,1);
+const change=selected=>page.pickTransfer({currentTarget:{dataset:{index:0}},detail:{value:String(selected)}});
+change(1);page.apply();assert.equal(page.data.counts[0].n,3);
+page.onLoad();page.settings();assert.equal(page.data.transfers[0].selected,1);
+change(3);page.apply();assert.equal(page.data.counts[0].n,2);
+assert.equal(page.data.roles[2].n,0);
+page.settings();change(0);page.apply();
+assert.equal(page.data.roles[2].n,1);
+console.log('PASS mini app same-title separate/manual/automatic, role totals and reload');

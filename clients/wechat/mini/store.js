@@ -19,6 +19,9 @@ function preview(old,text){
     const prev=existing.get(row.id);
     if(!prev){added++;continue}
     if(prev.note)row.note=prev.note;
+    if(prev.transferMode&&!row.transferMode){
+      row.transferMode=prev.transferMode;row.transferIDs=prev.transferIDs;
+    }
     if(typeof prev.correspondenceOverride==='boolean')row.correspondenceOverride=prev.correspondenceOverride;
     // A local override may have been appended after the other fields.
     const keys=new Set([...Object.keys(prev),...Object.keys(row)]);

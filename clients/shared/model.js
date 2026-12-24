@@ -8,10 +8,21 @@ const Deck = (() => {
   const text = (s,n=500) => ['string','number'].includes(typeof s) ? String(s).trim().slice(0,n) : '';
   const norm = s => text(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const names = a => Array.isArray(a) ? a.slice(0,300).map(n=>text(n,120)) : [];
+  // Mirror SubmissionIndex.titleKey. A placeholder title never identifies an attempt.
+  function titleKey(title){
+    const key=norm(title).replace(/[^\p{L}\p{M}\p{N}\p{S}#]/gu,'');
+    return ['untitled','unknown','na','notavailable','暂无标题','无标题'].includes(key)?'':key;
+  }
+  function correction(p){
+    const ids=p.transferIDs;
+    if(!['current','separate'].includes(p.transferMode)||!Array.isArray(ids)||ids.length<2||ids.length>5000||
+       !ids.includes(p.id)||ids.some(id=>typeof id!=='string'||!id||id.length>800)||new Set(ids).size!==ids.length)return {};
+    return {transferMode:p.transferMode,transferIDs:ids.slice()};
+  }
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
-    return {...(p.superseded===true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
+    return {...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
       rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
       date:/^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
       authors:names(p.authors),corresponding:names(p.corresponding),partial:p.partial===true};
@@ -46,6 +57,7 @@ const Deck = (() => {
       const old=db.get(p.id);
       if(old && online) Object.assign(p,{role:old.role,note:old.note,rating:p.rating||old.rating,assessment:p.assessment||old.assessment,score:p.score||old.score,date:p.date||old.date});
       if(old && online){
+        if(old.transferMode)Object.assign(p,correction(old));
         if(typeof old.correspondenceOverride==="boolean")p.correspondenceOverride=old.correspondenceOverride;
         if((p.partial || !p.authors.length) && old.authors.length && !old.partial){
           p.authors=old.authors;p.partial=false;
@@ -71,10 +83,60 @@ const Deck = (() => {
       p.authors.length>1 && seconds.has(authorKey(p.authors[1])) && p.correspondenceOverride===undefined
       ? {...p,correspondenceOverride:true}:p);
   }
+  function attempts(records){
+    const groups=new Map();
+    for(const p of records){
+      if(!['pending','accepted'].includes(p.status))continue;
+      const key=titleKey(p.title)||Symbol();
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(p);
+    }
+    return [...groups.values()].map(rows=>{
+      const ids=new Set(rows.map(r=>r.id));
+      const exact=rows.filter(r=>r.transferMode && r.transferIDs?.length===rows.length &&
+        r.transferIDs.every(id=>ids.has(id)));
+      const override=exact.length===1?exact[0]:null;
+      const separate=override?.transferMode==='separate';
+      const manual=override?.transferMode==='current'?override:null;
+      // Legacy snapshots may already exclude individual attempts without a grouping rule.
+      const eligible=rows.filter(r=>!r.superseded);
+      const latest=eligible.every(r=>r.date)?eligible.reduce((d,r)=>r.date>d?r.date:d,''):'';
+      const candidates=latest?eligible.filter(r=>r.date===latest):eligible;
+      const current=manual||candidates.find(r=>r.status==='accepted')||candidates[0];
+      return {rows,separate,manual,current};
+    });
+  }
+  function transferOptions(records){
+    return attempts(records).filter(g=>g.rows.length>1).map(({rows,separate,manual,current})=>({
+      ids:rows.map(r=>r.id),title:rows[0].title,
+      choices:['自动判断','分别计数',...rows.map(r=>[r.venue,r.number||r.source,states[r.status],r.date].filter(Boolean).join(' · '))],
+      selected:separate?1:manual?rows.indexOf(manual)+2:0,
+      current:separate?'分别计数':current?[current.venue,current.number||current.source].join(' · '):'历史'
+    }));
+  }
+  function applyTransfers(records,changes){
+    if(!changes.length)return records;
+    // A scheduled refresh can complete while the preferences sheet is open.
+    const groups=new Map(transferOptions(records).map(g=>[g.ids[0],g.ids]));
+    const edits=new Map();
+    for(const {ids,selected} of changes){
+      const live=groups.get(ids[0]);
+      if(!live||live.length!==ids.length||live.some((id,i)=>id!==ids[i])||
+        !Number.isInteger(selected)||selected<0||selected>ids.length+1)
+        throw Error('投稿已变更，请重新打开设置核对同题投稿。');
+      ids.forEach((id,i)=>edits.set(id,selected && i===Math.max(0,selected-2)
+        ?{transferMode:selected===1?'separate':'current',transferIDs:ids.slice()}:{}));
+    }
+    return records.map(p=>{
+      if(!edits.has(p.id))return p;
+      const {transferMode,transferIDs,superseded,...rest}=p;
+      return {...rest,...edits.get(p.id)};
+    });
+  }
   function describe(records,author) {
     const aliases=author.split(/[,，;；]/).map(authorKey).filter(Boolean);
     const match=n=>aliases.includes(authorKey(n));
-    const winners = new Map();
+
     const result = records.map(p=>{
       const i=p.authors.findIndex(match);
       const matches=[];
@@ -88,13 +150,12 @@ const Deck = (() => {
       const authorRoles=p.correspondenceOverride===false ? base.filter(r=>r!==roles[2])
         : p.correspondenceOverride===true && !detected ? [...base,roles[2]] : base;
       const row={...p,detected,role:authorRoles[0]||'',authorRoles,active:false};
-      if(!p.superseded && ['pending','accepted'].includes(p.status)){
-        const key=norm(p.title), prev=winners.get(key);
-        if(!prev || (row.date||'') >= (prev.date||'')) winners.set(key,row);
-      }
       return row;
     });
-    for(const p of winners.values()) p.active=true;
+    for(const {rows,separate,current} of attempts(result)){
+      if(separate)rows.forEach(p=>p.active=true);
+      else if(current)current.active=true;
+    }
     return result;
   }
   const zones=new Map([['AoE','AoE (UTC−12)'],['system','跟随系统'],['UTC','UTC'],
@@ -138,6 +199,6 @@ const Deck = (() => {
     if(!value||p.source!=='OpenReview'||!(/\|aclweb\.org\/ACL\/ARR\//i.test(p.id)||/^(ACL )?ARR\b/i.test(p.venue)))return value;
     return String(value).split(' / ').map(v=>/^\d+(?:\.\d+)?$/.test(v)&&Number(v)<=5?v+'/5':v).join(' / ');
   }
-  return {points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
+  return {transferOptions,applyTransfers,points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
 })();
 if(typeof module!=='undefined') module.exports=Deck;

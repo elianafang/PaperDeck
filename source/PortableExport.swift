@@ -11,6 +11,7 @@ enum PortableExport {
         let fmt=ISO8601DateFormatter()
         fmt.formatOptions=[.withFullDate,.withDashSeparatorInDate]
         var papers=[[String:Any]]()
+        var manualGroups=[String:[Int]]()
         func append(_ id:String,_ source:String,_ venue:String,_ number:String,_ title:String,
                     _ state:PaperStatus,_ byline:AuthorByline?,_ roles:[AuthorRole]?,_ date:Double?,
                     key:String?=nil, detail:String="",rating:String="",assessment:String=""){
@@ -26,7 +27,19 @@ enum PortableExport {
             if roles?.contains(.corresponding)==true && edits[id]==nil && byline?.corresponding?.isEmpty != false {
                 row["correspondenceOverride"]=true
             }
-            if index.excluded(id) && (state == .pending || state == .accepted){row["superseded"]=true}
+            if let choice=index.decisions[id] {
+                // Older readers use this flag. New readers re-evaluate when the group changes.
+                if index.excluded(id) {
+                    row["superseded"]=true
+                    row["computedHistory"]=true
+                }
+                if choice.manual {
+                    manualGroups[choice.group,default:[]].append(papers.count)
+                    if choice.current==id || choice.current==nil {
+                        row["transferMode"]=choice.current==nil ? "separate":"current"
+                    }
+                }
+            }
             papers.append(row)
         }
         for v in venues {
@@ -42,6 +55,13 @@ enum PortableExport {
         for p in trackers {
             let byline=AuthorByline(names:p.firstAuthor.map{[$0]},corresponding:p.correspondingAuthor.map{[$0]},complete:false)
             append(p.attemptID,"Elsevier",p.publication,p.number,p.title,p.category,byline,p.authorRoles,p.submissionDate?.timeIntervalSince1970,detail:p.status)
+        }
+        // Use portable IDs only. Each decision is scoped to the exact set of active attempts.
+        for indices in manualGroups.values {
+            let ids=indices.compactMap {papers[$0]["id"] as? String}
+            guard let first=indices.first(where:{papers[$0]["transferMode"] != nil}) else {continue}
+            for i in indices where i != first {papers[i].removeValue(forKey:"transferMode")}
+            papers[first]["transferIDs"]=ids
         }
         return try JSONSerialization.data(withJSONObject:["version":1,"author":AuthorRole.trackedNames,
             "conferenceZone":ConferenceClock.normalized(prefs.string(forKey:ConferenceClock.key)),"papers":papers],options:[.sortedKeys])

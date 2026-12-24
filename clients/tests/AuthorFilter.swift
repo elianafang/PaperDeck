@@ -97,6 +97,23 @@ check(dates.textContent.includes('02/02 04:00') && dates.textContent.includes(' 
 const line=[...dates.querySelectorAll('span')].find(node=>node.clientHeight>0 || node.getClientRects().length);
 check(line.innerText.includes(' | Notification ') && line.getClientRects().length===1 && line.scrollWidth<=line.clientWidth+1,'inline dates '+JSON.stringify([line.className,line.innerText,line.clientWidth,line.scrollWidth,line.getClientRects().length,getComputedStyle(line).fontSize]));
 check(getComputedStyle(get('#add')).backgroundColor==='rgb(255, 121, 171)','rose primary');
+get('#close').click();
+await new Promise(r=>setTimeout(r,80));
+save(Deck.merge([],[row('Same: paper','accepted',['Me'],[],'1'),row('Same paper','pending',['Other'],[],'2')]));
+for(const [choice,total,expected] of [[1,2,0],[3,1,1],[0,1,3]]){
+  get('#more').click();
+  const sel=get('.transfer-controls select');
+  check(sel && +sel.value===expected,'saved transfer selection');
+  get('.transfer-controls').open=true;
+  check(sel.clientWidth>0 && sel.getBoundingClientRect().right<=innerWidth,'transfer picker width');
+  sel.value=String(choice);sel.dispatchEvent(new Event('change'));
+  get('#settings button[type=submit]').click();
+  await new Promise(r=>setTimeout(r,80));
+  check(+get('#counts b').textContent===total,'same-title count');
+  const active=Deck.describe(records,author).filter(r=>r.active).map(r=>r.id).join(',');
+  check(active===(choice===1?'1,2':choice===3?'2':'1'),'same-title winner');
+}
+get('#more').click();
 const feedbackButton=all('.support-links button').find(b=>b.textContent==='反馈');
 check(feedbackButton,'feedback menu');
 if(platform==='web'){

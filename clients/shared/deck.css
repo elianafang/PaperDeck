@@ -67,3 +67,9 @@ dialog:has(.feedback-sheet){padding:10px}
 .heading{gap:6px;flex-wrap:wrap}.heading h1{margin-right:auto}
 #compact{color:var(--pink)}#compact[aria-pressed=true]{background:#ff80b321}
 .row>small{white-space:nowrap;flex-shrink:0}
+
+.transfer-controls{margin:14px 0;max-width:100%;min-width:0}
+.transfer-controls summary{cursor:pointer;color:var(--pink);font-weight:600}
+.transfer-controls label{overflow-wrap:anywhere;min-width:0}
+.transfer-controls small{display:block;color:var(--muted);font-weight:400;margin-block:5px}
+.transfer-controls select{min-width:0;width:100%;max-width:100%;text-overflow:ellipsis}

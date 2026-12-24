@@ -34,7 +34,7 @@
  <view class="muted">在电脑上打开 PaperDeck，导出跨端投稿备份。将 JSON 文件发到自己的微信，在此导入即可查看。</view>
  <button class="primary" bindtap="openImport">导入我的投稿</button>
 </view>
-<button class="help" bindtap="feedback">复制官网反馈地址 ↗</button>
+<button class="help" bindtap="feedback">PaperDeck {{version}} · 复制官网反馈地址 ↗</button>
 <view wx:if="{{panel}}" class="shade" bindtap="close"></view>
 <view wx:if="{{panel}}" class="sheet">
  <view class="bar"><text class="grow">{{panel==='prefs'?'偏好设置':panel==='review'?'确认投稿变更':'更新本机投稿'}}</text><button bindtap="close">关闭</button></view>
@@ -44,6 +44,14 @@
    <input value="{{name}}" placeholder="请填写你的名字" maxlength="260" bindinput="name"/>
    <picker range="{{zones}}" value="{{zone}}" bindchange="zone"><view class="line">会议时区 · {{zones[zone]}} ⌄</view></picker>
    <view class="bar"><button bindtap="copy">复制备份</button><button bindtap="clear">清空本机数据</button></view>
+   <block wx:if="{{transfers.length}}">
+    <view class="muted">同题投稿 · 选择当前稿件。同名的不同论文可分别计数。</view>
+    <picker wx:for="{{transfers}}" wx:key="i" range="{{item.choices}}" value="{{item.selected}}" data-index="{{index}}" bindchange="pickTransfer">
+     <view class="line">{{item.title}}</view>
+     <view class="muted">当前统计 · {{item.current}}</view>
+     <view class="accent">{{item.choices[item.selected]}} ⌄</view>
+    </picker>
+   </block>
    <view class="muted">勾选你担任通讯作者的论文</view>
    <view class="line" wx:for="{{items}}" wx:key="i" data-index="{{item.i}}" bindtap="edit"><text class="accent">{{item.selected?'☑':'☐'}} </text>{{item.venue}} · {{item.title}}</view>
   </block>
