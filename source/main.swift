@@ -1,5 +1,7 @@
 import AppKit
 import SwiftUI
+import Combine
+import WidgetKit
 
 enum PaperStatus: String, Codable {
     case pending, accepted, withdrawn, rejected, deskRejected
@@ -189,7 +191,11 @@ struct Venue: Codable {
     }
     var isARR: Bool { console.hasPrefix("aclweb.org/ACL/ARR/") }
     // https://aclrollingreview.org/reviewform#overall-assessment
-    var ratingMaximum: Int? { isARR ? 5 : nil }
+    var ratingMaximum: Int? {
+        if isARR { return 5 }
+        if console == "ACM.org/TheWebConf/2027/Conference_Long_Papers/Authors" { return 10 }
+        return nil
+    }
     // https://aclrollingreview.org/acguidelines#meta-review-form
     var overallAssessmentMaximum: Int? { isARR ? 5 : nil }
     var url: URL {
@@ -218,7 +224,7 @@ final class PaperPanelSizing: ObservableObject {
     }
 }
 
-final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let defaultWidth: CGFloat = 392
     private let minimumWidth: CGFloat = 330
     private let minimumManualHeight: CGFloat = 140
@@ -231,6 +237,113 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var elsevierStore: ElsevierStore?
     var window: NSWindow!
     var tray: NSStatusItem!
+    private var widgetChanges: AnyCancellable?
+    private var widgetSettingsRequested = false
+    private var widgetDetailsRequested = false
+    private var widgetSelectionRequested = false
+    @MainActor private lazy var widgetList = WidgetPaperList()
+    private var widgetErrorShown = false
+    private var desktopMenu: NSMenuItem!
+    private var desktopShown: Bool {
+        get { UserDefaults.standard.object(forKey: "showDesktopWidget") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "showDesktopWidget") }
+    }
+    private var gallery: WidgetSnapshot.Placement?
+    private var checkingGallery = false
+
+    @MainActor private func observeWidgets(_ review: PaperStore, _ ieee: IEEEStore,
+                                           _ springer: IEEEStore, _ tracker: ElsevierStore) {
+        let choices = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in UserDefaults.standard.dictionary(forKey: SubmissionIndex.choiceKey) as? [String:String] ?? [:] }
+            .removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        let clock = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in UserDefaults.standard.string(forKey: ConferenceClock.key) ?? "" }
+            .removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        let picks = widgetList.$selection.dropFirst().removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        let authors = NotificationCenter.default.publisher(for: Notification.Name("PaperDeck.trackedNameChanged"))
+            .map { _ in () }.eraseToAnyPublisher()
+        widgetChanges = Publishers.MergeMany([review.objectWillChange.eraseToAnyPublisher(),
+            ieee.objectWillChange.eraseToAnyPublisher(), springer.objectWillChange.eraseToAnyPublisher(),
+            tracker.objectWillChange.eraseToAnyPublisher(), choices, clock, authors, picks])
+            .debounce(for: .milliseconds(350), scheduler: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.publishWidget()
+            }
+        updateDesktop()
+        checkGallery()
+    }
+
+    // WidgetKit owns placements. Query at launch, on activation and on the existing
+    // wake/minute timer, even when automatic submission refresh has been disabled.
+    @MainActor private func checkGallery() {
+        guard !checkingGallery else { return }
+        checkingGallery = true
+        Task { @MainActor in
+            defer { checkingGallery = false }
+            guard let widgets = try? await WidgetCenter.shared.currentConfigurations() else { return }
+            let placement = WidgetSnapshot.Placement(kinds: widgets.map(\.kind))
+            if placement != gallery {
+                gallery = placement
+                publishWidget()
+            }
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if tray != nil { checkGallery() }
+    }
+
+    @MainActor private func publishWidget() {
+        guard let review=conferenceStore, let ieee=journalStore, let springer=springerStore, let tracker=elsevierStore else { return }
+        var summary: WidgetSnapshot?
+        if gallery == .overview || gallery == .details || widgetList.isVisible {
+            let journals = (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? [])
+            let index = SubmissionIndex(venues: review.snapshot.venues, ieee: journals,
+                elsevier: tracker.papers,
+                choices: UserDefaults.standard.dictionary(forKey: SubmissionIndex.choiceKey) as? [String:String] ?? [:])
+            let latest = [SubmissionUpdateTime.formatter.date(from: review.snapshot.date),
+                          ieee.snapshot?.date, springer.snapshot?.date, tracker.updatedAt].compactMap { $0 }.max()
+            let issue = [review.status, ieee.status, springer.status, tracker.status].contains { status in
+                switch status { case .partial, .failed: return true; default: return false }
+            }
+            summary = WidgetSnapshot(pending: index.totals.pending, accepted: index.totals.accepted,
+                conferences: index.conferenceTotals.total, journals: index.totals.total - index.conferenceTotals.total,
+                lastUpdate: latest, needsAttention: issue)
+            if gallery == .details || widgetList.isVisible {
+                let papers = WidgetPapers(index, venues: review.snapshot.venues, journals: journals, trackers: tracker.papers)
+                if gallery == .details { summary?.preview = papers.preview(selection: widgetList.selection) }
+                if widgetList.notes != papers.notes { widgetList.notes = papers.notes }
+                if widgetList.items != papers.items { widgetList.items = papers.items }
+            }
+        }
+        if !widgetList.isVisible && gallery != .details { widgetList.clear() }
+        guard let gallery else { return }
+        do {
+            if try WidgetSnapshot.publish(gallery == .noneInstalled ? nil : summary) {
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            widgetErrorShown = false
+        } catch {
+            guard !widgetErrorShown else { return }
+            widgetErrorShown = true
+            DispatchQueue.main.async {
+                let alert = NSAlert()
+                alert.messageText = "通知中心统计更新失败"
+                alert.informativeText = "请检查本机存储空间和权限。通知中心可能仍显示旧统计，可右键移除卡片。"
+                alert.runModal()
+            }
+        }
+    }
+
+    @MainActor private func updateDesktop() {
+        desktopMenu.title = desktopShown ? "隐藏桌面小组件" : "显示桌面小组件"
+        if desktopShown {
+            if !visiblePanel.isVisible { visiblePanel.orderFrontRegardless() }
+        } else {
+            visiblePanel.orderOut(nil)
+        }
+    }
+
     @MainActor private lazy var updates = Updater()
     private var submissionTimer:Timer?
     @MainActor private func scheduleRefreshes() {
@@ -242,8 +355,8 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(resumed(_:)),
             name:NSWorkspace.didWakeNotification,object:nil)
     }
-    @MainActor @objc private func checkSubmissions(_ timer:Timer) { refreshIfDue() }
-    @MainActor @objc private func resumed(_ note:Notification) { refreshIfDue() }
+    @MainActor @objc private func checkSubmissions(_ timer:Timer) { checkGallery(); refreshIfDue() }
+    @MainActor @objc private func resumed(_ note:Notification) { checkGallery(); refreshIfDue() }
     @MainActor private func refreshIfDue() {
         guard SubmissionClock.enabled(), !updates.installing, !Preferences.editingSecrets,
               NSApp.modalWindow == nil, MacAutoLogin.unlocked,
@@ -313,8 +426,6 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         if UserDefaults.standard.bool(forKey: "compactPaperTable") {
             minimizePanel(restoring: true)
-        } else {
-            window.orderFrontRegardless()
         }
         tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
@@ -324,15 +435,13 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         tray.button?.toolTip = window.title
         let menu = NSMenu()
-        menu.addItem(withTitle: "显示 / 隐藏论文状态", action: #selector(toggle), keyEquivalent: "").target = self
+        desktopMenu = menu.addItem(withTitle: "", action: #selector(toggle), keyEquivalent: "")
+        desktopMenu.target = self
         menu.addItem(withTitle: "恢复自动大小", action: #selector(restoreAutomaticSize), keyEquivalent: "").target = self
         menu.addItem(withTitle: "导出跨端投稿备份…", action: #selector(exportRecords), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "添加 Elsevier 投稿…", action: #selector(addElsevierSubmission), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "打开 OpenReview", action: #selector(openConference), keyEquivalent: "").target = self
+        menu.addItem(platformMenuItem())
         menu.addItem(withTitle: "首选项…", action: #selector(setup), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "打开 Springer Nature", action: #selector(openSpringer), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "打开 IEEE", action: #selector(openJournal), keyEquivalent: "").target = self
         menu.addItem(withTitle: "刷新会议和期刊", action: #selector(refreshSubmissions), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "PaperDeck 官网", action: #selector(website), keyEquivalent: "").target = self
@@ -342,10 +451,13 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出 PaperDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         tray.menu = menu
+        observeWidgets(conferences, journals, springer, elsevier)
         DispatchQueue.main.async {
             self.updates.start()
             self.scheduleRefreshes()
-            if CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
+            if self.widgetDetailsRequested {
+                self.openWidgetDetails(choose: self.widgetSelectionRequested)
+            } else if self.widgetSettingsRequested || CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
                 Preferences.startup(conferences,journals,springer)
@@ -406,7 +518,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         miniWindow = mini
         UserDefaults.standard.set(true, forKey: "compactPaperTable")
         window.orderOut(nil)
-        mini.orderFrontRegardless()
+        if desktopShown { mini.orderFrontRegardless() }
     }
 
     @MainActor private func placeMini(_ panel: NSWindow, _ size: NSSize, at anchor: NSPoint) {
@@ -428,7 +540,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         UserDefaults.standard.set(false, forKey: "compactPaperTable")
         window.setFrameTopLeftPoint(anchor)
         applySize(window.frame.size)
-        window.orderFrontRegardless()
+        if desktopShown { window.orderFrontRegardless() }
         saveSize()
     }
 
@@ -491,6 +603,22 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @MainActor @objc private func paperDeckFeedback() {
         FeedbackPanel.show()
     }
+    @MainActor func platformMenuItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "投稿平台", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: PanelConnections.symbol, accessibilityDescription: nil)
+        let submenu = NSMenu(title: item.title)
+        for (title, action) in [
+            ("打开 OpenReview", #selector(openConference)),
+            ("打开 IEEE", #selector(openJournal)),
+            ("打开 Springer Nature", #selector(openSpringer)),
+            ("添加 Elsevier 投稿…", #selector(addElsevierSubmission))
+        ] {
+            submenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        item.submenu = submenu
+        return item
+    }
+
     @MainActor @objc private func openConference() { conferenceStore?.connect() }
     @MainActor @objc private func exportRecords() {
         NSApp.activate(ignoringOtherApps:true)
@@ -520,11 +648,31 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @MainActor @objc private func addElsevierSubmission() { elsevierStore?.addTrackingLink() }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        visiblePanel.orderFrontRegardless()
-        return true
+        if desktopShown { visiblePanel.orderFrontRegardless() } else { setup() }
+        return false
     }
-    @objc func toggle() {
-        if visiblePanel.isVisible { visiblePanel.orderOut(nil) } else { visiblePanel.orderFrontRegardless() }
+    @MainActor private func openWidgetDetails(choose: Bool = false) {
+        widgetList.show()
+        publishWidget()
+        if choose { widgetList.beginChoosing() }
+        checkGallery()
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let choose = urls.contains { $0.absoluteString == "paperdeck://widget-selection" }
+        if choose || urls.contains(where: { $0.absoluteString == "paperdeck://submissions" }) {
+            if tray == nil {
+                widgetDetailsRequested = true
+                widgetSelectionRequested = choose
+            } else { openWidgetDetails(choose: choose) }
+        } else if urls.contains(where: { $0.absoluteString == "paperdeck://settings" }) {
+            if tray == nil { widgetSettingsRequested = true } else { setup() }
+        }
+    }
+
+    @MainActor @objc func toggle() {
+        desktopShown.toggle()
+        updateDesktop()
     }
 }
 

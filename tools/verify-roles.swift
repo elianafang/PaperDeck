@@ -1,6 +1,63 @@
 import Foundation
 // Run with the same model structs as the app. Never contacts a portal.
 func verifyRoles() {
+    #if !LOCAL_WIDGET
+    do {
+        let conference = Venue(name:"TheWebConf 2027",detail:"",console:"ACM.org/TheWebConf/2027/Conference_Long_Papers/Authors",pending:3,withdrawn:0,rejected:1,papers:[
+            Paper(number:"1",title:"Review pending",status:.pending,reviews:nil,averageRating:nil,submittedAt:500000),
+            Paper(number:"2",title:"Scored",status:.pending,reviews:2,averageRating:"7.50",authorRoles:[.second],submittedAt:300000),
+            Paper(number:"3",title:"Transfer",status:.pending,reviews:nil,averageRating:nil,submittedAt:100000),
+            Paper(number:"4",title:"Old",status:.rejected,reviews:nil,averageRating:"5.50")])
+        let arr = Venue(name:"ACL ARR",detail:"",console:"aclweb.org/ACL/ARR/2026/October/Authors",pending:1,withdrawn:0,rejected:0,papers:[
+            Paper(number:"5",title:"Meta review",status:.pending,reviews:3,averageRating:"3.33",overallAssessments:["4"])])
+        let journals = [IEEEManuscript(number:"MM-1",title:"Transfer",status:"Under Review",publication:"IEEE Transactions on Multimedia",overview:nil,submittedAt:600000),
+                        IEEEManuscript(number:"2",title:"Journal",status:"Accepted",publication:"Springer",overview:nil,springer:true),
+                        IEEEManuscript(number:"3",title:"Gone",status:"Withdrawn",publication:"IEEE",overview:nil)]
+        let tracked = ElsevierPaper(title:"Tracked",status:"Under Review",number:"PR-1",publication:"PR",firstAuthor:nil,correspondingAuthor:nil,submittedOn:nil,reviewsCompleted:nil,reviewsAccepted:nil,reviewsInvited:nil,lastReviewActivity:nil)
+        let idx = SubmissionIndex(venues:[conference,arr],ieee:journals,elsevier:[tracked])
+        let papers = WidgetPapers(idx,venues:[conference,arr],journals:journals,trackers:[tracked])
+        let preview = papers.preview()
+        precondition(papers.all.count == idx.totals.total && papers.all.count == 6)
+        precondition(preview.rows.count == 5 && preview.rows[0].rating=="7.50/10" && preview.rows[1].venue=="TMM")
+        precondition(preview.rows[2].rating=="3.33/5" && preview.rows[2].assessment=="4/5")
+        precondition(preview.rows[0].roles == ["second"] && preview.rows[0].submitted != nil)
+        precondition(preview.rows[0].venueCount == 2 && preview.rows[0].sourceCount == 3)
+        precondition(preview.rows[1].platform == "IEEE" && preview.rows[1].sourceCount == 1)
+        precondition(preview.rows[2].zone == "时区未注明" && preview.rows[2].submitted == nil)
+        precondition(preview.rows[2].schedule == "Rebuttal 11/24 – 11/30 | Notification 12/17 · 元评审")
+        precondition(papers.all.filter{$0.title=="Transfer"}.count == 1 && papers.all[0].number=="MM-1")
+        precondition(papers.all.contains{$0.title=="Tracked"} && papers.all.filter(\.accepted).count==1)
+        let ids = papers.items.map(\.id)
+        let ordered = [ids.last!, ids[0], ids[2], ids[3], ids[4]]
+        var picks = WidgetSelection([ordered[0]] + ordered + [ids[1]])
+        precondition(picks.ids == ordered)
+        picks.toggle(ids[1])
+        precondition(picks.ids == ordered)
+        picks.move(ordered[1],by:-1)
+        picks.move(ordered[1],by:-1)
+        let chosen = papers.preview(selection: picks)
+        precondition(chosen.manual == true && chosen.rows.count == 5)
+        precondition(chosen.rows.map(\.title) == [0,5,2,3,4].map { papers.items[$0].row.title })
+        let reversed = WidgetPapers(idx, venues:[arr,conference],journals:journals.reversed(),trackers:[tracked])
+        precondition(reversed.preview(selection:picks) == chosen)
+        let stale = WidgetSelection(["missing"])
+        precondition(papers.preview(selection:stale).rows.isEmpty)
+        let mixed = papers.preview(selection:WidgetSelection(["missing",ids[2]]))
+        precondition(mixed.rows.map(\.title) == [papers.items[2].row.title])
+        let suite = "app.paperdeck.tests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName:suite)!
+        defer { defaults.removePersistentDomain(forName:suite) }
+        picks.save(to:defaults)
+        precondition(WidgetSelection.load(from:defaults) == picks)
+        for id in ordered { picks.toggle(id) }
+        picks.save(to:defaults)
+        precondition(papers.preview(selection:WidgetSelection.load(from:defaults)) == preview)
+        let json = String(decoding:try! JSONEncoder().encode(chosen),as:UTF8.self)
+        precondition(!ids.contains { json.contains($0) })
+        print("PASS widget selection order, cap, persistence, missing papers, reset, and private IDs")
+        print("PASS widget details, four platforms, deduplication, scores, preview limits")
+    }
+    #endif
     func feed(_ name:String, _ count:Int=0, _ status:SubmissionRefreshStatus = .idle,
               records:Int?=nil, unresolved:Int=0) -> PanelFeed {
         PanelFeed(id:name,name:name,total:count,records:records ?? count,timestamp:"",status:status,unresolved:unresolved)

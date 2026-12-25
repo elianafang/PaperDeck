@@ -326,6 +326,8 @@ struct PanelFeed: Identifiable {
 
 @MainActor
 struct PanelConnections {
+    static let symbol = "square.grid.2x2"
+
     let review:PaperStore
     let ieee:IEEEStore
     let springer:IEEEStore
@@ -392,22 +394,52 @@ private struct SubmissionUpdate: View {
     }
 }
 
+private struct PaperTotalBadge: View {
+    let total: Int
+    var compact = false
+
+    var body: some View {
+        Text(compact ? "\(total) 篇" : "共 \(total) 篇")
+            .bold().monospacedDigit().lineLimit(1).foregroundStyle(accent)
+            .padding(.horizontal, compact ? 6 : 8).padding(.vertical, compact ? 2 : 3)
+            .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(accent.opacity(0.28), lineWidth: 0.7))
+    }
+}
+
+private enum SubmissionTableStyle {
+    static let background = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        .fill(Color(red: 0.115, green: 0.106, blue: 0.118))
+    static var rule: some View {
+        Rectangle().fill(PaperInk.muted.opacity(0.19)).frame(height: 0.7)
+    }
+    static func status(_ value: PaperStatus?) -> Color {
+        switch value {
+        case .pending: return PaperInk.amber
+        case .accepted: return PaperInk.mint
+        case .rejected, .deskRejected: return Color(red: 1, green: 0.57, blue: 0.57)
+        case .withdrawn, nil: return PaperInk.muted
+        }
+    }
+}
+
 private struct PaperDetails: View {
     let index: SubmissionIndex
     let venue: Venue
     private let contentWidth = State<CGFloat>(initialValue: 0)
-
-    private var separateScoreColumns: Bool { contentWidth.wrappedValue >= 400 }
+    // On a narrow ARR panel, give the title its own line rather than stacking score columns.
+    private var titleAbove: Bool { venue.isARR && contentWidth.wrappedValue < 442 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let papers = venue.papers {
-                detailRow("编号", "论文标题", "Average Rating", "状态",
-                          overall: venue.isARR ? "Overall Assessment" : nil, header: true)
-                    .font(.caption2).foregroundStyle(.secondary)
+                detailRow("编号", "论文标题", "Average Rating", nil,
+                          overall: venue.isARR ? "Overall Assessment" : nil)
+                    .font(.caption2.weight(.semibold)).foregroundStyle(PaperInk.muted)
                 ForEach(papers.filter { index.visible(venue.attemptID($0)) }, id: \.number) { paper in
-                    Divider()
-                    detailRow(paper.number, paper.title, ratingText(paper.averageRating), paper.status.label,
+                    SubmissionTableStyle.rule
+                    detailRow(paper.number, paper.title, ratingText(paper.averageRating), paper.status,
                               overall: overallText(paper.overallAssessments), roles: index.resolved(venue.attemptID(paper),paper.authorRoles))
                         .font(.caption)
                         .submissionStyle(index, venue.attemptID(paper))
@@ -419,49 +451,65 @@ private struct PaperDetails: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth.wrappedValue = $0 }
             .padding(.horizontal, 8)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.045)))
+            .background(SubmissionTableStyle.background)
     }
-    private func ratingText(_ score: String?) -> String {
-        guard let score else { return "—" }
-        guard let maximum = venue.ratingMaximum else { return score }
+    private func formattedScore(_ score: String?, maximum: Int?) -> String {
+        guard let score, score.contains(where: \.isNumber) else { return "—" }
+        guard let maximum, !score.contains("/") else { return score }
         return "\(score)/\(maximum)"
+    }
+
+    private func ratingText(_ score: String?) -> String {
+        formattedScore(score, maximum: venue.ratingMaximum)
     }
 
     private func overallText(_ scores: [String]?) -> String? {
         guard let maximum = venue.overallAssessmentMaximum else { return nil }
-        guard let scores, !scores.isEmpty else { return "—" }
-        return scores.map { "\($0)/\(maximum)" }.joined(separator: " · ")
+        let values = (scores ?? []).map { formattedScore($0, maximum: maximum) }.filter { $0 != "—" }
+        return values.isEmpty ? "—" : values.joined(separator: " · ")
     }
 
-    private func detailRow(_ id: String, _ title: String, _ rating: String, _ status: String,
-                           overall: String? = nil, header: Bool = false, roles: [AuthorRole] = []) -> some View {
-        HStack(alignment: .top, spacing: 7) {
+    private func detailRow(_ id: String, _ title: String, _ rating: String, _ status: PaperStatus?,
+                           overall: String? = nil, roles: [AuthorRole] = []) -> some View {
+        let header = status == nil
+        let identity = HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(id).monospacedDigit().frame(width: 42, alignment: .leading)
             AuthoredTitle(title: title, roles: roles).frame(maxWidth: .infinity, alignment: .leading)
-            if let overall, !separateScoreColumns {
-                VStack(spacing: 3) {
-                    Text(rating).monospacedDigit().fontWeight(header ? .bold : .regular)
-                    assessmentCell(overall, header: header)
-                }.frame(width: 106)
+        }
+        let metrics = HStack(alignment: .firstTextBaseline, spacing: 6) {
+            scoreCell(rating, label: "Average Rating", color: PaperInk.sky, header: header)
+                .frame(width: 88)
+            if let overall {
+                scoreCell(overall, label: "Overall Assessment", color: PaperInk.rose, header: header)
+                    .frame(width: 116)
+            }
+            Text(status?.label ?? "状态")
+                .fontWeight(header ? .semibold : .bold)
+                .foregroundStyle(SubmissionTableStyle.status(status))
+                .lineLimit(1).minimumScaleFactor(0.87)
+                .frame(width: 50, alignment: .trailing)
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            if titleAbove {
+                if !header { identity }
+                metrics.frame(maxWidth: .infinity, alignment: .trailing)
             } else {
-                Text(rating).monospacedDigit().fontWeight(header ? .bold : .regular).frame(width: 88)
-                if let overall {
-                    assessmentCell(overall, header: header).frame(width: 112)
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    identity
+                    metrics
                 }
             }
-            Text(status).frame(width: 51, alignment: .trailing)
-        }.padding(.vertical, 6)
+        }.padding(.vertical, header ? 5 : 6)
     }
 
-    private func assessmentCell(_ text: String, header: Bool) -> some View {
-        Text(text).monospacedDigit().fontWeight(.bold)
-            .foregroundStyle(header || text == "—" ? Color.secondary : accent)
-            .lineLimit(header ? 1 : nil)
-            .allowsTightening(header)
+    private func scoreCell(_ text: String, label: String, color: Color, header: Bool) -> some View {
+        Text(verbatim: text).monospacedDigit().fontWeight(header ? .semibold : .bold)
+            .foregroundStyle(header || text == "—" ? PaperInk.muted : color)
+            .lineLimit(header ? 1 : nil).allowsTightening(header)
             .minimumScaleFactor(header ? 0.85 : 1)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel(header ? text : "Overall Assessment \(text)")
+            .accessibilityLabel(header ? text : "\(label) \(text)")
     }
 }
 
@@ -513,15 +561,16 @@ private struct JournalSection: View {
                             Text(compact ? "论文标题 / 编号" : "论文标题 / 期刊 / 编号")
                             Spacer()
                             Text("投稿状态")
-                        }.font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.vertical, 5)
+                        }.font(.caption2.weight(.semibold)).foregroundStyle(PaperInk.muted).padding(.vertical, 5)
                         ForEach(snapshot.manuscripts.filter { index.visible($0.attemptID) }, id: \.attemptID) { paper in
-                            Divider()
+                            SubmissionTableStyle.rule
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     AuthoredTitle(title: paper.title, roles: index.resolved(paper.attemptID,paper.authorRoles))
                                     JournalReference(publication: paper.publication, number: paper.displayNumber, compact: compact)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
-                                Text(paper.status).multilineTextAlignment(.trailing)
+                                Text(paper.status).fontWeight(.semibold)
+                                    .foregroundStyle(SubmissionTableStyle.status(paper.category)).multilineTextAlignment(.trailing)
                                     .fixedSize(horizontal: false, vertical: true).frame(width: 98, alignment: .trailing)
                             }.font(.caption).padding(.vertical, 5)
                                 .submissionStyle(index, paper.attemptID)
@@ -534,7 +583,7 @@ private struct JournalSection: View {
                 }
             }.padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.045)))
+                .background(SubmissionTableStyle.background)
                 .padding(.bottom, 5)
         }
         Divider()
@@ -573,9 +622,9 @@ private struct ElsevierSection: View {
                         Text(compact ? "论文标题 / 编号" : "论文标题 / 期刊 / 编号")
                         Spacer()
                         Text("投稿状态")
-                    }.font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.vertical, 5)
+                    }.font(.caption2.weight(.semibold)).foregroundStyle(PaperInk.muted).padding(.vertical, 5)
                     ForEach(store.sortedEntries.filter { index.visible($0.paper?.attemptID ?? "") }) { entry in
-                        Divider()
+                        SubmissionTableStyle.rule
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 if let paper = entry.paper {
@@ -597,7 +646,8 @@ private struct ElsevierSection: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
-                            Text(entry.paper?.status ?? "—").multilineTextAlignment(.trailing)
+                            Text(entry.paper?.status ?? "—").fontWeight(.semibold)
+                                .foregroundStyle(SubmissionTableStyle.status(entry.paper?.category)).multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true).frame(width: 98, alignment: .trailing)
                             Link(destination: entry.trackingURL) {
                                 Image(systemName: "arrow.up.right").frame(width: 16)
@@ -612,7 +662,7 @@ private struct ElsevierSection: View {
                 }
             }.padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.045)))
+                .background(SubmissionTableStyle.background)
                 .padding(.bottom, 5)
         }
         Divider()
@@ -703,6 +753,32 @@ private struct SyncBadge {
     }
 }
 
+enum CompactVenue {
+    private static let journalNames = [
+        "IEEE Transactions on Pattern Analysis and Machine Intelligence": "TPAMI",
+        "IEEE Transactions on Multimedia": "TMM",
+        "IEEE Transactions on Audio, Speech and Language Processing": "TASLP",
+        "IEEE Transactions on Circuits and Systems for Video Technology": "TCSVT",
+        "IEEE Transactions on Knowledge and Data Engineering": "TKDE",
+        "IEEE Transactions on Image Processing": "TIP",
+        "IEEE Transactions on Neural Networks and Learning Systems": "TNNLS",
+        "IEEE Transactions on Signal Processing": "TSP",
+        "IEEE Transactions on Information Theory": "TIT"
+    ]
+
+    static func shortName(_ name: String, conference: Bool) -> String {
+        if let short = Self.journalNames[name] { return short }
+        if conference {
+            return name.replacingOccurrences(of: " · 长文", with: "")
+                .replacingOccurrences(of: " · 第一轮", with: " R1")
+                .replacingOccurrences(of: "ACL ARR · ", with: "ARR ")
+                .replacingOccurrences(of: " 年 ", with: ".")
+                .replacingOccurrences(of: " 月", with: "")
+        }
+        return name.count > 18 ? String(name.prefix(17)) + "…" : name
+    }
+}
+
 private struct MiniSource {
     let badge: SyncBadge
     let counts: SubmissionCounts
@@ -723,30 +799,6 @@ private struct MiniSource {
         }
     }
 
-    private static let journalNames = [
-        "IEEE Transactions on Pattern Analysis and Machine Intelligence": "TPAMI",
-        "IEEE Transactions on Multimedia": "TMM",
-        "IEEE Transactions on Audio, Speech and Language Processing": "TASLP",
-        "IEEE Transactions on Circuits and Systems for Video Technology": "TCSVT",
-        "IEEE Transactions on Knowledge and Data Engineering": "TKDE",
-        "IEEE Transactions on Image Processing": "TIP",
-        "IEEE Transactions on Neural Networks and Learning Systems": "TNNLS",
-        "IEEE Transactions on Signal Processing": "TSP",
-        "IEEE Transactions on Information Theory": "TIT"
-    ]
-
-    private func shortName(_ name: String) -> String {
-        if let short = Self.journalNames[name] { return short }
-        if badge.source == "会议" {
-            return name.replacingOccurrences(of: " · 长文", with: "")
-                .replacingOccurrences(of: " · 第一轮", with: " R1")
-                .replacingOccurrences(of: "ACL ARR · ", with: "ARR ")
-                .replacingOccurrences(of: " 年 ", with: ".")
-                .replacingOccurrences(of: " 月", with: "")
-        }
-        return name.count > 18 ? String(name.prefix(17)) + "…" : name
-    }
-
     func summary(_ limit: Int) -> AttributedString {
         guard counts.total > 0 else {
             return AttributedString(badge.label == "未同步" ? "尚未读取投稿列表" : "暂无匹配稿件")
@@ -761,7 +813,7 @@ private struct MiniSource {
         let shown = distribution.prefix(limit)
         for group in shown {
             if !line.characters.isEmpty { line += AttributedString("  ·  ") }
-            line += AttributedString(shortName(group.name) + " ")
+            line += AttributedString(CompactVenue.shortName(group.name, conference: badge.source == "会议") + " ")
             line += quantity("×" + String(group.count))
         }
         let others = counts.total - shown.reduce(0) { $0 + $1.count }
@@ -830,7 +882,7 @@ private struct MiniOverview: View {
                             .font(.system(size: 12, weight: .bold)).foregroundStyle(accent)
                         Image(nsImage: NSApp.applicationIconImage)
                             .resizable().interpolation(.high).frame(width: 22, height: 22)
-                        Text("\(totals.total) 篇").font(.system(size: 16, weight: .bold))
+                        PaperTotalBadge(total: totals.total, compact: true).font(.system(size: 16, weight: .bold))
                     }.frame(height: 26).contentShape(Rectangle())
                 }.help("展开论文表格，保留当前筛选").accessibilityLabel("最大化").accessibilityValue("共 \(totals.total) 篇")
                 Spacer(minLength: 1)
@@ -1040,8 +1092,10 @@ struct PaperPanel: View {
                 Spacer(minLength: 0)
                 UpdateControl(updates: updates)
                 Button { platformState.wrappedValue.toggle() } label: {
-                    Image(systemName:"plus").frame(width:21,height:26).contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(accent).help("连接投稿平台或查看同步详情")
+                    Image(systemName: PanelConnections.symbol)
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 21, height: 26).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(accent).help("投稿平台 · 连接平台或查看同步详情")
                     .accessibilityLabel("管理投稿平台")
                     .popover(isPresented:platformState.projectedValue) {
                         VStack(alignment:.leading,spacing:8) {
@@ -1097,7 +1151,7 @@ struct PaperPanel: View {
                     .help("刷新已连接的投稿来源").accessibilityLabel("刷新投稿状态")
             }
             HStack(spacing: 12) {
-                Text("共 \(totals.total) 篇").bold()
+                PaperTotalBadge(total: totals.total)
                 Text("\(totals.pending) 在投")
                 Text("\(totals.accepted) 录用")
                 if history {
@@ -1115,7 +1169,10 @@ struct PaperPanel: View {
                 VStack(spacing: 0) {
                     Divider()
                     if visible.isEmpty && selectedRole == nil {
-                        Button(connections.canRefresh ? "暂无在投或录用稿件 · 管理平台" : "＋ 连接投稿平台") { platformState.wrappedValue=true }
+                        Button { platformState.wrappedValue=true } label: {
+                            Label(connections.canRefresh ? "暂无在投或录用稿件 · 管理平台" : "连接投稿平台",
+                                  systemImage: PanelConnections.symbol)
+                        }
                             .buttonStyle(.plain).foregroundStyle(accent).padding(.vertical,10)
                     }
                     if let selectedRole, totals.total == 0 {
