@@ -23,7 +23,9 @@
     "update": "Muss ich die Mac-App neu installieren?",
     "compare": "Wie unterscheiden sich die Versionen?",
     "trackedAuthor": "Wie ändere ich den Autorennamen?",
-    "feedback": "Wie sende ich Feedback?"
+    "feedback": "Wie sende ich Feedback?",
+    "springer": "Wie verfolge ich Beiträge bei Springer Nature?",
+    "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?"
   },
   "faqA": {
     "upgrades": "Bei 1.0.0 die ZIP unter Windows in einen neuen Ordner entpacken oder unter Android die neue APK darüber installieren. 1.2.8 prüft beim Start und alle 12 Stunden. Automatische Installation ist voreingestellt. Android prüft auch bei Rückkehr und fragt ggf. nach.",
@@ -37,7 +39,9 @@
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
     "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
-    "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben."
+    "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben.",
+    "springer": "In der Demo genügt ein Klick auf +. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",
+    "hourly": "Nein. Auf dem Mac werden die Daten stündlich und bei Bedarf nach dem Aufwachen oder Entsperren abgerufen. Softwareupdates lassen sich separat einstellen. Weitere Bestätigungen erfolgen auf der offiziellen Website."
   },
   "actions": {
     "demo": "Interaktive Vorschau",
@@ -218,5 +222,10 @@
     "有审回": "Gutachten",
     "暂无匹配稿件": "Keine Treffer",
     "保存": "Speichern"
+  },
+  "demoSources": {
+    "title": "Einreichungsportale",
+    "hint": "Wähle die Portale für die Demo aus.",
+    "done": "Fertig"
   }
 }

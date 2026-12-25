@@ -23,7 +23,9 @@
     "update": "Dois-je réinstaller sur Mac ?",
     "compare": "Quelles différences entre les plateformes ?",
     "trackedAuthor": "Comment modifier le nom suivi ?",
-    "feedback": "Comment envoyer un avis ?"
+    "feedback": "Comment envoyer un avis ?",
+    "springer": "Comment suivre mes articles chez Springer Nature ?",
+    "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?"
   },
   "faqA": {
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
@@ -37,7 +39,9 @@
     "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
     "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",
-    "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci."
+    "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci.",
+    "springer": "Dans la démo, utilisez +. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
+    "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel."
   },
   "actions": {
     "demo": "Aperçu interactif",
@@ -218,5 +222,10 @@
     "有审回": "Avis reçus",
     "暂无匹配稿件": "Aucun article",
     "保存": "Enregistrer"
+  },
+  "demoSources": {
+    "title": "Plateformes de soumission",
+    "hint": "Sélectionnez les plateformes à afficher dans la démo.",
+    "done": "Terminé"
   }
 }

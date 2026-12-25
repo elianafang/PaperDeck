@@ -6,7 +6,7 @@
   <strong>Your submissions at a glance.</strong><br>
   Track review scores, journal status and upcoming rebuttal deadlines in one place.
 </p>
-<p align="center"><b>OpenReview</b> &nbsp; · &nbsp; <b>IEEE Research Exchange</b> &nbsp; · &nbsp; <b>Elsevier</b></p>
+<p align="center"><b>OpenReview</b> &nbsp; · &nbsp; <b>IEEE Research Exchange</b> &nbsp; · &nbsp; <b>Elsevier</b> &nbsp; · &nbsp; <b>Springer Nature</b></p>
 <p align="center">
   <a href="https://github.com/elianafang/PaperDeck/releases/latest"><strong>Download</strong></a> &nbsp; · &nbsp;
   <a href="https://paperdeck.pilab.work/en/">Try the demo</a> &nbsp; · &nbsp;
@@ -24,15 +24,15 @@
 
 ## Download
 
-[**v1.2.18**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.18) preselects Keychain Auto Sign-In for new Mac users and preserves existing settings. [All releases](https://github.com/elianafang/PaperDeck/releases).
+[**v1.2.19**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.19) shows only the platforms you use and adds experimental Springer Nature support on macOS, Windows and Android. [All releases](https://github.com/elianafang/PaperDeck/releases).
 
 | System | Package | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
 
 **In development · no public install yet**
 
@@ -49,7 +49,8 @@
 | --- | --- | --- |
 | OpenReview | Sign in with your author account | Supported venues and cycles, submission IDs, review scores and decisions |
 | IEEE Research Exchange | Sign in with your IEEE account | Journal, manuscript ID and editorial status. The reader tries to set publication, submission status and author role to **All** to include coauthored papers. |
-| Elsevier | Copy the full **Track your submission** link from the journal email. On Mac, click **+** beside Elsevier. | The status of the manuscript identified by that link. Each manuscript has its own link. |
+| Springer Nature (experimental) | Connect in account settings or sign in via the official site and refresh | Reads titles, journals, status and available IDs and dates from [Your research → Submitted](https://support.springernature.com/en/support/solutions/articles/6000228447) for submitting or corresponding authors. Tested with offline fixtures only. |
+| Elsevier | Copy the full **Track your submission** link from the journal email. On Mac, click **+** and choose Elsevier. | The status of the manuscript identified by that link. Each manuscript has its own link. |
 
 **On a Mac**, drag the bottom-right corner to resize the widget. Click the top-left control for a translucent overview. With *Click wallpaper to reveal desktop* enabled in macOS, click the wallpaper to check your submissions, then click again to restore your windows.
 
@@ -96,7 +97,9 @@ Read the message for that journal source. If the portal has limited requests, wa
 <details>
 <summary><strong>How often does PaperDeck refresh papers and check for updates?</strong></summary>
 
-Windows and Android default to refreshing configured sources every 30 minutes. Choose 15, 30, 60 or 120 minutes, or switch to manual refresh. Android refreshes in the foreground and checks for overdue work when you return.
+On Mac, background refresh runs hourly by default while the app is running and your session is unlocked. It catches up once after sleep. In Preferences, you can change refresh and automatic software updates without an app password. Only managing saved login details requires unlocking.
+
+New Windows and Android installations refresh configured sources every hour. Existing intervals are preserved. Choose 15, 30, 60 or 120 minutes, or switch to manual refresh. Android refreshes in the foreground and checks for overdue work when you return.
 
 The three released clients check for software updates at launch and every 12 hours. On Mac, right-click **Check for updates** to manage automatic installation. Windows and Android expose this option in settings. Android may ask you to confirm installation.
 

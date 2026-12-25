@@ -19,10 +19,10 @@
 .bar button,.demo-foot,.summary,.clear{color:var(--accent)}
 .bar button{font-size:13px;padding:6px 5px;white-space:nowrap;flex-shrink:0}
 #compact{width:auto;color:#fafafa;margin-right:auto;font-weight:690;letter-spacing:-.9px;font-size:23px;padding:4px 6px 4px 0}
-#refresh{display:grid;place-items:center;margin-right:-4px}
+#refresh{display:grid;place-items:center;margin-right:0}
 #refresh:disabled{cursor:progress;color:#ffdee9}
 @keyframes spin{to{transform:rotate(360deg)}}
-.demo:not(.checking) #refresh:disabled svg{animation:spin .75s linear infinite}
+.demo:not(.checking):has(#check-update:disabled) #refresh:disabled svg{animation:spin .75s linear infinite}
 .summary,.legend{display:flex;align-items:center;margin:4px -5px 0;white-space:nowrap;justify-content:space-between;flex-wrap:wrap}
 .summary{font-weight:600;max-width:320px}
 .legend{font-size:12px;margin:1px -5px 10px;color:#c6c6ca;max-width:340px}
@@ -70,7 +70,7 @@ button.data[aria-expanded=true]{color:var(--accent)}
 #submissions{max-height:282px}.paper button{padding-inline:7px;font-size:12px}.group{gap:6px}.schedule{font-size:11px}
 }
 @media(max-width:375px){.summary{font-size:12px}.legend{font-size:10px}#compact{font-size:18px}}
-@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.primary,.demo button,.disclosure:before{transition:none}.demo:not(.checking) #refresh:disabled svg{animation:none}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.primary,.demo button,.disclosure:before{transition:none}.demo:not(.checking):has(#check-update:disabled) #refresh:disabled svg{animation:none}}
 
 .see-update{color:var(--bright);text-decoration:underline;text-underline-offset:3px}
 .bar button:disabled{cursor:progress}
@@ -479,3 +479,16 @@ body[data-os=unknown] .platform i,body[data-os=unknown] .platform b{display:none
 
 .intro .roadmap,.roadmap{font-size:13px;line-height:1.5;color:#d9b9c7;margin:10px 0 0}
 .roadmap:before,.availability:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff92bd;vertical-align:2px;margin-right:8px}
+
+/* Interactive submission platform chooser */
+.demo .bar{flex-wrap:wrap}
+.demo .bar #platform-picker{font-size:21px;line-height:1;min-width:28px;padding:3px}
+.demo .more-sources{color:var(--accent);background:#ff88b51c;border-radius:7px;margin-inline:5px;padding:2px 7px;font-weight:650}
+.demo #demo-platforms{box-sizing:border-box;width:min(360px,92vw);margin:auto;padding:20px;background:#181418;color:#fff;border:1px solid #ffffff24;border-radius:20px;box-shadow:0 12px 55px #0009;font-size:15px;text-align:left}
+#demo-platforms::backdrop{background:#090609a6;backdrop-filter:blur(5px)}
+#demo-platforms p{font-size:13px;color:#cec2c9;margin:6px 0 12px}
+#demo-platforms label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;border-top:1px solid #ffffff18;font-size:14px;flex-wrap:wrap}
+#demo-platforms input{accent-color:#ff89b9;width:17px;height:17px}
+#demo-platforms small{color:#ccc1c7;margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums}
+.demo #demo-platforms form button{margin-top:12px;padding:10px;border-radius:12px;background:#ff91bf;color:#23121b;width:100%;font-weight:650}
+.demo #sync-times>div:first-child{max-width:none}

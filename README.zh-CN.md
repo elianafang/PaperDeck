@@ -6,7 +6,7 @@
   <strong>投稿进展，一眼看清。</strong><br>
   在同一个看板里查看会议评分、期刊审稿进度和作者回复截止时间。
 </p>
-<p align="center"><b>OpenReview</b> &nbsp; · &nbsp; <b>IEEE Research Exchange</b> &nbsp; · &nbsp; <b>Elsevier</b></p>
+<p align="center"><b>OpenReview</b> &nbsp; · &nbsp; <b>IEEE Research Exchange</b> &nbsp; · &nbsp; <b>Elsevier</b> &nbsp; · &nbsp; <b>Springer Nature</b></p>
 <p align="center">
   <a href="https://github.com/elianafang/PaperDeck/releases/latest"><strong>下载最新版</strong></a> &nbsp; · &nbsp;
   <a href="https://paperdeck.pilab.work/zh/">在线体验</a> &nbsp; · &nbsp;
@@ -24,15 +24,15 @@
 
 ## 下载安装
 
-[**v1.2.18**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.18) 首次设置 Mac 版时默认勾选钥匙串自动登录，已有账号保留原设置。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.19**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.19) 按实际投稿显示平台和刷新状态。macOS、Windows 和 Android 新增 Springer Nature 试验性支持。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/PaperDeck-1.2.18-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.18/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 
@@ -49,7 +49,8 @@
 | --- | --- | --- |
 | OpenReview | 使用作者账号登录 | 已支持的会议与轮次、稿件编号、评审评分和决定 |
 | IEEE Research Exchange | 使用 IEEE 账号登录 | 期刊、稿号和编辑处理状态。读取时尝试将期刊、投稿状态、作者角色都切换到 All，包含合著稿件 |
-| Elsevier | 从期刊邮件复制该篇论文的 **Track your submission** 完整链接。Mac 点 Elsevier 旁的「＋」 | 该链接对应稿件的进展。每篇稿件使用自己的链接 |
+| Springer Nature（试验性） | 在账号设置中连接，或打开官网完成验证后刷新 | 读取 [Your research → Submitted](https://support.springernature.com/en/support/solutions/articles/6000228447) 中可见的稿件、期刊、状态及页面提供的稿号与日期。通讯作者或投稿人可查。当前仅完成离线模拟测试。 |
+| Elsevier | 从期刊邮件复制该篇论文的 **Track your submission** 完整链接。Mac 点顶部「＋」并选择 Elsevier | 该链接对应稿件的进展。每篇稿件使用自己的链接 |
 
 **Mac 桌面技巧**　拖动右下角调整大小，点击左上角切换半透明总览。若已在 macOS 开启「点按墙纸以显示桌面」，点一下空白桌面就能看到总览，再点一下恢复工作窗口。
 
@@ -96,7 +97,9 @@
 <details>
 <summary><strong>自动刷新投稿和自动更新软件有什么区别？</strong></summary>
 
-Windows 和 Android 默认每 30 分钟刷新已设置的投稿来源，可调整为 15、30、60、120 分钟或仅手动。Android 在前台运行时刷新，回到应用时补做已到期的刷新。
+Mac 默认每小时刷新投稿。App 运行中若因休眠或锁屏错过刷新，恢复后补一次。在首选项里可分别设置后台刷新和自动安装软件更新，只有管理登录信息时需要 App 密码。
+
+Windows 和 Android 新安装默认每小时刷新，保留已有间隔设置，可调整为 15、30、60、120 分钟或仅手动。Android 在前台运行时刷新，回到应用时补做已到期的刷新。
 
 三个已发布客户端在启动时及每 12 小时检查软件版本。Mac 可右键点击「检查更新」设置自动安装。Windows 和 Android 在设置里管理自动安装，Android 安装时可能需要系统确认。
 

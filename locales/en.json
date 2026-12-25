@@ -23,7 +23,9 @@
     "update": "Do I need to reinstall on Mac?",
     "compare": "How do the platforms differ?",
     "trackedAuthor": "How do I change the tracked author?",
-    "feedback": "How do I send feedback?"
+    "feedback": "How do I send feedback?",
+    "springer": "How do I track Springer Nature submissions?",
+    "hourly": "Does background refresh need my app password?"
   },
   "faqA": {
     "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
@@ -37,7 +39,9 @@
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
     "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
-    "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work."
+    "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work.",
+    "springer": "Use + to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
+    "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site."
   },
   "actions": {
     "demo": "Interactive preview",
@@ -218,5 +222,10 @@
     "有审回": "Reviewed",
     "暂无匹配稿件": "No matching papers",
     "保存": "Save"
+  },
+  "demoSources": {
+    "title": "Submission platforms",
+    "hint": "Select platforms to show their sample submissions.",
+    "done": "Done"
   }
 }

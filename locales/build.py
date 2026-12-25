@@ -87,6 +87,7 @@ def build(code):
         '请选择要下载的版本。':p.unknown,'打开 App':a.openApp,
         '打开网页 App ↗':a.openWeb+' ↗','打开 iOS 网页 App':a.openWeb,'Download':m.download,
     }
+    t.update(zip(['投稿平台','勾选平台，查看对应的示例稿件。','完成选择'], [d.demoSources.title, d.demoSources.hint, d.demoSources.done]))
     page = page.replace('lang="zh-CN"',f'lang="{code}"').replace('src="/app.js"',f'src="/{code}/app.js"')
     page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android</title>',page)
     page = re.sub('<meta name="description".*?>', '<meta name="description" content="'+html.escape(m.lead)+'">',page)

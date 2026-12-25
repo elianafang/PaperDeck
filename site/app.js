@@ -8,7 +8,7 @@ const states = {pending:'在投', accepted:'录用', rejected:'拒稿', withdraw
 const venues = {
   cvpr: {name:'CVPR 2027', schedule:'Rebuttal 2027/01/25 → 02/01 08:00 | Notification 2027/02/25', brief:'Rebuttal 01/25→02/01 08:00 | Notification 02/25'},
   arr: {name:'ACL ARR 2026 年 10 月', schedule:'Rebuttal 2026/11/24 – 11/30 | Notification 2026/12/17 · 元评审', brief:'Rebuttal 11/24–11/30 | Notification 12/17'},
-  ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}
+  ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'}
 };
 // Venue, paper, role, initial outcome, score or editorial stage, review scores or journal.
 const sample = [
@@ -25,7 +25,8 @@ const sample = [
   ['elsevier','Adaptive Visual Tracking','first','pending','Under Review','Pattern Recognition'],
   ['elsevier','Finding Edges in Motion','last','accepted','Accepted','Image and Vision Computing'],
   ['arr','Reading Between Tables','first','pending','3.50 / 5','3 / 5 · 4 / 5 · 3.5 / 5'],
-  ['cvpr','Audio-Guided Video Retrieval','corresponding','withdrawn','—']
+  ['cvpr','Audio-Guided Video Retrieval','corresponding','withdrawn','—'],
+  ['springer','Mapping Forest Canopies','second','pending','With Editor','Scientific Reports']
 ];
 
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
@@ -71,24 +72,61 @@ function paperRow(p) {
     <div>投稿日期　${p.venue==='arr'?'2026-10-':'2026-11-'}${12+p.id}</div>
     ${current(p)?'':'<div>历史投稿 · 不计入统计</div>'}</div></div>`;
 }
-const sources=['会议','IEEE','Elsevier'];
-const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41'];
+const keys=['conference','ieee','elsevier','springer'];
+const sources=['OpenReview','IEEE','Elsevier','Springer Nature'];
+const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42'];
 let syncTimes=initialTimes.slice();
+const connected=new Set(keys.slice(0,2));
+const sourceFor=p=>venues[p.venue].schedule?'conference':p.venue;
+const enabled=p=>connected.has(sourceFor(p));
+const activeIndices=()=>keys.map((_,i)=>i).filter(i=>connected.has(keys[i]));
+const picker=el('demo-platforms');
+function pickSources(){
+  if (el("platform-picker").disabled) return;
+  el('platform-options').innerHTML=keys.map((key,i)=>{
+    const active=connected.has(key);
+    const n=papers.filter(p=>current(p)&&sourceFor(p)===key).length;
+    return '<label><input type="checkbox" value="'+key+'" '+(active?'checked':'')+'>'+sources[i]+
+      '<small>'+n+' 篇'+(active?' · '+syncTimes[i].slice(-8):'')+'</small></label>';
+  }).join('');
+  picker.showModal();
+}
+el('platform-picker').onclick=pickSources;
+picker.onchange=({target})=>{
+  const key=target.value;
+  if (target.checked) {connected.add(key); expanded.add(key)}
+  else {connected.delete(key); expanded.delete(key)}
+  filter=''; selected=null;
+  el('stamp').textContent='';
+  render();
+  const row=el('row-'+key);
+  if (row && !compact()) reveal(row);
+  const label=target.nextElementSibling;
+  label.textContent=label.textContent.split(' · ')[0]+(target.checked?' · '+syncTimes[keys.indexOf(key)].slice(-8):'');
+};
+picker.onclick=e=>{
+  const r=picker.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) picker.close();
+};
+function moreSources(ids){
+  return ids.length>2?'<button class="more-sources" aria-label="投稿平台 +'+(ids.length-2)+'">+'+(ids.length-2)+'</button>':'';
+}
 function showTimes(){
-  el('sync-times').innerHTML='<div title="'+syncTimes[0]+'">会议 <time>'+syncTimes[0].slice(-8)+'</time></div><div>'+
-    sources.slice(1).map((name,i)=>'<span title="'+syncTimes[i+1]+'">'+name+' '+syncTimes[i+1].slice(-8)+'</span>').join(' · ')+'</div>';
+  const ids=activeIndices();
+  el('sync-times').innerHTML=ids.slice(0,2).map((i,j)=>'<div title="'+syncTimes[i]+'">'+sources[i]+' <time>'+
+    syncTimes[i].slice(-8)+'</time>'+(j===1?moreSources(ids):'')+'</div>').join('');
 }
 const shortRoles = {first:'一作',second:'二作',corresponding:'通讯',last:'尾作'};
 function miniSource(rows, i) {
-  const group=rows.filter(p=>i===0 ? venues[p.venue].schedule : p.venue===(i===1?'ieee':'elsevier'));
+  const group=rows.filter(p=>sourceFor(p)===keys[i]);
   const names=new Map();
   for(const p of group) {
     const name=p.journal ? p.journal.replace(/^IEEE /,'').replace('Pattern Recognition','PR').replace('Image and Vision Computing','IVC') :
       p.venue==='arr'?'ARR 2026.10':venues[p.venue].name;
     names.set(name,(names.get(name)||0)+1);
   }
-  const progress=['有评分','审稿中','有审回'][i];
-  const n=group.filter(p=>i===0?/\d/.test(p.detail):i===1?p.detail==='Under Review':p.reviewsCompleted>0).length;
+  const progress=['有评分','审稿中','有审回','审稿中'][i];
+  const n=group.filter(p=>i===0?/\d/.test(p.detail):i!==2?p.detail==='Under Review':p.reviewsCompleted>0).length;
   const busy=el('refresh').disabled&&!demo.classList.contains('checking');
   const line=[...names].sort(([a,u],[b,v])=>v-u||a.localeCompare(b)).map(([name,n])=>
     '<span>'+name+' <b class="quantity">×'+n+'</b></span>').join('<i aria-hidden="true">·</i>');
@@ -109,7 +147,7 @@ function overview(records) {
     makeFilter(key,dot(key)+label+' '+count(records,key),roles[key])).join('');
   el('mini').innerHTML='<div class="meter"><span></span><span></span></div>'+
     '<div class="legend" role="group" aria-label="按作者身份筛选">'+chips+'</div>'+
-    sources.map((_,i)=>miniSource(rows,i)).join('');
+    activeIndices().slice(0,2).map(i=>miniSource(rows,i)).join('')+moreSources(activeIndices());
   const meter=el('mini').querySelector('.meter');
   meter.firstElementChild.style.flex=pending;
   meter.lastElementChild.style.flex=accepted;
@@ -120,12 +158,12 @@ function render() {
   const focus = active?.hasAttribute('data-filter') ? '[data-filter="'+active.dataset.filter+'"]' :
     active?.id && list.contains(active) ? '#'+active.id : null;
   const scroll = list.scrollTop;
-  const records=papers.filter(current);
+  const records=papers.filter(enabled).filter(current);
   overview(records);
-  const visible = papers.filter(matches);
+  const visible = papers.filter(enabled).filter(matches);
   const groups = Object.keys(venues).filter(key => visible.some(p=>p.venue===key));
   const hasConference = groups.some(key=>venues[key].schedule);
-  const all = !compact() && groups.every(isOpen) && (!hasConference || isOpen('conference'));
+  const all = groups.length>0 && !compact() && groups.every(isOpen) && (!hasConference || isOpen('conference'));
   el('compact').setAttribute('aria-expanded', String(!compact()));
   el('compact').setAttribute('aria-label', compact() ? '最大化，恢复论文表格' : '最小化，显示缩略总览');
   el('expand').textContent = all ? '全部收起' : '全部展开';
@@ -155,7 +193,9 @@ function render() {
   if (conference) conference = section('conference',groupLabel('OpenReview',total),
     '<div class="data labels"><span>会议 · AoE</span><span>稿件</span><span>在投</span><span>录用</span></div>'+conference,'group');
   const filterNote = filter ? `<button class="clear" data-filter="">${states[filter] || roles[filter]} · ${visible.length} 篇　清除筛选 ×</button>` : '';
-  list.innerHTML = filterNote + conference + journal;
+  list.innerHTML = filterNote + conference + journal + (!connected.size?'<button class="more-sources">＋ 投稿平台</button>':'');
+  el('expand').disabled=!connected.size;
+  if (!el('check-update').disabled) el('refresh').disabled=!connected.size;
   list.scrollTop = scroll;
   const hint = compact() ? '点击左上角还原' :
     list.scrollHeight > list.clientHeight ? '滚动查看投稿' :
@@ -176,6 +216,7 @@ function reveal(node) {
 demo.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
+  if(button.classList.contains('more-sources')) return pickSources();
   const {section:key, paper, filter:choice} = button.dataset;
   if (choice !== undefined) {
     filter = choice===filter ? '' : choice;
@@ -210,12 +251,13 @@ el('expand').onclick = () => {
 let timer, step = 0;
 const checkUpdate = el('check-update');
 checkUpdate.onclick = () => {
-  checkUpdate.disabled = el('refresh').disabled = true;
+  el('platform-picker').disabled = checkUpdate.disabled = el('refresh').disabled = true;
   checkUpdate.textContent = '检查中…';
   demo.classList.add('checking');
   el('stamp').textContent = '正在模拟检查更新…';
   timer = setTimeout(() => {
-    checkUpdate.disabled = el('refresh').disabled = false;
+    el('platform-picker').disabled = checkUpdate.disabled = false;
+    el('refresh').disabled = !connected.size;
     demo.classList.remove('checking');
     checkUpdate.textContent = '检查更新';
     el('stamp').textContent = '模拟检查 · v'+release.version+' 已是最新版';
@@ -225,13 +267,15 @@ const updates = [
   [0, 'accepted',venues.cvpr.name+' 新录用 1 篇'],
   [9, 'pending','IEEE TMM 进入外审','Under Review'],
   [5, 'accepted',venues.arr.name+' 新录用 1 篇'],
+  [14,'pending','Springer Nature 进入外审','Under Review'],
   [10,'accepted','Elsevier 新录用 1 篇','Accepted']
 ];
 el('refresh').onclick = () => {
-  checkUpdate.disabled = el('refresh').disabled = true;
+  el('platform-picker').disabled = checkUpdate.disabled = el('refresh').disabled = true;
   el('stamp').textContent = '正在刷新示例投稿…';
-  overview(papers.filter(current));
+  overview(papers.filter(enabled).filter(current));
   timer = setTimeout(() => {
+    while(step<updates.length && !enabled(papers[updates[step][0]])) step++;
     const update = updates[step++];
     let message = '已恢复初始示例';
     if (update) {
@@ -244,19 +288,22 @@ el('refresh').onclick = () => {
       papers = initialPapers();
       step = 0;
     }
-    checkUpdate.disabled = el('refresh').disabled = false;
-    const time=new Date(syncTimes[2].replace(' ','T')+'+08:00');
+    el('platform-picker').disabled = checkUpdate.disabled = false;
+    el('refresh').disabled = !connected.size;
+    const time=new Date([...syncTimes].sort().pop().replace(' ','T')+'+08:00');
     time.setUTCMinutes(time.getUTCMinutes()+1);
-    syncTimes=sources.map((_,i)=>new Date(time.getTime()+8*3600000-(2-i)*1000).toISOString().slice(0,19).replace('T',' '));
+    syncTimes=sources.map((_,i)=>!connected.has(keys[i])?syncTimes[i]:new Date(time.getTime()+8*3600000-(2-i)*1000).toISOString().slice(0,19).replace('T',' '));
     el('stamp').textContent = message;
     render();
   },850);
 };
 el('reset').onclick = () => {
   clearTimeout(timer);
+  connected.clear(); keys.slice(0,2).forEach(k=>connected.add(k));
   step = 0;
   papers = initialPapers();
-  checkUpdate.disabled = el('refresh').disabled = false;
+  el('platform-picker').disabled = checkUpdate.disabled = false;
+    el('refresh').disabled = !connected.size;
   demo.classList.remove('checking');
   checkUpdate.textContent = '检查更新';
   el('inventory').hidden = false;
