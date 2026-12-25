@@ -15,7 +15,7 @@ class Test {
         var rel=new Release(meta);
         var newBytes=File.ReadAllBytes(next);
         rel.Verify(newBytes);
-        Require(rel.Build==18&&rel.Version=="1.2.19");
+        Require(rel.Build==19&&rel.Version=="1.2.20");
         var bad=newBytes.ToArray();bad[200]^=1;
         Reject(()=>rel.Verify(bad));
         Reject(()=>new Release("X"+meta.Substring(1)));
@@ -38,7 +38,7 @@ class Test {
         Require(old.SequenceEqual(File.ReadAllBytes(exe)));
         var stage2=Path.Combine(folder,"stage2");Directory.CreateDirectory(stage2);
         rel.Apply(newBytes,target,stage2);
-        Require(AssemblyName.GetAssemblyName(exe).Version.ToString()=="1.2.19.0");
+        Require(AssemblyName.GetAssemblyName(exe).Version.ToString()=="1.2.20.0");
         Require(File.ReadAllText(userData)=="fixture");
         using(var zip=ZipFile.OpenRead(next)){
             foreach(var entry in zip.Entries){
@@ -48,6 +48,6 @@ class Test {
                 }
             }
         }
-        Console.WriteLine("Windows update: signature, tamper, platform mismatch, rollback and 1.0.0 -> 1.2.19 passed");
+        Console.WriteLine("Windows update: signature, tamper, platform mismatch, rollback and 1.0.0 -> 1.2.20 passed");
     }
 }

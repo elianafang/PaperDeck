@@ -24,15 +24,15 @@
 
 ## 下载安装
 
-[**v1.2.19**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.19) 按实际投稿显示平台和刷新状态。macOS、Windows 和 Android 新增 Springer Nature 试验性支持。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
+[**v1.2.20**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.20) 为 Mac 增加通知中心小组件，可自选稿件并排序。桌面表格用蓝色、玫粉色区分两种评分，稿件总数单独高亮。Windows 和 Android 同步版本号。[全部版本](https://github.com/elianafang/PaperDeck/releases)。
 
 | 系统 | 安装包 | 安装步骤 |
 | --- | --- | --- |
-| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
+| macOS 15 及以上 | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-mac.zip) | 解压，将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | 完整解压，运行 `PaperDeck.exe`。保留同目录的其他文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8 及以上 | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | 打开 APK，按系统提示安装。需要 Android System WebView。 |
 
-> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
+> Mac 测试版尚未通过 Apple 公证，Windows 可执行文件没有 Authenticode 签名。安装前请确认来源，并对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS) 核对下载文件。可在[官网安装引导](https://paperdeck.pilab.work/zh/#install)切换系统查看步骤。
 
 **开发中，暂未上架**
 
@@ -50,9 +50,11 @@
 | OpenReview | 使用作者账号登录 | 已支持的会议与轮次、稿件编号、评审评分和决定 |
 | IEEE Research Exchange | 使用 IEEE 账号登录 | 期刊、稿号和编辑处理状态。读取时尝试将期刊、投稿状态、作者角色都切换到 All，包含合著稿件 |
 | Springer Nature（试验性） | 在账号设置中连接，或打开官网完成验证后刷新 | 读取 [Your research → Submitted](https://support.springernature.com/en/support/solutions/articles/6000228447) 中可见的稿件、期刊、状态及页面提供的稿号与日期。通讯作者或投稿人可查。当前仅完成离线模拟测试。 |
-| Elsevier | 从期刊邮件复制该篇论文的 **Track your submission** 完整链接。Mac 点顶部「＋」并选择 Elsevier | 该链接对应稿件的进展。每篇稿件使用自己的链接 |
+| Elsevier | 从期刊邮件复制该篇论文的 **Track your submission** 完整链接。Mac 点顶部四宫格「投稿平台」图标并选择 Elsevier | 该链接对应稿件的进展。每篇稿件使用自己的链接 |
 
 **Mac 桌面技巧**　拖动右下角调整大小，点击左上角切换半透明总览。若已在 macOS 开启「点按墙纸以显示桌面」，点一下空白桌面就能看到总览，再点一下恢复工作窗口。
+
+**Mac 小组件**　点菜单栏小猫，选择「显示桌面小组件」或「隐藏桌面小组件」。在通知中心点「编辑小组件」，搜索 PaperDeck，直接添加「投稿总览」或「投稿明细」。总览只显示统计和更新时间，明细含论文标题、稿号、分数和状态。点按卡片可查看全部在投及录用稿件，右键可移除。点「选择稿件」可勾选并排序，中号显示前 2 篇，大号最多 5 篇。
 
 ## 读懂看板
 
@@ -81,9 +83,9 @@
 <details>
 <summary><strong>每次刷新都要重新登录吗？</strong></summary>
 
-在「首选项」里点「查看或修改账号」，解锁后勾选「钥匙串自动登录」和对应平台的「启动刷新」，再点「保存」。刷新优先复用会话。会话过期且 Mac 已解锁时，PaperDeck 会尝试自动登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
+在「首选项」里点「查看或修改账号」，点星号验证后勾选「钥匙串自动登录」和对应平台的「启动刷新」，再点「保存」。刷新优先复用会话。会话过期且 Mac 已解锁时，PaperDeck 会尝试自动登录。Windows 和 Android 可在「···」中设置平台账号，登录过期后会尝试自动登录。额外验证请在官网完成。
 
-查看或修改保存的账号时才需要 **PaperDeck App 密码**，至少 4 个字符。首次设置时默认勾选「钥匙串自动登录」，已有账号保留原设置。启用后，由钥匙串保护单独的自动登录密钥。更新后如无法访问密钥，请在首选项里解锁并重新保存。请妥善保管 App 密码。
+Mac 点「查看或修改账号」即可查看账号名，密码显示为星号。点眼睛查看密码，或点星号修改密码时，需要 **PaperDeck App 密码**，至少 4 个字符。账号名另存为仅当前用户可读的本机文件，登录密码仍加密保存。关闭首选项后会重新锁定。首次设置时默认勾选「钥匙串自动登录」，已有账号保留原设置。启用后，由钥匙串保护单独的自动登录密钥。更新后如无法访问密钥，请在首选项里解锁并重新保存。请妥善保管 App 密码。
 
 </details>
 
@@ -97,7 +99,7 @@
 <details>
 <summary><strong>自动刷新投稿和自动更新软件有什么区别？</strong></summary>
 
-Mac 默认每小时刷新投稿。App 运行中若因休眠或锁屏错过刷新，恢复后补一次。在首选项里可分别设置后台刷新和自动安装软件更新，只有管理登录信息时需要 App 密码。
+Mac 默认每小时刷新投稿。App 运行中若因休眠或锁屏错过刷新，恢复后补一次。在首选项里可分别设置后台刷新和自动安装软件更新，查看账号名也无需验证。
 
 Windows 和 Android 新安装默认每小时刷新，保留已有间隔设置，可调整为 15、30、60、120 分钟或仅手动。Android 在前台运行时刷新，回到应用时补做已到期的刷新。
 

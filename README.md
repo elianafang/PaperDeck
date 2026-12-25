@@ -24,15 +24,15 @@
 
 ## Download
 
-[**v1.2.19**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.19) shows only the platforms you use and adds experimental Springer Nature support on macOS, Windows and Android. [All releases](https://github.com/elianafang/PaperDeck/releases).
+[**v1.2.20**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.20) adds Notification Center widgets on macOS. Choose and reorder papers, compare color-coded review scores and see the total at a glance. Windows and Android share the new version number. [All releases](https://github.com/elianafang/PaperDeck/releases).
 
 | System | Package | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/PaperDeck-1.2.19-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.19/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
 
 **In development · no public install yet**
 
@@ -50,9 +50,11 @@
 | OpenReview | Sign in with your author account | Supported venues and cycles, submission IDs, review scores and decisions |
 | IEEE Research Exchange | Sign in with your IEEE account | Journal, manuscript ID and editorial status. The reader tries to set publication, submission status and author role to **All** to include coauthored papers. |
 | Springer Nature (experimental) | Connect in account settings or sign in via the official site and refresh | Reads titles, journals, status and available IDs and dates from [Your research → Submitted](https://support.springernature.com/en/support/solutions/articles/6000228447) for submitting or corresponding authors. Tested with offline fixtures only. |
-| Elsevier | Copy the full **Track your submission** link from the journal email. On Mac, click **+** and choose Elsevier. | The status of the manuscript identified by that link. Each manuscript has its own link. |
+| Elsevier | Copy the full **Track your submission** link from the journal email. On Mac, open **Submission Platforms (投稿平台)** using the four-square icon and choose Elsevier. | The status of the manuscript identified by that link. Each manuscript has its own link. |
 
 **On a Mac**, drag the bottom-right corner to resize the widget. Click the top-left control for a translucent overview. With *Click wallpaper to reveal desktop* enabled in macOS, click the wallpaper to check your submissions, then click again to restore your windows.
+
+**Mac widgets** · Use the menu bar cat to show or hide the desktop panel. In Notification Center, choose Edit Widgets and search for PaperDeck. Add **Overview (投稿总览)** for counts or **Details (投稿明细)** for titles, manuscript numbers, scores and statuses. Click either card to search pending and accepted papers. Use **选择稿件** to pick and reorder papers. Medium cards show the first two and large cards show up to five. Right-click a card to remove it. The desktop panel is independent.
 
 ## Read the dashboard
 
@@ -83,7 +85,7 @@ Suppose a conference declines your paper and you send it to a journal. PaperDeck
 
 In Preferences, unlock saved accounts, select Keychain Auto Sign-In and Refresh at Launch for the desired platforms, then save. PaperDeck reuses your session first. If it expires while your Mac is unlocked, PaperDeck tries to sign you in. On Windows and Android, use the ⋯ menu to save an account for automatic sign-in. Complete additional verification on the official site.
 
-Use a **PaperDeck app password** of at least four characters to view or edit saved accounts. Keychain Auto Sign-In is preselected for new users. Existing settings are preserved. Keychain protects a separate local sign-in key. If a new build loses access, unlock and save your accounts again. Keep your app password safe.
+On Mac, opening the account list shows account names and masks passwords. Use the eye to reveal a password or click the mask to edit it. Enter your **PaperDeck app password** (at least four characters) to unlock password controls until Preferences closes. Account names are stored separately in a local owner-only file. Passwords remain encrypted. Keychain Auto Sign-In is preselected for new users. Existing settings are preserved. Keychain protects a separate local sign-in key. If a new build loses access, unlock and save your accounts again. Keep your app password safe.
 
 </details>
 
@@ -97,7 +99,7 @@ Read the message for that journal source. If the portal has limited requests, wa
 <details>
 <summary><strong>How often does PaperDeck refresh papers and check for updates?</strong></summary>
 
-On Mac, background refresh runs hourly by default while the app is running and your session is unlocked. It catches up once after sleep. In Preferences, you can change refresh and automatic software updates without an app password. Only managing saved login details requires unlocking.
+On Mac, background refresh runs hourly by default while the app is running and your session is unlocked. It catches up once after sleep. In Preferences, you can change refresh and automatic software updates without an app password. Viewing account names does not require unlocking.
 
 New Windows and Android installations refresh configured sources every hour. Existing intervals are preserved. Choose 15, 30, 60 or 120 minutes, or switch to manual refresh. Android refreshes in the foreground and checks for overdue work when you return.
 
