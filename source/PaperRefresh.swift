@@ -72,9 +72,11 @@ final class PaperStore: NSObject, ObservableObject {
 
     func resetLogin(refreshAfter:Bool) {
         guard !refreshing else { return }
+        clock.started()
         refreshing = true
         status = .running("正在清理旧会话…")
         Task {
+            opened=false
             await login.clear([browser])
             browser = login.makeBrowser()
             browser.navigationDelegate = navigation
@@ -84,7 +86,10 @@ final class PaperStore: NSObject, ObservableObject {
         }
     }
 
+    private var opened = false
+    var connected:Bool { opened || login.enabled || login.visible || snapshot.date != "尚未同步" || !snapshot.venues.isEmpty }
     func connect() {
+        opened=true
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
         if !refreshing && (browser.url == nil || navigation.failure != nil || browser.url?.path != "/login") {
             navigate(URL(string:"https://openreview.net/login")!)
@@ -92,9 +97,11 @@ final class PaperStore: NSObject, ObservableObject {
         login.show(browser)
     }
 
-    func refresh() {
+    private(set) var clock=SubmissionClock()
+    func refresh(quiet:Bool=false) {
         guard !refreshing else { return }
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
+        clock.started()
         refreshing = true
         status = .running("正在连接 OpenReview…")
         task = Task {
@@ -159,7 +166,7 @@ final class PaperStore: NSObject, ObservableObject {
             } catch {
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
-                if !Task.isCancelled && login.enabled && login.paused && browser.url?.path == "/login" { login.show(browser) }
+                if !quiet && !Task.isCancelled && login.enabled && login.paused && browser.url?.path == "/login" { login.show(browser) }
             }
         }
     }

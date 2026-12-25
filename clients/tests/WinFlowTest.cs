@@ -24,7 +24,7 @@ namespace Microsoft.Web.WebView2.Core {
 namespace Microsoft.Web.WebView2.WinForms {
     class WebView2 {
         public static string scenario;
-        public static int submits;
+        public static int submits, profiles;
         public static string last;
         public bool TabStop;
         public System.Windows.Forms.DockStyle Dock;
@@ -39,6 +39,9 @@ namespace Microsoft.Web.WebView2.WinForms {
             var a=new Arg{Uri=url};
             NavigationStarting?.Invoke(this,a);
             Source=url;
+            if(url=="https://my-profile.springernature.com/" && ++profiles>1)throw new Exception("repeated profile");
+            if(scenario=="503" || (scenario=="fallback" && url=="https://link.springernature.com/home/" && !success) ||
+               (scenario=="post503" && success)){a.HttpStatusCode=503;a.IsSuccess=false;}
             NavigationCompleted?.Invoke(this,a);
             if(scenario=="429")WebResourceResponseReceived?.Invoke(this,new Arg{Uri=url,StatusCode=429});
         }
@@ -50,14 +53,16 @@ namespace Microsoft.Web.WebView2.WinForms {
             else if(code.Contains("return 'sent'")){
                 if(!code.Contains("fixture-only"))throw new Exception("Missing simulated input");
                 submits++;success=true;
-                Navigate(Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
+                Navigate(Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
                 return Task.FromResult("\"sent\"");
             }else if(scenario=="blocked")val="verify";
             else if(scenario=="denied")val="denied";
             else if(scenario=="attack"){Source="https://example.invalid/login";val="credentials";}
             else if(scenario=="session"||success)val="read";
             else if(Source=="https://openreview.net/")val="login";
-            else if(Source.StartsWith("https://ieee.submission.")){
+            else if(Source=="https://link.springernature.com/home/"||Source=="https://my-profile.springernature.com/"){
+                Navigate("https://idp.springernature.com/auth/personal/springernature");val="wait";
+            }else if(Source.StartsWith("https://ieee.submission.")){
                 Navigate("https://services10.ieee.org/idp/SSO.saml2");val="wait";
             }else val="credentials";
             return Task.FromResult(JsonSerializer.Serialize(val));
@@ -99,13 +104,18 @@ sealed partial class PaperDeck {
         if(app.Consume("IEEE",ticket)!=owner)throw new Exception("missing editor grant");
         try{app.Consume("IEEE",ticket);throw new Exception("duplicate grant");}catch(UnauthorizedAccessException){}
         Console.WriteLine("PASS setup, denial, PIN change, legacy, single-use scoped edit, refresh after lock");
-        foreach(string name in new[]{"OpenReview","IEEE"}){
-            foreach(string mode in new[]{"fresh","session","blocked","denied","429","attack"}){
+        StoreSecret("Springer Nature",app.json.Serialize(new {username="demo",password="fixture-only"}));
+        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature"}){
+            var modes=new[]{"fresh","session","blocked","denied","429","attack"};
+            if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
+            foreach(string mode in modes){
+                WebView2.profiles=0;
                 WebView2.scenario=mode;WebView2.submits=0;WebView2.last="";
                 await app.Sync(name);
-                string expect=mode=="429"?"limit":mode=="blocked"?"verify":mode=="denied"?"denied":mode=="attack"?"manual":"ok";
+                string expect=(mode=="503"||mode=="post503")?"unavailable":mode=="429"?"limit":mode=="blocked"?"verify":mode=="denied"?"denied":mode=="attack"?"manual":"ok";
                 if(!WebView2.last.Contains("\"reason\":\""+expect+"\"")||
-                    (mode=="429"&&!WebView2.last.Contains("420000"))||WebView2.submits!=(mode=="fresh"?1:0))
+                    (mode=="429"&&!WebView2.last.Contains("420000"))||WebView2.submits!=(mode=="fresh"||mode=="fallback"||mode=="post503"?1:0)||
+                    WebView2.profiles!=(mode=="fallback"||mode=="503"?1:0))
                      throw new Exception(name+" "+mode+" "+WebView2.last);
                 Console.WriteLine("Simulated WebView2 events PASS "+name+" "+mode);
             }

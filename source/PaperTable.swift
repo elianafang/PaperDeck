@@ -281,12 +281,78 @@ private struct ConferenceScheduleSubtitle: View {
     }
 }
 
+// Keep data visibility separate from the set of accounts eligible to refresh.
+struct PanelFeed: Identifiable {
+    let id: String
+    let name: String
+    let total: Int
+    let records: Int
+    let timestamp: String
+    let status: SubmissionRefreshStatus
+    var unresolved = 0
+    var historyOnly: Bool { total == 0 && records > 0 && unresolved == 0 }
+    func showSection(filtered:Bool, showHistory:Bool) -> Bool {
+        total > 0 || (!filtered && (unresolved > 0 || (historyOnly && showHistory)))
+    }
+    var priority:Int {
+        switch status {
+        case .failed, .partial, .retryReady: return 0
+        case .running: return 1
+        default: return 2
+        }
+    }
+    static func updates(_ feeds:[Self]) -> [Self] {
+        let current=feeds.filter { $0.total > 0 || $0.unresolved > 0 || $0.priority < 2 }
+        return current.count > 2 ? current.sorted { $0.priority < $1.priority } : current
+    }
+    @MainActor static func list(_ index:SubmissionIndex, _ review:PaperStore, _ ieee:IEEEStore,
+                                _ springer:IEEEStore, _ tracker:ElsevierStore) -> [Self] {
+        func journal(_ id:String, _ store:IEEEStore, _ count:Int) -> Self {
+            Self(id:id,name:store.login.portal.rawValue,total:count,records:store.snapshot?.manuscripts.count ?? 0,
+                 timestamp:store.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.status)
+        }
+        return [
+            Self(id:"conference",name:"OpenReview",total:index.conferenceTotals.total,
+                 records:review.snapshot.venues.reduce(0){$0+$1.count},
+                 timestamp:SubmissionUpdateTime.recorded(review.snapshot.date),status:review.status),
+            journal("ieee",ieee,index.ieeeTotals.total),
+            journal("springer",springer,index.springerTotals.total),
+            Self(id:"elsevier",name:"Elsevier",total:index.elsevierTotals.total,records:tracker.papers.count,
+                 timestamp:tracker.updatedAt.map(SubmissionUpdateTime.format) ?? "尚未同步",status:tracker.status,
+                 unresolved:tracker.entries.count-tracker.papers.count)
+        ]
+    }
+}
+
+@MainActor
+struct PanelConnections {
+    let review:PaperStore
+    let ieee:IEEEStore
+    let springer:IEEEStore
+    let tracker:ElsevierStore
+    var canRefresh:Bool { review.connected || ieee.active || springer.active || !tracker.entries.isEmpty }
+    func refresh() {
+        if review.connected { review.refresh() }
+        if ieee.active { ieee.refresh() }
+        if springer.active { springer.refresh() }
+        tracker.refresh()
+    }
+    func open(_ id:String) {
+        switch id {
+        case "conference":review.connect()
+        case "ieee":ieee.connect()
+        case "springer":springer.connect()
+        case "elsevier":tracker.addTrackingLink()
+        default:break
+        }
+    }
+}
+
 private struct SubmissionUpdate: View {
     let source: String
     let timestamp: String
     let status: SubmissionRefreshStatus
 
-    var sharedRow = false
 
     private var result: (label: String, detail: String?, color: Color) {
         let warning = Color(red: 1, green: 0.73, blue: 0.49)
@@ -313,16 +379,8 @@ private struct SubmissionUpdate: View {
         let clock = stamp.count == 19 ? String(stamp.suffix(8)) : String(stamp)
         ViewThatFits(in: .horizontal) {
             Text(full).fixedSize()
-            if sharedRow {
-                Text(source + " " + timestamp + suffix).fixedSize()
-                Text(source + " " + clock + suffix).minimumScaleFactor(0.88)
-            } else {
-                // Leave the time and the outcome visible even if the portal returns a long error.
-                HStack(spacing: 0) {
-                    Text(summary).fixedSize()
-                    if let detail = feedback.detail { Text(" · " + detail).truncationMode(.tail) }
-                }
-            }
+            Text(summary).fixedSize()
+            Text(source + " " + clock + suffix).minimumScaleFactor(0.88)
         }
         .lineLimit(1)
         .font(.caption2.monospacedDigit().weight(.medium))
@@ -423,7 +481,7 @@ private struct JournalReference: View {
     }
 }
 
-private struct IEEESection: View {
+private struct JournalSection: View {
     let compact: Bool
     let index: SubmissionIndex
     @ObservedObject var store: IEEEStore
@@ -431,31 +489,32 @@ private struct IEEESection: View {
     let toggle: () -> Void
 
     var body: some View {
+        let count = store.isSpringer ? index.springerTotals.total : index.ieeeTotals.total
         HStack(spacing: 4) {
-            SourceDisclosure(title: "期刊投稿", source: "IEEE",
-                             summary: store.snapshot == nil ? "待连接" : "\(index.ieeeTotals.total) 篇",
+            SourceDisclosure(title: "期刊投稿", source: store.login.portal.rawValue,
+                             summary: count > 0 ? "\(count) 篇" : "历史 \(store.snapshot?.manuscripts.count ?? 0) 篇",
                              expanded: expanded, toggle: toggle)
             Button(action: store.connect) {
                 Image(systemName: store.snapshot == nil ? "person.crop.circle.badge.plus" : "arrow.up.right")
                     .frame(width: 22, height: 26)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundStyle(accent)
-                .help("打开 IEEE 登录或投稿后台")
-                .accessibilityLabel("打开 IEEE 登录或投稿后台")
+                .help("打开 \(store.login.portal.rawValue) 登录或投稿后台")
+                .accessibilityLabel("打开 \(store.login.portal.rawValue) 登录或投稿后台")
         }.font(.subheadline)
 
         if expanded {
             VStack(alignment: .leading, spacing: 0) {
                 if let snapshot = store.snapshot {
                     if snapshot.manuscripts.isEmpty {
-                        Text("IEEE 暂无投稿").font(.caption).padding(.vertical, 6)
+                        Text("\(store.login.portal.rawValue) 暂无投稿").font(.caption).padding(.vertical, 6)
                     } else {
                         HStack {
                             Text(compact ? "论文标题 / 编号" : "论文标题 / 期刊 / 编号")
                             Spacer()
                             Text("投稿状态")
                         }.font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.vertical, 5)
-                        ForEach(snapshot.manuscripts.filter { index.visible($0.attemptID) }, id: \.number) { paper in
+                        ForEach(snapshot.manuscripts.filter { index.visible($0.attemptID) }, id: \.attemptID) { paper in
                             Divider()
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -470,7 +529,7 @@ private struct IEEESection: View {
                         }
                     }
                 } else {
-                    Button("登录 IEEE 以读取作者投稿", action: store.connect)
+                    Button("登录 \(store.login.portal.rawValue) 以读取作者投稿", action: store.connect)
                         .buttonStyle(.link).font(.caption).padding(.vertical, 6)
                 }
             }.padding(.horizontal, 8)
@@ -491,9 +550,12 @@ private struct ElsevierSection: View {
 
     var body: some View {
         let unresolved = index.filtering ? 0 : store.entries.count - store.papers.count
+        let tracked = index.elsevierTotals.total
+        let summary = [tracked > 0 ? "\(tracked) 篇" : nil, unresolved > 0 ? "\(unresolved) 待读取" : nil]
+            .compactMap { $0 }.joined(separator:" · ")
         HStack(spacing: 4) {
             SourceDisclosure(title: "期刊投稿", source: "Elsevier",
-                             summary: unresolved > 0 ? "\(index.elsevierTotals.total) 篇 · \(unresolved) 待读取" : "\(index.elsevierTotals.total) 篇",
+                             summary: summary.isEmpty ? "历史 \(store.papers.count) 篇" : summary,
                              expanded: expanded, toggle: toggle)
             Button(action: store.addTrackingLink) {
                 Image(systemName: "plus").frame(width: 22, height: 26).contentShape(Rectangle())
@@ -721,6 +783,8 @@ private struct MiniSource {
 private struct MiniOverview: View {
     let totals: SubmissionCounts
     let sources: [MiniSource]
+    let extra: Int
+    let attention: Bool
     let roles: [[AuthorRole]]
     let selected: AuthorRole?
     let select: (AuthorRole?) -> Void
@@ -770,6 +834,10 @@ private struct MiniOverview: View {
                     }.frame(height: 26).contentShape(Rectangle())
                 }.help("展开论文表格，保留当前筛选").accessibilityLabel("最大化").accessibilityValue("共 \(totals.total) 篇")
                 Spacer(minLength: 1)
+                if extra > 0 || attention {
+                    Button(attention ? "!" : "+\(extra)",action:restore).help("展开查看全部平台状态")
+                        .foregroundStyle(attention ? Color.orange : accent).accessibilityLabel(attention ? "刷新异常，展开查看" : "另有 \(extra) 个平台")
+                }
                 Text("在投 \(totals.pending)").foregroundStyle(pendingColor)
                 Spacer(minLength: 2)
                 Text("录用 \(totals.accepted)").foregroundStyle(accent)
@@ -808,12 +876,13 @@ private struct MiniOverview: View {
 
 struct MiniPaperPanel: View {
     static let width: CGFloat = 322
-    static func size(tracking: Bool) -> NSSize {
-        NSSize(width: width, height: tracking ? 208 : 165)
+    static func size(rows:Int) -> NSSize {
+        NSSize(width:width,height:79 + CGFloat(min(2,rows)) * 43)
     }
     @ObservedObject private var choices = TransferChoices.shared
     @ObservedObject var store: PaperStore
     @ObservedObject var ieee: IEEEStore
+    @ObservedObject var springer: IEEEStore
     @ObservedObject var elsevier: ElsevierStore
     @ObservedObject var sizing: PaperPanelSizing
     #if !LOCAL_WIDGET
@@ -842,27 +911,41 @@ struct MiniPaperPanel: View {
             MiniSource(conference, index.conferenceTotals, "有评分 \(rated)", venues.map { ($0.displayName, index.statistics($0).total) }),
             MiniSource(journal, index.ieeeTotals, "审稿中 \(reviewing)", journals.map { ($0.publication, 1) })
         ]
+        if springer.active {
+            let papers=(springer.snapshot?.manuscripts ?? []).filter { included($0.attemptID) }
+            let badge=SyncBadge("Springer Nature",springer.status,springer.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "",
+                                limited:springer.login.limited,paused:springer.login.paused)
+            rows.append(MiniSource(badge,index.springerTotals,"在投 \(index.springerTotals.pending)",papers.map { ($0.publication,1) }))
+        }
         if !elsevier.entries.isEmpty {
             let papers = elsevier.papers.filter { included($0.attemptID) }
             let completed = papers.filter { (Int($0.reviewsCompleted ?? "") ?? 0) > 0 }.count
             let badge = SyncBadge("Elsevier", elsevier.status, elsevier.updatedAt.map(SubmissionUpdateTime.format) ?? "")
             rows.append(MiniSource(badge, index.elsevierTotals, "有审回 \(completed)", papers.map { ($0.publication, 1) }))
         }
-        return rows
+        return rows.filter { $0.counts.total > 0 }
     }
 
-    var body: some View {
-        let index = SubmissionIndex(venues: store.snapshot.venues, ieee: ieee.snapshot?.manuscripts ?? [],
+    private var submissionIndex: SubmissionIndex {
+        SubmissionIndex(venues: store.snapshot.venues, ieee: (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []),
                                     elsevier: elsevier.papers, choices: choices.values, role: sizing.selectedRole)
-        let panel = MiniOverview(totals: index.totals, sources: sources(index), roles: index.roles,
+    }
+
+    var initialSize:NSSize { Self.size(rows:sources(submissionIndex).count) }
+
+    var body:some View {
+        let index=submissionIndex
+        let rows = sources(index)
+        let alerts=PanelFeed.list(index,store,ieee,springer,elsevier).contains { $0.priority==0 }
+
+        let connections=PanelConnections(review:store,ieee:ieee,springer:springer,tracker:elsevier)
+        let panel = MiniOverview(totals: index.totals, sources: Array(rows.prefix(2)), extra:max(0,rows.count-2), attention:alerts, roles: index.roles,
                                  selected: sizing.selectedRole, select: { sizing.selectedRole = $0 },
-                                 busy: store.refreshing || ieee.refreshing || elsevier.refreshing,
+                                 busy: store.refreshing || ieee.refreshing || springer.refreshing || elsevier.refreshing,
                                  restore: restore) {
-            ieee.refresh()
-            store.refresh()
-            elsevier.refresh()
-        }.onChange(of: elsevier.entries.isEmpty) { _, empty in
-            resize(Self.size(tracking: !empty))
+            if connections.canRefresh { connections.refresh() } else { restore() }
+        }.onChange(of: rows.count, initial:true) { _, count in
+            resize(Self.size(rows:count))
         }
         #if LOCAL_WIDGET
         panel
@@ -876,6 +959,7 @@ struct PaperPanel: View {
     @ObservedObject private var choices = TransferChoices.shared
     @ObservedObject var store: PaperStore
     @ObservedObject var ieee: IEEEStore
+    @ObservedObject var springer: IEEEStore
     @ObservedObject var elsevier: ElsevierStore
     @ObservedObject var sizing: PaperPanelSizing
     @ObservedObject var updates: Updater
@@ -885,10 +969,13 @@ struct PaperPanel: View {
     private let compactJournals = State<Bool>(initialValue: true)
     private let tableHeight = State<CGFloat>(initialValue: 128)
     let minimize: () -> Void
+    private let historyState=State(initialValue:false)
+    private let platformState=State(initialValue:false)
     @AppStorage(ConferenceClock.key) private var conferenceZone = ConferenceClock.defaultID
     @Environment(\.timeZone) private var systemTimeZone
     @AppStorage("showConferenceSubmissions") private var conferencesExpanded = true
     @AppStorage("showJournalSubmissions") private var journalsExpanded = false
+    @AppStorage("showSpringerSubmissions") private var springerExpanded = false
     @AppStorage("showElsevierSubmissions") private var elsevierExpanded = false
 
     private let collapsedState = State<Set<String>>(initialValue: [])
@@ -914,13 +1001,25 @@ struct PaperPanel: View {
 
     var body: some View {
         let venues = store.snapshot.venues
-        let index = SubmissionIndex(venues: venues, ieee: ieee.snapshot?.manuscripts ?? [],
+        let index = SubmissionIndex(venues: venues, ieee: (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []),
                                     elsevier: elsevier.papers, choices: choices.values, role: selectedRole)
         let totals = index.totals
-        let venueIDs = Set(venues.map(\.console))
+        let showHistory=historyState.wrappedValue
+        let feeds = PanelFeed.list(index,store,ieee,springer,elsevier)
+        let visible = Set(feeds.filter { $0.showSection(filtered:index.filtering,showHistory:showHistory) }.map(\.id))
+        let connections = PanelConnections(review:store,ieee:ieee,springer:springer,tracker:elsevier)
+        let history = !index.filtering && feeds.contains(where:\.historyOnly)
+        // Filtering papers must not dismiss another account’s last update.
+        let unfiltered = index.filtering ? SubmissionIndex(venues:venues,
+            ieee:(ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []),
+            elsevier:elsevier.papers,choices:choices.values) : index
+        let updatesToShow = PanelFeed.updates(index.filtering ? PanelFeed.list(unfiltered,store,ieee,springer,elsevier) : feeds)
+        let venueIDs = Set(venues.filter { index.filtering ? index.statistics($0).total > 0 : $0.count > 0 }.map(\.console))
+        let openIDs = Set([conferencesExpanded ? "conference" : "", journalsExpanded ? "ieee" : "",
+                           springerExpanded ? "springer" : "", elsevierExpanded ? "elsevier" : ""])
         let allExpanded = selectedRole == nil
-            ? conferencesExpanded && journalsExpanded && elsevierExpanded && venueIDs.isSubset(of: store.expanded)
-            : collapsed.isEmpty
+            ? visible.isSubset(of:openIDs) && (!visible.contains("conference") || venueIDs.isSubset(of:store.expanded))
+            : collapsed.isDisjoint(with:visible.union(venueIDs))
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Button {
@@ -940,37 +1039,72 @@ struct PaperPanel: View {
                 }.buttonStyle(.plain).accessibilityLabel("最小化").help("最小化，显示缩略总览")
                 Spacer(minLength: 0)
                 UpdateControl(updates: updates)
-                Button {
-                    if selectedRole != nil {
-                        collapsed = allExpanded ? venueIDs.union(["conference", "ieee", "elsevier"]) : []
-                        return
+                Button { platformState.wrappedValue.toggle() } label: {
+                    Image(systemName:"plus").frame(width:21,height:26).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(accent).help("连接投稿平台或查看同步详情")
+                    .accessibilityLabel("管理投稿平台")
+                    .popover(isPresented:platformState.projectedValue) {
+                        VStack(alignment:.leading,spacing:8) {
+                            Text("投稿平台").font(.headline)
+                            ScrollView {
+                                VStack(alignment:.leading,spacing:8) {
+                                    ForEach(feeds) { feed in
+                                        Divider()
+                                        Button {
+                                            platformState.wrappedValue=false
+                                            connections.open(feed.id)
+                                        } label: {
+                                            HStack {
+                                                Text(feed.name).bold()
+                                                Spacer()
+                                                Text(feed.id=="elsevier" ? "添加追踪链接 ＋" : "打开官网 ↗").foregroundStyle(accent)
+                                            }.contentShape(Rectangle())
+                                        }.buttonStyle(.plain)
+                                        Text(SyncBadge(feed.name,feed.status,feed.timestamp).tooltip)
+                                            .font(.caption).foregroundStyle(feed.priority==0 ? Color.orange : .secondary)
+                                            .fixedSize(horizontal:false,vertical:true).textSelection(.enabled)
+                                    }
+                                }
+                            }.frame(height:min(320,CGFloat(feeds.count)*70))
+                        }.padding(14).frame(width:300).preferredColorScheme(.dark)
                     }
-                    conferencesExpanded = !allExpanded
-                    journalsExpanded = !allExpanded
-                    elsevierExpanded = !allExpanded
-                    store.expanded = allExpanded ? [] : venueIDs
-                } label: {
-                    Label(allExpanded ? "全部收起" : "全部展开",
-                          systemImage: allExpanded ? "chevron.up.2" : "chevron.down.2")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 5)
-                        .frame(height: 26)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(accent)
+                if !visible.isEmpty {
+                    Button {
+                        if selectedRole != nil {
+                            collapsed = allExpanded ? venueIDs.union(visible) : []
+                            return
+                        }
+                        if visible.contains("conference") { conferencesExpanded = !allExpanded }
+                        if visible.contains("ieee") { journalsExpanded = !allExpanded }
+                        if visible.contains("springer") { springerExpanded = !allExpanded }
+                        if visible.contains("elsevier") { elsevierExpanded = !allExpanded }
+                        if visible.contains("conference") { store.expanded = allExpanded ? [] : venueIDs }
+                    } label: {
+                        Label(allExpanded ? "全部收起" : "全部展开",
+                              systemImage: allExpanded ? "chevron.up.2" : "chevron.down.2")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 5)
+                            .frame(height: 26)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(accent)
+                }
                 Button {
-                    ieee.refresh()
-                    store.refresh()
-                    elsevier.refresh()
+                    if connections.canRefresh { connections.refresh() } else { platformState.wrappedValue=true }
                 } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold))
                         .frame(width: 28, height: 26)
-                }.buttonStyle(.plain).disabled(store.refreshing || ieee.refreshing || elsevier.refreshing || updates.installing)
+                }.buttonStyle(.plain).disabled(store.refreshing || ieee.refreshing || springer.refreshing || elsevier.refreshing || updates.installing)
                     .help("刷新已连接的投稿来源").accessibilityLabel("刷新投稿状态")
             }
             HStack(spacing: 12) {
                 Text("共 \(totals.total) 篇").bold()
                 Text("\(totals.pending) 在投")
                 Text("\(totals.accepted) 录用")
+                if history {
+                    Spacer(minLength:0)
+                    Button(showHistory ? "隐藏历史平台" : "历史平台") { historyState.wrappedValue.toggle() }
+                        .buttonStyle(.plain).font(.caption).help("查看只有历史记录的平台")
+                }
                 if selectedRole != nil {
                     Spacer(minLength: 0)
                     Button("清除筛选 ×") { select(nil) }.buttonStyle(.plain).font(.caption)
@@ -980,14 +1114,18 @@ struct PaperPanel: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Divider()
+                    if visible.isEmpty && selectedRole == nil {
+                        Button(connections.canRefresh ? "暂无在投或录用稿件 · 管理平台" : "＋ 连接投稿平台") { platformState.wrappedValue=true }
+                            .buttonStyle(.plain).foregroundStyle(accent).padding(.vertical,10)
+                    }
                     if let selectedRole, totals.total == 0 {
                         Text("暂无标记为\(selectedRole.label)的在投或录用论文")
                             .font(.caption).foregroundStyle(.secondary).padding(.vertical, 12)
                     }
-                    if selectedRole == nil || index.conferenceTotals.total > 0 {
+                    if visible.contains("conference") {
                         HStack(spacing: 4) {
                             SourceDisclosure(title: "会议投稿", source: "OpenReview",
-                                             summary: "\(index.conferenceTotals.total) 篇",
+                                             summary: index.conferenceTotals.total > 0 ? "\(index.conferenceTotals.total) 篇" : "历史 \(venues.reduce(0){$0+$1.count}) 篇",
                                              expanded: expanded("conference", conferencesExpanded)) { toggle("conference") { conferencesExpanded.toggle() } }
                             Button { store.connect() } label: {
                                 Image(systemName: "arrow.up.right").frame(width: 22, height: 26)
@@ -1001,12 +1139,17 @@ struct PaperPanel: View {
                             conferenceTable(index)
                         }
                     }
-                    if selectedRole == nil || index.ieeeTotals.total > 0 {
-                        IEEESection(compact: compactJournals.wrappedValue, index: index, store: ieee, expanded: expanded("ieee", journalsExpanded)) {
+                    if visible.contains("ieee") {
+                        JournalSection(compact: compactJournals.wrappedValue, index: index, store: ieee, expanded: expanded("ieee", journalsExpanded)) {
                             toggle("ieee") { journalsExpanded.toggle() }
                         }
                     }
-                    if selectedRole == nil || index.elsevierTotals.total > 0 {
+                    if visible.contains("springer") {
+                        JournalSection(compact: compactJournals.wrappedValue, index: index, store: springer, expanded: expanded("springer", springerExpanded)) {
+                            toggle("springer") { springerExpanded.toggle() }
+                        }
+                    }
+                    if visible.contains("elsevier") {
                         ElsevierSection(compact: compactJournals.wrappedValue, index: index, store: elsevier, expanded: expanded("elsevier", elsevierExpanded)) {
                             toggle("elsevier") { elsevierExpanded.toggle() }
                         }
@@ -1017,20 +1160,17 @@ struct PaperPanel: View {
             .onChange(of: selectedRole) { _, _ in collapsed.removeAll() }
             .id(selectedRole).frame(height: sizing.manual ? nil : min(tableHeight.wrappedValue, 268))
             HStack(alignment: .bottom, spacing: 4) {
-                VStack(alignment: .leading, spacing: 3) {
-                    SubmissionUpdate(source: "会议", timestamp: SubmissionUpdateTime.recorded(store.snapshot.date),
-                                     status: store.status)
-                    HStack(spacing: 6) {
-                        let shared = !elsevier.entries.isEmpty
-                        SubmissionUpdate(source: "IEEE", timestamp: ieee.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",
-                                         status: ieee.status, sharedRow: shared)
-                        if shared {
-                            Text("·").foregroundStyle(.secondary).font(.caption2)
-                            SubmissionUpdate(source: "Elsevier", timestamp: elsevier.updatedAt.map(SubmissionUpdateTime.format) ?? "尚未同步",
-                                             status: elsevier.status, sharedRow: true)
-                        }
+                VStack(alignment:.leading,spacing:3) {
+                    ForEach(updatesToShow.prefix(2)) { feed in
+                        SubmissionUpdate(source:feed.id=="conference" ? "会议" : feed.name,
+                                         timestamp:feed.timestamp,status:feed.status)
                     }
-                }.fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+                if updatesToShow.count > 2 {
+                    Button("+\(updatesToShow.count-2)") { platformState.wrappedValue=true }
+                        .buttonStyle(.plain).foregroundStyle(accent).font(.caption)
+                        .help("查看全部平台的刷新状态")
+                }
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                     .frame(width: 22, height: 16)
@@ -1053,7 +1193,7 @@ struct PaperPanel: View {
                 Color.clear.frame(width: 22, height: 1)
             }.font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.vertical, 3)
-            ForEach(store.snapshot.venues.filter { selectedRole == nil || index.statistics($0).total > 0 }, id: \.console) { venue in
+            ForEach(store.snapshot.venues.filter { selectedRole == nil ? $0.count > 0 : index.statistics($0).total > 0 }, id: \.console) { venue in
                 let open = expanded(venue.console, store.expanded.contains(venue.console))
                 let schedule = clock.forConsole(venue.console)
                 let headingHeight: CGFloat = schedule == nil ? 26 : 22

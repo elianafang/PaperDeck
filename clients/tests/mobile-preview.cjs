@@ -93,7 +93,9 @@ assert.equal(await ip.locator('.paper').count(),1);
 console.log('PASS iOS portal readiness, reader, save and reload');
 assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('paperdeck.local.v1')).papers.length),2);
 await a.evaluate(()=>{const now=Date.now();Date.now=()=>now+31*60000;window.dispatchEvent(new Event('focus'))});
+assert.deepEqual(await a.evaluate(()=>window.queue.filter(m=>m.cmd==='sync').map(m=>m.name)),['OpenReview','IEEE']);
+await a.evaluate(()=>{const now=Date.now();Date.now=()=>now+30*60000;window.dispatchEvent(new Event('focus'))});
 assert.deepEqual(await a.evaluate(()=>window.queue.filter(m=>m.cmd==='sync').map(m=>m.name)),['OpenReview','IEEE','OpenReview']);
-assert.deepEqual(errors,[]); console.log('PASS Android automatic refresh after 31 min');
+assert.deepEqual(errors,[]); console.log('PASS Android no early refresh at 31 min and automatic refresh at 61 min');
 }finally{await b.close()}
 })();

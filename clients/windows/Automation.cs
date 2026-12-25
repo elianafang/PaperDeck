@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class PaperDeck {
-    static readonly string[] Sites={"OpenReview","IEEE","Elsevier"};
+    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature"};
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
@@ -141,6 +141,8 @@ sealed partial class PaperDeck {
     static bool PasswordPage(string name,Uri u){
         return u.Scheme=="https"&&u.UserInfo==""&&u.IsDefaultPort&&
             (name=="OpenReview"&&u.Host=="openreview.net"&&u.AbsolutePath=="/login"||
+             name=="Springer Nature"&&u.Host=="idp.springernature.com"&&
+                 new[]{"/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"}.Contains(u.AbsolutePath)||
              name=="IEEE"&&u.Host=="services10.ieee.org"&&u.AbsolutePath=="/idp/SSO.saml2");
     }
     static long Retry(string v){
@@ -152,12 +154,12 @@ sealed partial class PaperDeck {
     async Task Sync(string name){
         if(syncing||popup!=null){await Emit(new{kind="result",name,reason="offline"});return;}
         syncing=true;
-        bool attempted=false;
+        bool attempted=false,identified=false;
         long retry=300000;
         string reason="timeout",data=null;
         WebView2 remote=null;
         try{
-            var baseUrl=Target("https://paperdeck.local/connect/"+name.ToLowerInvariant()+(name=="Elsevier"?
+            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name.ToLowerInvariant())+(name=="Elsevier"?
                 "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(name))["username"]:""));
             var host=new Uri(baseUrl).Host;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);
@@ -166,7 +168,7 @@ sealed partial class PaperDeck {
             Controls.Add(remote);remote.SendToBack();home.BringToFront();
             await remote.EnsureCoreWebView2Async(env);Configure(remote);
             var c=remote.CoreWebView2;
-            bool loaded=false,limited=false,blocked=false,failed=false,recovered=false,opened=false;
+            bool loaded=false,limited=false,blocked=false,failed=false,recovered=false,opened=false,unavailable=false;
             int generation=0;
             c.NavigationStarting+=(s,e)=>{
                 Uri url;
@@ -175,6 +177,7 @@ sealed partial class PaperDeck {
             };
             c.NavigationCompleted+=(s,e)=>{
                 if(e.HttpStatusCode==429)limited=true;
+                if(name=="Springer Nature" && e.HttpStatusCode==503)unavailable=true;
                 loaded=e.IsSuccess;
                 if(!loaded&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)failed=true;
             };
@@ -192,6 +195,14 @@ sealed partial class PaperDeck {
                 if(IsDisposed||popup!=null){reason="offline";break;}
                 if(limited){reason="limit";break;}
                 if(blocked){reason="manual";break;}
+                if(unavailable){
+                    if(!attempted&&!identified&&!recovered&&c.Source==baseUrl){
+                        recovered=true;unavailable=false;failed=false;
+                        c.Navigate("https://my-profile.springernature.com/");
+                        continue;
+                    }
+                    reason="unavailable";break;
+                }
                 if(failed){reason="offline";break;}
                 if(!loaded)continue;
                 int g=generation;
@@ -210,18 +221,23 @@ sealed partial class PaperDeck {
                     break;
                 }
                 if(new[]{"manual","limit","verify","denied"}.Contains(phase)){reason=phase;break;}
-                if(phase=="credentials"){
+                if(phase=="credentials"||phase=="identify"&&name=="Springer Nature"){
+                    bool identifying=phase=="identify";
+                    if(identifying&&identified)continue;
                     if(attempted){
                         if(timer.Elapsed.TotalSeconds-submitted>12){reason="manual";break;}
                         continue;
                     }
-                    if(!PasswordPage(name,page)||File.Exists(Pending(name))){reason="manual";break;}
+                    if(!PasswordPage(name,page)||File.Exists(Pending(name))||name=="Springer Nature"&&!File.Exists(FileFor(name))){reason="manual";break;}
                     var login=json.Deserialize<Dictionary<string,string>>(ReadSecret(name));
-                    var fields=json.Serialize(new {username=login["username"],password=login["password"]});
+                    var fields=json.Serialize(new {username=login["username"],password=identifying?"":login["password"]});
                     var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",fields);
                     if(c.Source!=page.AbsoluteUri||!loaded)continue;
-                    File.WriteAllText(Pending(name),"pending");
-                    attempted=true;submitted=timer.Elapsed.TotalSeconds;
+                    if(identifying)identified=true;
+                    else {
+                        File.WriteAllText(Pending(name),"pending");
+                        attempted=true;submitted=timer.Elapsed.TotalSeconds;
+                    }
                     var sent=json.Deserialize<string>(await c.ExecuteScriptAsync(fill));
                     if(g==generation&&sent!="sent"){reason="manual";break;}
                     continue;
@@ -232,7 +248,7 @@ sealed partial class PaperDeck {
                     recovered=true;c.Navigate(baseUrl);
                 }
             }
-            if(reason=="ok"||reason=="limit")File.Delete(Pending(name));
+            if(reason=="ok"||reason=="limit"||(attempted&&reason=="unavailable"))File.Delete(Pending(name));
             if(attempted&&reason=="timeout")reason="manual";
         }catch(CryptographicException){reason="locked";}
         catch{reason="error";}

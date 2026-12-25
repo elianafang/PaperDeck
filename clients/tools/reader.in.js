@@ -10,6 +10,13 @@
         ({source:'IEEE',title,number,publication,status,submittedAt,authors,correspondingAuthors,
           board:overview?.match(/^https:\/\/ieee\.submission\.researchexchange\.com\/submission\/submissionBoard\/([a-zA-Z0-9_-]+)\//)?.[1]})));
     }
+    if (['https://link.springernature.com','https://my-profile.springernature.com'].includes(location.origin)) {
+      const result=/*Springer*/;
+      if (!result) return '';
+      if (result==='incomplete') return fail('Springer Nature 投稿列表未完整加载，已保留原记录。');
+      if (result==='rate-limited') return fail(result);
+      return pack(JSON.parse(result).map(row=>({...row,source:'Springer Nature'})));
+    }
     if(location.origin==='https://track.authorhub.elsevier.com'){
       const result=/*Elsevier*/;
       if(!result)return '';

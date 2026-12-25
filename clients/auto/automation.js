@@ -1,8 +1,8 @@
 'use strict';
 // Runs only in the bundled local UI. No website has access to this channel.
 (() => {
- const names=['OpenReview','IEEE','Elsevier'], id='paperdeck.auto.1';
- let state={period:30,install:true,accounts:{},pause:{},until:{},last:{},messages:{}};
+ const names=['OpenReview','IEEE','Elsevier','Springer Nature'], id='paperdeck.auto.1';
+ let state={period:60,install:true,accounts:{},pause:{},until:{},last:{},messages:{},failed:{}};
  try{Object.assign(state,JSON.parse(localStorage.getItem(id)||'{}'));}catch{}
  // Presence comes from native secure storage. No credentials in web storage.
  let ready=false, active='', waiting=[], updating=false, available='', updateText='检查更新',lastCheck=0;
@@ -37,26 +37,31 @@
  $('foot').textContent='登录信息由系统在本机加密保存。需要安全验证时，请通过「官网」手动完成。';
  const pad=v=>String(v).padStart(2,'0');
  const clock=t=>{let d=new Date(t);return [d.getHours(),d.getMinutes(),d.getSeconds()].map(pad).join(':');};
+ let withPapers=new Set(Deck.describe(records,author).filter(p=>p.active).map(p=>p.source));
+ window.refreshStatusPanel=next=>{withPapers=next;draw()};
  function draw(){
    refresh.disabled=!!active||!ready;
    refresh.textContent=active?'刷新中…':'↻ 刷新';
-   const conference=E('div','','sync-row'),journals=E('div','','sync-row');
-   card.replaceChildren(conference,journals);
+   const rows=[];
    for(const name of names){
      const until=state.until[name]||0;
+     const warning=!!(state.failed[name]||state.pause[name]||until>Date.now());
+     if(!withPapers.has(name) && !warning && active!==name)continue;
      const msg=active===name?'正在刷新…':until>Date.now()?'访问受限，'+new Date(until).toLocaleString()+' 后可刷新':
-       state.pause[name]||state.messages[name]||(state.accounts[name]?'已连接':'未设置');
+       state.pause[name]||state.messages[name]||(state.accounts[name]?'已连接':'本机记录');
      const cell=button('',()=>{
        show(name+' · 刷新状态');
        const i=names.indexOf(name);
        $('view').append(E('p',msg),button(i===2?'单次读取':'打开官网 ↗',()=>openPortal(i),'wide'),
          button('账号与自动登录',()=>editLogin(name),'wide'));
      },'sync-cell');
-     cell.hidden=name==='Elsevier'&&!state.accounts[name]&&!state.messages[name]&&!state.pause[name]&&!until;
      cell.title=name+' · '+msg;
-     cell.append(E('b',name),E('span',msg,active!==name && (state.pause[name]||until>Date.now())?'warn':''));
-     (name==='OpenReview'?conference:journals).append(cell);
+     cell.append(E('b',name),E('span',msg,active!==name && warning?'warn':''));
+     const row=E('div','','sync-row');
+     row.append(cell);
+     rows.push({node:row,priority:active===name?1:warning?0:2});
    }
+   renderSyncRows(card,rows);
    summary.hidden=!available;
    update.textContent=available?'更新至 '+available:updateText;update.disabled=updating;
    if($('check-now')){$('check-now').textContent=update.textContent;$('check-now').disabled=updating;}
@@ -191,7 +196,7 @@
    if(!ready)return;
    let any=false;
    for(const name of list){
-     if(!state.accounts[name])continue;
+     if(!state.accounts[name] && !(name==='Springer Nature' && state.springerSession))continue;
      any=true;
      if(state.until[name]>Date.now()||state.pause[name]||name===active||waiting.includes(name))continue;
      if(manual||Date.now()-(state.last[name]||0)>=state.period*60000)waiting.push(name);
@@ -203,7 +208,7 @@
    pump();draw();
  }
  function pump(){
-   if(active || !waiting.length || document.hidden)return;
+   if(active || !waiting.length || (platform==='android' && document.hidden))return;
    active=waiting.shift();state.last[active]=Date.now();save();draw();
    post({cmd:'sync',name:active});
  }
@@ -217,15 +222,20 @@
    lastCheck=Date.now();updating=true;updateText='检查中…';draw();post({cmd:'check'});
  }
  function tick(){
-   if(!ready||document.hidden)return;
+   if(!ready)return;
+   if(document.hidden){
+     if(platform==='windows' && state.period && !modal.open)queue(names);
+     return;
+   }
    pump();
-   if(state.period)queue(names);
+   if(state.period && !modal.open)queue(names);
    if(!lastCheck || Date.now()-lastCheck>=12*3600000 || Date.now()<lastCheck){
      if(!updating){available='';check(false);}
    }else if(available&&state.install&&!modal.open&&!active)check(false);
    draw();
  }
- function finish(name,msg){
+ function finish(name,msg,failed=false){
+    if(failed)state.failed[name]=true;else delete state.failed[name];
     state.last[name]=Date.now();state.messages[name]=msg;
     if(name===active)active='';
     save();draw();pump();
@@ -255,7 +265,8 @@
    }
    if(kind==='saved'||kind==='forgotten'){
      const saved=kind==='saved';
-     state.accounts[name]=saved;delete state.pause[name];delete state.messages[name];delete state.last[name];
+     if(name==='Springer Nature')delete state.springerSession;
+     state.accounts[name]=saved;delete state.failed[name];delete state.until[name];delete state.pause[name];delete state.messages[name];delete state.last[name];
      save();draw();notice(name+(saved?' 已在本机加密保存':' 自动登录信息已移除'));
      if(saved)queue([name],true);
      return;
@@ -269,20 +280,21 @@
          savePapers(rows);
          delete state.pause[name];delete state.until[name];
          finish(name,(event.login?'自动登录':'已刷新')+' · '+rows.length+' 篇 · '+clock(Date.now()));
-       }catch{finish(name,'写入失败，已保留原数据');}
+       }catch{finish(name,'写入失败，已保留原数据',true);}
        return;
      }
-     const messages={limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
+     const messages={unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
      const msg=messages[event.reason]||messages.error;
      if(event.reason==='limit')state.until[name]=Date.now()+Math.max(30000,Number(event.retry)||300000);
      if(['verify','denied','manual','locked'].includes(event.reason))state.pause[name]=msg;
-     finish(name,msg);
+     finish(name,msg,true);
    }
  };
  const savePapers=window.applySyncedRows;
  window.manualSaved=(name,n)=>{
     if(!names.includes(name))return;
     delete state.pause[name];delete state.until[name];
+    if(name==='Springer Nature')state.springerSession=true;
     finish(name,'官网读取 · '+n+' 篇 · '+clock(Date.now()));
     post({cmd:'verified',name});
  };
@@ -290,5 +302,8 @@
  document.addEventListener('visibilitychange',wake);
  window.addEventListener('focus',wake);
  setInterval(tick,30000);
+ window.addEventListener('paperdeck-cleared',()=>{
+   state.messages={};state.failed={};save();draw();
+ });
  draw();post({cmd:'init'});
 })();

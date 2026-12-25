@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
                         try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)));}
                         catch(android.content.ActivityNotFoundException e){Toast.makeText(MainActivity.this,"请在浏览器中打开 "+url,Toast.LENGTH_LONG).show();}
                     }else if(cmd.equals("openreview"))portal("https://openreview.net/");
+                    else if(cmd.equals("springer"))portal(Automation.SPRINGER);
                     else if(cmd.equals("ieee"))portal("https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all");
                     else if(cmd.matches("elsevier/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
                         portal("https://track.authorhub.elsevier.com/?uuid="+cmd.substring(9));
@@ -82,7 +83,11 @@ public final class MainActivity extends Activity {
         Button b=new Button(this);b.setText(name);b.setOnClickListener(handler);
         bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));return b;
     }
+    private boolean listHost(String h){
+        return host.equals(h)||host.equals("link.springernature.com")&&"my-profile.springernature.com".equals(h);
+    }
     private boolean allowed(Uri u){
+        if("link.springernature.com".equals(host))return Automation.permits("Springer Nature",u);
         String h=u.getHost();
         return "https".equals(u.getScheme()) && h!=null && u.getUserInfo()==null && (u.getPort()==-1 || u.getPort()==443)
             && (host.equals(h) || (host.startsWith("ieee.") && h.matches("(.+\\.)?(ieee\\.org|researchexchange\\.com|scienceconnect\\.io)")));
@@ -127,7 +132,7 @@ public final class MainActivity extends Activity {
                 label.setText(Uri.parse(url).getHost());
             }
             @Override public void onPageFinished(WebView v,String url){
-                if(v==site && reload.isEnabled())read.setEnabled(host.equals(Uri.parse(url).getHost()));
+                if(v==site && reload.isEnabled())read.setEnabled(listHost(Uri.parse(url).getHost()));
             }
         });
         site.loadUrl(target);
@@ -147,7 +152,7 @@ public final class MainActivity extends Activity {
     private void poll(int token,String script,int left){
         if(site==null||token!=run)return;
         Uri page=Uri.parse(site.getUrl());
-        if(!allowed(page)||!host.equals(page.getHost())||left==0){
+        if(!allowed(page)||!listHost(page.getHost())||left==0){
             stop("请先登录并等待投稿列表加载完成。");return;
         }
         site.evaluateJavascript(script,value->{
@@ -158,7 +163,7 @@ public final class MainActivity extends Activity {
                 JSONObject obj=new JSONObject((String)result);
                 if(obj.has("error")){stop(obj.getString("error"));return;}
                 String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
-                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":"Elsevier";
+                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":host.equals("link.springernature.com")?"Springer Nature":"Elsevier";
                 home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(name)+")",null);
                 dismiss();
             }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}

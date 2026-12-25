@@ -11,28 +11,41 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         let path=root.appendingPathComponent("fixture")
         let a=AccountSecret(account:"placeholder-one",password:"secret-one")
         let b=AccountSecret(account:"placeholder-two",password:"secret-two")
-        let pair=AccountVault.Accounts(review:a,ieee:b)
+        let sn=AccountSecret(account:"reader@example.invalid",password:"fixture-three")
+        let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn)
         let auto=MacAutoLogin.file(path)
+        if CommandLine.arguments.last=="--springer-session" {
+            let app=NSApplication.shared
+            app.setActivationPolicy(.prohibited)
+            Task { @MainActor in
+                do {try await checkSpringer(session:sn);exit(0)}
+                catch {print("FAIL isolated WebKit sign-in",error.localizedDescription);exit(4)}
+            }
+            DispatchQueue.global().asyncAfter(deadline:.now()+35){exit(5)}
+            app.run()
+            return
+        }
         guard MacAutoLogin.unlocked else {print("Mac is locked");exit(3)}
         switch CommandLine.arguments.last {
         case "--create":
             let v=try AccountVault.create("mock-123",at:path).saving(pair)
-            try MacAutoLogin.replace(.init(review:nil,ieee:b),vault:v,at:path)
+            try MacAutoLogin.replace(.init(review:nil,ieee:b,springer:sn),vault:v,at:path)
             let bytes=try Data(contentsOf:auto)
-            for s in [a.account,b.account,b.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
+            for s in [a.account,b.account,b.password,sn.account,sn.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
             print("PASS local test key and encrypted login file")
         case "--browser":
             guard AccountVault.location.path == path.path else {exit(2)}
             let app=NSApplication.shared
             app.setActivationPolicy(.prohibited)
             Task { @MainActor in
-                do {try await checkBrowser();exit(0)}
+                do {try await checkBrowser();try await checkSpringer();exit(0)}
                 catch {print("FAIL isolated WebKit sign-in",error.localizedDescription);exit(4)}
             }
             DispatchQueue.global().asyncAfter(deadline:.now()+35){exit(5)}
             app.run()
         case "--restart":
             precondition((try? MacAutoLogin.read(.ieee,at:path))==b)
+            precondition((try? MacAutoLogin.read(.springer,at:path))==sn)
             precondition((try? MacAutoLogin.read(.openReview,at:path))==nil)
             let v=try AccountVault.unlock("mock-123",at:path).0
             let next=try AccountVault.create("mock-456",at:path,replacing:v).saving(pair)
@@ -61,6 +74,60 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
 
     // The form is local HTML in an ephemeral WebView. CSP forbids network
     // access, navigation via form submission and external resources.
+    @MainActor static func checkSpringer(session:AccountSecret?=nil) async throws {
+        let suite="PaperDeck.test."+UUID().uuidString
+        let defaults=UserDefaults(suiteName:suite)!
+        defer {defaults.removePersistentDomain(forName:suite)}
+        let login=PortalLogin(.springer,defaults:defaults)
+        let dashboard=URL(string:"https://link.springernature.com/home/")!
+        guard login.springerFallback(for:URL(string:"https://idp.springernature.com/auth/personal")) == nil,
+              login.springerFallback(for:dashboard)?.absoluteString == "https://my-profile.springernature.com/",
+              login.springerFallback(for:dashboard) == nil else { throw SubmissionReadError("Unexpected 503 retry") }
+        if let session {login.restoreSession(session)}
+        login.enable()
+        login.begin()
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.inactiveSchedulingPolicy = .none
+        let web=WKWebView(frame:NSRect(x:0,y:0,width:920,height:700),configuration:config)
+        let policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; form-action 'none'; script-src 'unsafe-inline'\">"
+        func load(_ html:String, _ url:String) async throws {
+            web.loadHTMLString(policy+html,baseURL:URL(string:url))
+            for _ in 0..<80 {
+                try await Task.sleep(nanoseconds:100_000_000)
+                if !web.isLoading && web.url?.host==URL(string:url)?.host {return}
+            }
+            throw SubmissionReadError("Offline fixture timeout")
+        }
+        let form="""
+        <form action="/login" method="post"><input type="email"><input type="password"><button>Log in</button></form>
+        <script>window.clicks=0;document.forms[0].onsubmit=e=>{
+          e.preventDefault(); const f=e.target.elements;
+          if(f[0].value==='reader@example.invalid' && f[1].value==='fixture-three')window.clicks++;
+        }</script>
+        """
+        try await load(form,"https://idp.springernature.com/auth/personal/springernature")
+        try await login.advance(web)
+        try await login.advance(web)
+        let clicks=try await web.evaluateJavaScript("window.clicks") as? Int
+        guard clicks==1,login.attempted,login.springerFallback(for:dashboard)==nil else {throw SubmissionReadError("Springer did not submit once")}
+        guard !login.paused else {throw SubmissionReadError("503 blocked next login")}
+        login.pause()
+        guard login.springerFallback(for:dashboard)==nil, login.paused else { throw SubmissionReadError("Existing pause cleared") }
+        try await load("""
+        <main><h2>Your research</h2><button role="tab" aria-selected="true" aria-controls="list">Submitted (1)</button>
+        <section id="list"><article><h3>Offline manuscript</h3><p>Journal: Sample Journal</p>
+        <p>Manuscript ID: SN-45</p><p>Status: Peer review</p></article></section></main>
+        ""","https://link.springernature.com/home/")
+        let script=try String(contentsOfFile:"source/SpringerPortal.js",encoding:.utf8)
+        let result=try await web.callAsyncJavaScript("return "+script,arguments:[:],in:nil,contentWorld:.defaultClient) as? String
+        guard let json=result,let rows=try JSONSerialization.jsonObject(with:Data(json.utf8)) as? [[String:String]], rows.count==1,
+              rows.first?["number"]=="SN-45",rows.first?["publication"]=="Sample Journal",rows.first?["status"]=="Peer review"
+        else {throw SubmissionReadError("Springer dashboard extraction failed")}
+        login.signedIn()
+        print("PASS offline Springer WebKit, isolated credential, single login and Submitted list")
+    }
+
     @MainActor static func checkBrowser() async throws {
         let suite="PaperDeck.test."+UUID().uuidString
         let defaults=UserDefaults(suiteName:suite)!

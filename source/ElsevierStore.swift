@@ -155,10 +155,12 @@ final class ElsevierStore: NSObject, ObservableObject {
         }
     }
 
+    private(set) var clock=SubmissionClock()
     func refresh() { refresh(urls: entries.map(\.trackingURL)) }
 
     private func refresh(urls: [URL]) {
         guard !refreshing, !urls.isEmpty else { return }
+        clock.started()
         refreshing = true
         status = .running("正在读取 Elsevier 追踪链接…")
         Task {

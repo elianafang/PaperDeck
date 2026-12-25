@@ -26,8 +26,4 @@ body{padding-bottom:calc(var(--sync-height,54px) + 14px)}
 .auto-summary{position:fixed;z-index:4;right:var(--inset,16px);bottom:var(--sync-height,54px);background:var(--card);border-radius:9px 9px 0 0}
 .auto-summary[hidden]{display:none}
 .auto-summary .update-link{min-height:28px;padding:4px 10px;color:var(--pink)}
-@media(max-width:500px){
- .sync-row{display:block}
- .sync-cell{width:100%}
- .sync-cell+.sync-cell{border:0;padding:0}
-}
+.sync-row .sync-cell{flex:1;min-width:0}

@@ -14,7 +14,7 @@ for arch in arm64 x86_64; do
     xcrun swiftc "${flags[@]}" main.swift PortableExport.swift Correspondence.swift Feedback.swift Editing.swift PasswordProtection.swift Preferences.swift PaperRefresh.swift PaperTable.swift SubmissionIndex.swift ConferenceSchedule.swift IEEEStore.swift PortalLogin.swift MacAutoLogin.swift ElsevierStore.swift SubmissionRefresh.swift Distribution.swift Updater.swift -o "$out/app-$arch"
 done
 lipo -create "$out"/app-{arm64,x86_64} -output "$bin/PaperDeck"
-cp OpenReviewPortal.js IEEEPortal.js ElsevierPortal.js "$res/"
+cp OpenReviewPortal.js IEEEPortal.js SpringerPortal.js ElsevierPortal.js "$res/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

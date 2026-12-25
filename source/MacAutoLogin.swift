@@ -100,7 +100,7 @@ enum MacAutoLogin {
             let key=try load(entry.id)
             let clear=try AES.GCM.open(AES.GCM.SealedBox(combined:entry.box),using:key,authenticating:revision)
             let accounts=try JSONDecoder().decode(AccountVault.Accounts.self,from:clear)
-            guard let record=(portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
+            guard let record=(portal == .springer ? accounts.springer : portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
             return record
         }
     }

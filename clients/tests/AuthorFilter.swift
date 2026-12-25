@@ -30,7 +30,7 @@ const row=(title,status,authors,corresponding=[],id=title)=>({title,id,status,ve
 const base=[row('A','pending',['Me','B','C'],['Me']),row('B','accepted',['A','Me','C']),row('C','accepted',['B','Me']),
  row('D','rejected',['Me']),row('E','withdrawn',['Me']),{...row('F','pending',['Other']),'role':'通讯或尾作者'}];
 if(platform==='windows'||platform==='android'){
- check(all('.auto-card .sync-row').length===2 && all('.sync-cell').length===3,'two status rows');
+ check(get('.auto-card').hidden && !all('.sync-cell').length,'empty status is hidden');
 }
 check(!get('#author-start').hidden,'first-run author guide');
 const entry=get('#author-start input');

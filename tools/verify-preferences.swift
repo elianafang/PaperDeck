@@ -7,13 +7,20 @@ import AppKit
     func reassignAuthors(){ reassignments+=1 }
     init(_ portal:Portal,defaults:UserDefaults){login=PortalLogin(portal,defaults:defaults)}
     func resetLogin(refreshAfter:Bool) { if refreshAfter {refresh()} }
-    func refresh(){ requests+=1 }
+    func refresh(quiet:Bool=false){ requests+=1 }
 }
 @MainActor final class IEEEStore: PaperStore {
     static let dashboard=URL(string:"https://example.invalid/")!
 }
 @main struct Test {
     @MainActor static func main() {
+        let start=Date(timeIntervalSince1970:10000)
+        var clockTest=SubmissionClock(now:start)
+        precondition(!clockTest.due(at:start.addingTimeInterval(3599)) && clockTest.due(at:start.addingTimeInterval(3600)))
+        let wake=start.addingTimeInterval(13000)
+        precondition(clockTest.due(at:wake))
+        clockTest.started(at:wake)
+        precondition(!clockTest.due(at:wake) && !clockTest.due(at:wake.addingTimeInterval(3599)))
         guard CommandLine.arguments.count > 1,
               AccountVault.location.path == URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("fixture.data").path else {
             fatalError("Use test-preferences.sh with the isolated fixture location")
@@ -46,20 +53,23 @@ import AppKit
         let prefs=UserDefaults(suiteName:suite)!
         let a=PaperStore(.openReview,defaults:prefs)
         let b=IEEEStore(.ieee,defaults:prefs)
+        let sn=IEEEStore(.springer,defaults:prefs)
         let testKey="mock-local-123"
         let first=AccountSecret(account:"fixture one",password:"A-Example-1")
+        let third=AccountSecret(account:"springer@example.invalid",password:"Demo-Three")
         let second=AccountSecret(account:"fixture two",password:"B-Example-2")
         let updated=AccountSecret(account:first.account,password:"A-Example-3")
         let replacement="A9b!"
         if CommandLine.arguments.contains("--check-password-change") {
             defer { defaults.removePersistentDomain(forName:suite) }
             guard let (_,stored) = try? AccountVault.unlock(replacement,at:AccountVault.location),
-                  stored.review == updated, stored.ieee == second,
+                  stored.review == updated, stored.ieee == second,stored.springer == third,
                   (try? AccountVault.unlock(testKey,at:AccountVault.location)) == nil
                   else { fatalError("App password change did not survive process restart") }
-            print("PASS fresh process accepts only the new password and preserves both accounts")
+            print("PASS fresh process accepts only the new password and preserves three accounts")
             return
         }
+        weak var handledPrompt:NSWindow?
         var pressingSubmit=false
         var beforeChange:Data?
         var phase=0, prompts=0, ticks=0, done=false
@@ -108,6 +118,8 @@ import AppKit
                     }
                     return
                 }
+                if handledPrompt === modal {return}
+                handledPrompt=modal
                 if keys.count != (phase==2 ? 2:1) || ![2,41,42,43,21,57].contains(phase) {finish(2,"Unexpected prompt at phase \(phase), secure fields \(keys.count)");return}
                 if phase==41 {
                     phase=42
@@ -122,23 +134,23 @@ import AppKit
             if phase==0 && restart {
                 guard b.requests==1 && a.requests==1 else {return}
                 guard a.login.sessionAccount==nil,b.login.sessionAccount==nil,prompts==0 else{finish(2,"startup unlocked encrypted credentials");return}
-                phase=1;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
+                phase=1;Preferences.show(a,b,sn,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
             }
             if phase==3 && !Preferences.inUse {
-                phase=4;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
+                phase=4;Preferences.show(a,b,sn,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
             }
             if phase==6 && !Preferences.inUse {
-                guard a.requests==2 && b.requests==1 && a.login.sessionAccount==nil && b.login.sessionAccount==nil && prompts==2 && ticks>0 else {
+                guard sn.requests==1 && a.requests==2 && b.requests==1 && a.login.sessionAccount==nil && b.login.sessionAccount==nil && prompts==2 && ticks>0 else {
                     finish(2,"Failed login counts or UI heartbeat");return
                 }
-                done=true;finish(0,"PASS locked editor, cancellation, no credential handoff, two accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
+                done=true;finish(0,"PASS locked editor, cancellation, no credential handoff, three accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
             }
             if phase==7 && !Preferences.inUse {
-                phase=8;Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
+                phase=8;Preferences.show(a,b,sn,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
             }
             if phase==17 && !Preferences.inUse {
                 phase=18
-                Preferences.show(a,b)
+                Preferences.show(a,b,sn)
                 return
             }
             guard let panel=NSApp.windows.first(where:{$0.title=="PaperDeck · 首选项" && $0.isVisible}) else {return}
@@ -148,7 +160,7 @@ import AppKit
             func field(_ label:String)->NSTextField?{fields.first{$0.accessibilityLabel()==label}}
             let locked=buttons.first{$0.title=="查看或修改账号…" && !$0.isHidden}
             if let entry=locked {
-                guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil else{finish(2,"Rendered protected fields");return}
+                guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil,field("Springer Nature 密码")==nil else{finish(2,"Rendered protected fields");return}
                 if phase==56 {
                     guard entry.isEnabled else{return}
                     phase=57;entry.performClick(nil);return
@@ -162,14 +174,17 @@ import AppKit
                 }
                 if phase==41 || phase==43 || phase==21 {return}
             } else if phase==43 {phase=4} else if phase==21 {phase=1}
-            if locked==nil && buttons.filter({$0.title=="启动刷新"}).count != 2 {finish(2,"missing independent controls");return}
+            if locked==nil && buttons.filter({$0.title=="启动刷新"}).count != 3 {finish(2,"missing independent controls");return}
             guard let picker=children.compactMap({$0 as? NSPopUpButton}).first(where:{$0.accessibilityLabel()=="会议时区"}) else {finish(2,"missing timezone");return}
             let zone = picker.selectedItem?.representedObject as? String
             if phase==16 {
                 if buttons.contains(where:{$0.title=="已保存"}) { phase=17 }
                 return
             }
+            guard let hourly=buttons.first(where:{$0.title=="每小时后台刷新投稿"}),
+                  let install=buttons.first(where:{$0.title=="自动安装软件更新"}) else {finish(2,"missing automation controls");return}
             if phase==18 {
+                guard hourly.state == .off, install.state == .off, !Preferences.blocksUpdate else {finish(2,"settings blocked updater");return}
                 guard locked != nil,zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
                 print("PASS no prompt on restart, normal settings, timezone-only save and no extra account requests")
                 phase=56;return
@@ -187,14 +202,18 @@ import AppKit
                       a.reassignments==1,b.reassignments==1,AuthorRole.matches("Alice Wu"),!AuthorRole.matches("Example Name")
                       else {finish(2,"Name change affected accounts or did not persist");return}
                 guard zone=="AoE" else {finish(2,"unexpected initial zone");return}
+                guard hourly.state == .on, install.state == .on, !Preferences.blocksUpdate else {finish(2,"automatic defaults");return}
+                hourly.performClick(nil);install.performClick(nil)
+                guard Preferences.blocksUpdate else {finish(2,"unsaved preferences must block restart");return}
                 picker.selectItem(at:picker.indexOfItem(withRepresentedObject:"Asia/Shanghai"))
                 _ = picker.sendAction(picker.action,to:picker.target)
                 phase=16;save.performClick(nil);return
             }
             guard let u=field("OpenReview 账号"),let p=field("OpenReview 密码"),
-                  let x=field("IEEE 账号"),let y=field("IEEE 密码") else{return}
+                  let x=field("IEEE 账号"),let y=field("IEEE 密码"),
+                  let su=field("Springer Nature 账号"),let sp=field("Springer Nature 密码") else{return}
             if restart && phase==1 {
-                guard u.stringValue==updated.account && p.stringValue==updated.password && x.stringValue==second.account && y.stringValue==second.password && prompts==1 else {finish(2,"unlock mismatch");return}
+                guard su.stringValue==third.account,sp.stringValue==third.password,u.stringValue==updated.account && p.stringValue==updated.password && x.stringValue==second.account && y.stringValue==second.password && prompts==1 else {finish(2,"unlock mismatch prompts=\(prompts) fields=\([su.stringValue==third.account,sp.stringValue==third.password,u.stringValue==updated.account,p.stringValue==updated.password,x.stringValue==second.account,y.stringValue==second.password])");return}
                 beforeChange=try? Data(contentsOf:AccountVault.location)
                 guard beforeChange != nil else {finish(2,"Missing test vault");return}
                 author.stringValue="Not saved"
@@ -213,19 +232,19 @@ import AppKit
                 guard save.isEnabled else {ticks+=1;return}
                 guard let (_,stored)=try? AccountVault.unlock(replacement,at:AccountVault.location),
                     (try? AccountVault.unlock(testKey,at:AccountVault.location))==nil,
-                    stored.review==updated,stored.ieee==second,p.stringValue=="unsaved login draft",
+                    stored.review==updated,stored.ieee==second,stored.springer==third,p.stringValue=="unsaved login draft",
                     author.stringValue=="Not saved",a.requests==1,b.requests==1,
                     children.compactMap({$0 as? NSTextField}).contains(where:{$0.stringValue.contains("App 密码已修改")})
-                    else{finish(2,"Password change did not preserve the two accounts and drafts");return}
+                    else{finish(2,"Password change did not preserve the three accounts and drafts");return}
                 p.stringValue=updated.password
                 author.stringValue="Example Name"
                 print("PASS immediate password dialog, cancel, minimum length, mismatch, new key, old key rejected and drafts preserved")
                 phase=10;rule.performClick(nil);return
             }
             if phase==57 {
-                guard prompts==2,u.stringValue==updated.account,p.stringValue==updated.password,
+                guard su.stringValue==third.account,sp.stringValue==third.password,prompts==2,u.stringValue==updated.account,p.stringValue==updated.password,
                       x.stringValue==second.account,y.stringValue==second.password else{finish(2,"New password did not reopen saved accounts");return}
-                done=true;finish(0,"PASS reopened both saved accounts using the new App password");return
+                done=true;finish(0,"PASS reopened three saved accounts using the new App password");return
             }
             if phase==11 || phase==13 {phase+=1;rule.performClick(nil);return}
             if phase==15 {
@@ -244,13 +263,14 @@ import AppKit
                 author.stringValue="Example Name"
                 u.stringValue=first.account;p.stringValue=first.password
                 x.stringValue=second.account;y.stringValue=second.password
+                su.stringValue=third.account;sp.stringValue=third.password
                 phase=2
                 save.performClick(nil)
                 save.performClick(nil)
             } else if phase==4 {
                 guard buttons.first(where:{$0.title=="钥匙串自动登录"})?.state == .off, !MacAutoLogin.configured else {finish(2,"Automatic login opt-out lost");return}
                 print("PASS automatic login preselected for new accounts, opt-out survives reopening")
-                guard author.stringValue=="Example Name",u.stringValue==first.account && p.stringValue==first.password && x.stringValue==second.account && y.stringValue==second.password else{finish(2,"lost edits");return}
+                guard su.stringValue==third.account,sp.stringValue==third.password,author.stringValue=="Example Name",u.stringValue==first.account && p.stringValue==first.password && x.stringValue==second.account && y.stringValue==second.password else{finish(2,"lost edits");return}
                 p.stringValue=updated.password
                 phase=5
                 save.performClick(nil)
@@ -262,8 +282,8 @@ import AppKit
         RunLoop.main.add(modalTimer,forMode:.modalPanel)
         DispatchQueue.global().asyncAfter(deadline:.now()+14){print("UI timeout");exit(4)}
         DispatchQueue.main.async {
-            if restart {a.login.enable();b.login.enable();Preferences.startup(a,b)}
-            else {Preferences.show(a,b,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]})}
+            if restart {a.login.enable();b.login.enable();sn.login.enable();Preferences.startup(a,b,sn)}
+            else {Preferences.show(a,b,sn,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]})}
         }
         app.run()
     }

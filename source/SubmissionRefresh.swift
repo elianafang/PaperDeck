@@ -1,6 +1,21 @@
 import Foundation
 import WebKit
 
+// Wall time lets one overdue refresh run after sleep, without replaying missed hours.
+struct SubmissionClock {
+    static let preference="hourlySubmissionRefresh"
+    static func enabled(_ defaults:UserDefaults = .standard) -> Bool {
+        defaults.object(forKey:preference) as? Bool ?? true
+    }
+    private var last:Date
+    init(now:Date = Date()) { last=now }
+    mutating func started(at now:Date = Date()) { last=now }
+    func due(at now:Date = Date()) -> Bool {
+        let elapsed=now.timeIntervalSince(last)
+        return elapsed >= 3600 || elapsed < 0
+    }
+}
+
 enum SubmissionRefreshStatus {
     case idle
     case retryReady
@@ -56,15 +71,18 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
 
     private var current: WKNavigation?
     private(set) var failure: SubmissionReadError?
+    private(set) var unavailableURL: URL?
 
     func load(_ url: URL, in browser: WKWebView) {
         failure = nil
+        unavailableURL = nil
         current = browser.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         current = navigation
         failure = nil
+        unavailableURL = nil
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
@@ -79,6 +97,12 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
+            if http.statusCode == 503 {
+                unavailableURL = http.url
+                failure = SubmissionReadError("官网服务暂不可用（HTTP 503），请稍后刷新")
+                decisionHandler(.allow)
+                return
+            }
             if http.statusCode == 429 { onLimit?(http.value(forHTTPHeaderField:"Retry-After")) }
             failure = SubmissionReadError("网站返回 HTTP \(http.statusCode)")
         }

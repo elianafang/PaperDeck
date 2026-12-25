@@ -16,7 +16,7 @@ if system=='web':sys.exit()
 html=ui/'index.html'
 html.write_text(html.read_text().replace('data-platform="web"',f'data-platform="{system}"').replace('<link rel="manifest" href="app.webmanifest">',''))
 reader=(root/'tools/reader.in.js').read_text()
-for name in ['OpenReview','Elsevier','IEEE']:
+for name in ['OpenReview','Elsevier','IEEE','Springer']:
     reader=reader.replace('/*'+name+'*/',(root.parent/'source'/(name+'Portal.js')).read_text().strip().rstrip(';'))
 (out/'reader.js').write_text(reader)
 if system=='ios':

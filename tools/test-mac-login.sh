@@ -15,6 +15,10 @@ s=s[:s.index("        let id = Bundle.main")]+ '        return URL(fileURLWithPa
 (pathlib.Path(sys.argv[1])/"fixture.swift").write_text(s)
 STUB
 swiftc -module-cache-path "$d/modules" source/{SubmissionRefresh,PortalLogin,MacAutoLogin}.swift "$d/fixture.swift" tools/verify-mac-login.swift -o "$d/check"
+if [[ ${1:-} == --springer-session ]]; then
+    "$d/check" "$d" --springer-session
+    exit 0
+fi
 "$d/check" "$d" --create
 "$d/check" "$d" --browser
 "$d/check" "$d" --restart

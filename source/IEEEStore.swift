@@ -10,6 +10,8 @@ struct IEEEManuscript: Codable, TrackedSubmission {
     var correspondingFromRule: Bool? = nil
     var submittedAt: Double? = nil  // Unix seconds, when supplied by the portal
 
+    var springer: Bool? = nil
+    var source: String { springer == true ? "Springer Nature" : "IEEE" }
     var originalNumber: String? = nil
     var displayNumber: String { number.hasPrefix("pending:") ? "待分配稿号" : number }
     var boardID: String? {
@@ -23,7 +25,9 @@ struct IEEEManuscript: Codable, TrackedSubmission {
         let value = status.lowercased()
         if value.hasPrefix("withdrawn") { return .withdrawn }
         if value.hasPrefix("desk reject") { return .deskRejected }
+        if springer == true && (value.hasPrefix("declined") || value.hasPrefix("not accepted")) { return .rejected }
         if value.hasPrefix("reject") { return .rejected }
+        if springer == true && value.hasPrefix("in production") { return .accepted }
         if value.hasPrefix("accept") || value.hasPrefix("published") { return .accepted }
         if value.hasPrefix("draft") || value.hasPrefix("replaced") { return nil }
         return .pending
@@ -47,9 +51,16 @@ final class IEEEStore: NSObject, ObservableObject {
     @Published private(set) var snapshot: IEEESnapshot?
     @Published private(set) var refreshing = false
     @Published private(set) var status = SubmissionRefreshStatus.idle
-    private let cache = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("PaperDeck/ieee.json")
-    let login = PortalLogin(.ieee)
+    static let springerDashboard = URL(string:"https://link.springernature.com/home/")!
+    var isSpringer: Bool { login.portal == .springer }
+    var active: Bool { snapshot != nil || login.enabled || login.visible || connecting }
+    private var connecting = false
+    private let cache: URL
+    let login: PortalLogin
+    private static func cacheURL(_ portal: Portal) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent(portal == .springer ? "PaperDeck/springer.json" : "PaperDeck/ieee.json")
+    }
     private lazy var browser = login.makeBrowser()
     private let navigation = SubmissionNavigation()
     // Keep the dashboard available while reading individual author lists.
@@ -57,7 +68,10 @@ final class IEEEStore: NSObject, ObservableObject {
     private let authorNavigation = SubmissionNavigation()
     private var task: Task<Void, Never>?
 
-    override init() {
+    init(portal: Portal = .ieee) {
+        precondition(portal == .springer || portal == .ieee)
+        login = PortalLogin(portal)
+        cache = Self.cacheURL(portal)
         snapshot = (try? Data(contentsOf: cache)).flatMap { try? JSONDecoder().decode(IEEESnapshot.self, from: $0) }
         super.init()
         reassignAuthors()
@@ -68,23 +82,35 @@ final class IEEEStore: NSObject, ObservableObject {
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
         authorNavigation.onLimit = navigation.onLimit
-        navigation.allowedMainURL = Portal.ieee.permits
-        authorNavigation.allowedMainURL = Portal.ieee.permits
+        navigation.allowedMainURL = portal.permits
+        authorNavigation.allowedMainURL = portal.permits
         browser.navigationDelegate = navigation
-        authorBrowser.navigationDelegate = authorNavigation
+        if !isSpringer { authorBrowser.navigationDelegate = authorNavigation }
     }
 
 
     func resetLogin(refreshAfter:Bool) {
         guard !refreshing else { return }
+        clock.started()
         refreshing = true
         status = .running("正在清理旧会话…")
         Task {
-            await login.clear([browser,authorBrowser])
+            await login.clear(isSpringer ? [browser] : [browser,authorBrowser])
+            connecting = false
+            if isSpringer {
+                if snapshot != nil {
+                    do {
+                        let archive=cache.deletingLastPathComponent().appendingPathComponent("springer-"+UUID().uuidString+".json")
+                        try FileManager.default.moveItem(at:cache,to:archive)
+                        snapshot=nil
+                    }
+                    catch { refreshing=false; status = .failed("请检查原账号缓存"); return }
+                }
+            }
             browser = login.makeBrowser()
             browser.navigationDelegate = navigation
-            authorBrowser = login.makeBrowser()
-            authorBrowser.navigationDelegate = authorNavigation
+            if !isSpringer { authorBrowser = login.makeBrowser() }
+            if !isSpringer { authorBrowser.navigationDelegate = authorNavigation }
             refreshing = false
             status = login.limited ? .failed(login.limitMessage) : .idle
             if refreshAfter { refresh() }
@@ -93,6 +119,14 @@ final class IEEEStore: NSObject, ObservableObject {
 
     func connect() {
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
+        connecting=true
+        if isSpringer {
+            if !refreshing && (login.canSignIn || browser.url == nil || navigation.failure != nil || isResearchPage(browser.url)) {
+                refresh()
+            }
+            login.show(browser)
+            return
+        }
         if !refreshing { login.retryLegacyIEEE() }
         if login.canSignIn {
             // Opening the official window must use the same single sign-in
@@ -108,11 +142,13 @@ final class IEEEStore: NSObject, ObservableObject {
         login.show(browser)
     }
 
-    func refresh() {
-        guard !refreshing else { return }
+    private(set) var clock=SubmissionClock()
+    func refresh(quiet:Bool=false) {
+        guard (!isSpringer || active), !refreshing else { return }
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
+        clock.started()
         refreshing = true
-        status = .running("正在连接 IEEE…")
+        status = .running("正在连接 " + login.portal.rawValue + "…")
         task = Task {
             defer {
                 refreshing = false
@@ -120,6 +156,10 @@ final class IEEEStore: NSObject, ObservableObject {
                 login.finish()
             }
             do {
+                if isSpringer {
+                    try await refreshSpringer()
+                    return
+                }
                 guard let scriptURL = Bundle.main.url(forResource: "IEEEPortal", withExtension: "js") else {
                     throw SubmissionReadError("找不到 IEEE 投稿读取脚本")
                 }
@@ -194,10 +234,81 @@ final class IEEEStore: NSObject, ObservableObject {
             } catch {
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
-                if login.enabled && login.paused && login.needsAttention && !login.visible && !Task.isCancelled &&
+                if !quiet && login.enabled && login.paused && login.needsAttention && !login.visible && !Task.isCancelled &&
                     browser.url.map(isLoginPage) == true { login.show(browser) }
             }
         }
+    }
+
+    private func isResearchPage(_ url: URL?) -> Bool {
+        guard let url, Portal.springer.permits(url) else { return false }
+        return url.host == "link.springernature.com" && url.path == "/home" ||
+            url.host == "my-profile.springernature.com" && ["","/","/home","/research","/your-research"].contains(url.path)
+    }
+
+    nonisolated static func springerRows(_ json:String, previous:[IEEEManuscript]) throws -> [IEEEManuscript] {
+        var rows = try JSONDecoder().decode([IEEEManuscript].self, from:Data(json.utf8))
+        var ids=Set<String>()
+        for i in rows.indices {
+            rows[i].springer=true
+            let paper=rows[i]
+            guard !paper.title.isEmpty, !paper.publication.isEmpty, !paper.number.isEmpty,
+                  !paper.status.isEmpty, paper.overview == nil, ids.insert(paper.attemptID).inserted
+            else { throw SubmissionReadError("Springer Nature 列表不完整，已保留原记录") }
+            if let old=previous.first(where: { $0.publication==paper.publication && ($0.number==paper.number ||
+                ($0.number.hasPrefix("pending:") && $0.title==paper.title)) }) {
+                rows[i].originalNumber=old.originalNumber ?? old.number
+                rows[i].submittedAt=paper.submittedAt ?? old.submittedAt
+            }
+        }
+        guard Set(rows.map(\.attemptID)).count == rows.count else { throw SubmissionReadError("请核对 Springer Nature 重复稿件") }
+        if !previous.isEmpty && Set(rows.map(\.attemptID)).isDisjoint(with:previous.map(\.attemptID)) {
+            throw SubmissionReadError("Springer Nature 未返回原有稿件，请核对账号，原记录已保留")
+        }
+        return rows.sorted { ($0.submittedAt ?? 0) > ($1.submittedAt ?? 0) }
+    }
+
+    private func refreshSpringer() async throws {
+        guard let file=Bundle.main.url(forResource:"SpringerPortal",withExtension:"js") else {
+            throw SubmissionReadError("找不到 Springer Nature 读取脚本")
+        }
+        let script=try String(contentsOf:file,encoding:.utf8)
+        login.begin()
+        if login.visible, let url=browser.url, !isResearchPage(url), navigation.failure == nil {
+            guard login.canSignIn, login.portal.passwordPage(url) else {
+                throw SubmissionReadError("请先在 Springer Nature 窗口完成登录")
+            }
+        } else {
+            navigation.load(Self.springerDashboard,in:browser)
+        }
+        let end=ProcessInfo.processInfo.systemUptime+80
+        while ProcessInfo.processInfo.systemUptime < end {
+            try await Task.sleep(nanoseconds:500_000_000)
+            try login.checkLimit()
+            if let error=navigation.failure {
+                if let profile=login.springerFallback(for:navigation.unavailableURL) {
+                    status = .running("正在通过 Springer Nature 个人主页连接…")
+                    navigation.load(profile,in:browser)
+                    continue
+                }
+                throw error
+            }
+            guard !browser.isLoading, let page=browser.url, login.portal.permits(page) else {continue}
+            if !isResearchPage(page) {
+                try await login.advance(browser)
+                continue
+            }
+            let result=try? await browser.callAsyncJavaScript("return "+script,arguments:[:],in:nil,contentWorld:.defaultClient) as? String
+            guard browser.url==page, !browser.isLoading, let result, !result.isEmpty else {continue}
+            if result=="rate-limited" { login.limit(); throw SubmissionReadError(login.limitMessage) }
+            if result=="incomplete" { throw SubmissionReadError("投稿列表未完整加载，已保留原记录") }
+            let rows=try Self.springerRows(result,previous:snapshot?.manuscripts ?? [])
+            try save(IEEESnapshot(date:Date(),manuscripts:rows))
+            login.signedIn()
+            status = .succeeded(login.attempted ? "自动登录成功" : "已复用登录")
+            return
+        }
+        throw SubmissionReadError("未读到 Springer Nature 投稿，请点 ↗ 查看 Submitted")
     }
 
     func reassignAuthors() {
@@ -237,7 +348,8 @@ final class IEEEStore: NSObject, ObservableObject {
     }
 
     private func isLoginPage(_ url: URL) -> Bool {
-        url.host == "services10.ieee.org" ||
+        if isSpringer { return url.host=="idp.springernature.com" }
+        return url.host == "services10.ieee.org" ||
             ((url.host == "www.ieee.org" || url.host == "ieee.org") && url.path.hasPrefix("/profile/"))
     }
 

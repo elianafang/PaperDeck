@@ -16,9 +16,10 @@ import javax.crypto.spec.*;
 import org.json.*;
 
 final class Automation {
-    static final String[] SITES={"OpenReview","IEEE","Elsevier"};
+    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature"};
     static final String OR="https://openreview.net/";
     static final String IEEE="https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+    static final String SPRINGER="https://link.springernature.com/home/";
     static final String TRACK="https://track.authorhub.elsevier.com/?uuid=";
     final MainActivity activity;
     final SharedPreferences prefs;
@@ -196,6 +197,7 @@ final class Automation {
     static boolean permits(String name,Uri u){
         String h=u.getHost();
         if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
+        if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
         if("OpenReview".equals(name))return "openreview.net".equals(h);
         if("Elsevier".equals(name))return "track.authorhub.elsevier.com".equals(h);
         return h.equals("ieee.org")||h.endsWith(".ieee.org")||Arrays.asList("ieee.submission.researchexchange.com","auth.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io").contains(h);
@@ -203,7 +205,7 @@ final class Automation {
     final class Job extends WebViewClient {
         final String name;
         WebView browser;
-        boolean attempted,loginOpened,recovered,loaded;
+        boolean attempted,identified,loginOpened,recovered,loaded;
         long submittedAt;
         int generation;
         final String token=UUID.randomUUID().toString();
@@ -215,6 +217,7 @@ final class Automation {
             reader=read("reader.js").replace("__RUN_ID__",token);
             String start=OR;
             if("IEEE".equals(name))start=IEEE;
+            if("Springer Nature".equals(name))start=SPRINGER;
             if("Elsevier".equals(name))start=TRACK+UUID.fromString(new JSONObject(encrypt(name,prefs.getString(name,""),false)).getString("username"));
             browser=activity.browser();
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -244,6 +247,14 @@ final class Automation {
             if(req.isForMainFrame())handler.post(()->finish("offline",null));
         }
         @Override public void onReceivedHttpError(WebView v,WebResourceRequest req,WebResourceResponse res){
+            if(req.isForMainFrame() && res.getStatusCode()==503 && "Springer Nature".equals(name)){
+                if(job!=this)return;
+                if(!attempted&&!identified&&!recovered&&SPRINGER.equals(req.getUrl().toString())){
+                    recovered=true;
+                    v.loadUrl("https://my-profile.springernature.com/");
+                }else finish("unavailable",null);
+                return;
+            }
             if(res.getStatusCode()==429 && permits(name,req.getUrl())){
                 String retry=res.getResponseHeaders()==null?null:res.getResponseHeaders().get("Retry-After");
                 handler.post(()->limit(retry));
@@ -282,13 +293,17 @@ final class Automation {
                             });return;
                         case "limit":limit(null);return;
                         case "denied":case "verify":case "manual":finish(mode,null);return;
+                        case "identify":
+                            if(!"Springer Nature".equals(name)||attempted){finish("manual",null);return;}
+                            if(identified){again(g);return;}
+                            submit(g,true);return;
                         case "credentials":
                             if(attempted){
                                 if(SystemClock.elapsedRealtime()-submittedAt>12000)finish("manual",null);
                                 else again(g);
                                 return;
                             }
-                            submit(g);return;
+                            submit(g,false);return;
                         case "login":
                             if(!loginOpened&&!attempted&&name.equals("OpenReview")){
                                 loginOpened=true;browser.loadUrl(OR+"login");return;
@@ -303,20 +318,25 @@ final class Automation {
                 }catch(Exception ex){finish("error",null);}
             });
         }
-        void submit(int g){
+        void submit(int g,boolean identifying){
             String current=browser.getUrl();
             Uri u=Uri.parse(current);
             String origin=u.getHost()+u.getEncodedPath();
-            if(!permits(name,u)||!("OpenReview".equals(name)&&origin.equals("openreview.net/login")||
+            if(("Springer Nature".equals(name)&&!prefs.contains(name))||!permits(name,u)||!("OpenReview".equals(name)&&origin.equals("openreview.net/login")||
+                "Springer Nature".equals(name)&&"idp.springernature.com".equals(u.getHost()) &&
+                   Arrays.asList("/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password").contains(u.getEncodedPath())||
                 "IEEE".equals(name)&&origin.equals("services10.ieee.org/idp/SSO.saml2"))||prefs.getBoolean("pending."+name,false)){
                 finish("manual",null);return;
             }
             try{
                 JSONObject record=new JSONObject(encrypt(name,prefs.getString(name,""),false));
-                String secret=obj("username",record.getString("username"),"password",record.getString("password")).toString();
+                String secret=obj("username",record.getString("username"),"password",identifying?"":record.getString("password")).toString();
                 String js=read("fill.js").replace("__PROVIDER__",name).replace("__CREDENTIAL__",secret);
-                if(!prefs.edit().putBoolean("pending."+name,true).commit())throw new IOException();
-                attempted=true;submittedAt=SystemClock.elapsedRealtime();
+                if(identifying)identified=true;
+                else {
+                    if(!prefs.edit().putBoolean("pending."+name,true).commit())throw new IOException();
+                    attempted=true;submittedAt=SystemClock.elapsedRealtime();
+                }
                 browser.evaluateJavascript(js,result->{
                     if(job!=this||g!=generation)return;
                     if("\"sent\"".equals(result))again(g);else finish("manual",null);
@@ -331,7 +351,7 @@ final class Automation {
                 browser.stopLoading();activity.background.removeView(browser);browser.destroy();
                 CookieManager.getInstance().flush();
             }
-            if("ok".equals(reason))prefs.edit().remove("pending."+name).apply();
+            if("ok".equals(reason)||(attempted&&"unavailable".equals(reason)))prefs.edit().remove("pending."+name).apply();
             emit(obj("kind","result","name",name,"reason",reason,"data",data,"login",attempted,"retry",delay));
         }
     }

@@ -5,7 +5,7 @@ extension Venue {
     func attemptID(_ paper: Paper) -> String { "or:" + console + ":" + paper.number }
 }
 extension IEEEManuscript {
-    var attemptID: String { "ieee:" + (originalNumber ?? number) }
+    var attemptID: String { (springer == true ? "springer:" + publication + ":" : "ieee:") + (originalNumber ?? number) }
 }
 extension ElsevierPaper {
     var attemptID: String { "elsevier:" + publication + ":" + number }
@@ -34,6 +34,7 @@ struct SubmissionIndex {
     private(set) var decisions: [String: Decision] = [:]
     private var closed: Set<String> = []
     private(set) var conferenceTotals = SubmissionCounts()
+    private(set) var springerTotals = SubmissionCounts()
     private(set) var ieeeTotals = SubmissionCounts()
     private(set) var elsevierTotals = SubmissionCounts()
     private(set) var roles: [[AuthorRole]] = []
@@ -47,7 +48,7 @@ struct SubmissionIndex {
         Correspondence.resolve(values ?? [],override:edits[id])
     }
     private var counts: [String: SubmissionCounts] = [:]
-    var totals: SubmissionCounts { conferenceTotals + ieeeTotals + elsevierTotals }
+    var totals: SubmissionCounts { conferenceTotals + ieeeTotals + springerTotals + elsevierTotals }
 
     func excluded(_ id: String) -> Bool {
         if closed.contains(id) { return true }
@@ -79,7 +80,7 @@ struct SubmissionIndex {
         }
         for paper in ieee {
             if paper.authorRoles?.contains(.corresponding)==true {detected.insert(paper.attemptID)}
-            attempts.append(Attempt(id: paper.attemptID, title: paper.title, label: "IEEE · " + paper.publication + " · " + paper.displayNumber,
+            attempts.append(Attempt(id: paper.attemptID, title: paper.title, label: paper.source + " · " + paper.publication + " · " + paper.displayNumber,
                                     status: paper.category, submitted: paper.submittedAt))
         }
         for paper in elsevier {
@@ -134,10 +135,13 @@ struct SubmissionIndex {
             conferenceTotals = conferenceTotals + stats
         }
         var journalStates = [PaperStatus?]()
+        var springerStates = [PaperStatus?]()
         for paper in ieee where include(paper.attemptID, paper.authorRoles, role) {
-            journalStates.append(paper.category)
+            if paper.springer == true { springerStates.append(paper.category) }
+            else { journalStates.append(paper.category) }
         }
         ieeeTotals = .from(journalStates)
+        springerTotals = .from(springerStates)
         var trackedStates = [PaperStatus]()
         for paper in elsevier where include(paper.attemptID, paper.authorRoles, role) {
             trackedStates.append(paper.category)

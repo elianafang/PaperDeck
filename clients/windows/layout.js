@@ -15,7 +15,7 @@
    const visible=filter===3?rows:rows.filter(p=>p.active);
    if(source){
      const provider=Deck.sources.indexOf(source);
-     if(provider>=0&&provider<3){
+     if(provider>=0&&provider<4){
        const link=button('↗',()=>connect(provider),'portal');
        link.title=provider===2?'读取 Elsevier 追踪链接':'打开 '+source+' 官网';
        link.setAttribute('aria-label',link.title);

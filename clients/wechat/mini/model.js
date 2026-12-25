@@ -4,7 +4,7 @@ const Deck = (() => {
   // Older manual records do not say which of the two green roles applied.
   const legacyRole = '通讯或尾作者';
   const states = {pending:'待定',accepted:'录用',rejected:'拒稿',withdrawn:'撤稿'};
-  const sources = ['OpenReview','IEEE','Elsevier','其他'];
+  const sources = ['OpenReview','IEEE','Elsevier','Springer Nature','其他'];
   const text = (s,n=500) => ['string','number'].includes(typeof s) ? String(s).trim().slice(0,n) : '';
   const norm = s => text(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const journalNames = new Map([
@@ -51,7 +51,7 @@ const Deck = (() => {
     const date = new Date(Number(p.submittedAt)*1000 || Date.parse(p.submittedOn));
     const venue = p.venue || p.publication || p.source;
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
-    const awaiting=p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
+    const awaiting=p.source==='Springer Nature' ? /^pending:/.test(p.number) : p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
     return clean({ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
       title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
@@ -127,6 +127,14 @@ const Deck = (() => {
           assigned.set(temporary,p.id);
           db.delete(temporary);
           pending.delete(p.ieeeBoard);
+        }
+      }
+      if(online && p.source==='Springer Nature' && p.number!=='待分配稿号'){
+        const provisional=['Springer Nature',p.venue,'pending:'+p.title].join('|');
+        if(db.has(provisional) && !db.has(p.id)){
+          db.set(p.id,db.get(provisional));
+          assigned.set(provisional,p.id);
+          db.delete(provisional);
         }
       }
       const old=db.get(p.id);

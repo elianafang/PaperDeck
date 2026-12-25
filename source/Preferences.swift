@@ -98,13 +98,29 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var rows = [Row]()
     private let review: PaperStore
     private let ieee: IEEEStore
+    private let springer: IEEEStore
     private static var current:Preferences?
     private var vault:AccountVault?
-    private let accountArea=NSView(frame:NSRect(x:0,y:0,width:408,height:295))
+    private let accountArea=NSView(frame:NSRect(x:0,y:0,width:408,height:404))
     private let manage=NSButton(title:"查看或修改账号…",target:nil,action:nil)
     private let accountNote=NSTextField(labelWithString:"解锁后可设置钥匙串自动登录。")
     private var locked:Bool {rows.isEmpty}
     static var inUse:Bool { current != nil }
+    static var editingSecrets:Bool {
+        guard let p=current else {return false}
+        return p.saving || (!p.locked && (p.vault != nil || p.rows.contains { $0.changed }))
+    }
+    static var blocksUpdate:Bool {
+        guard let p=current else {return false}
+        return editingSecrets || p.dirty || p.panel.attachedSheet != nil
+    }
+    private let hourly=NSButton(checkboxWithTitle:"每小时后台刷新投稿",target:nil,action:nil)
+    private let install=NSButton(checkboxWithTitle:"自动安装软件更新",target:nil,action:nil)
+    private let initialHourly=SubmissionClock.enabled(UserDefaults.standard)
+    private let initialInstall=(UserDefaults.standard.object(forKey:"installUpdates") as? Bool) ?? true
+    private var automationChanged:Bool {
+        (hourly.state == .on) != initialHourly || (install.state == .on) != initialInstall
+    }
     private var initiallyRemembered=true
     private var saving=false
     private var finished=false
@@ -117,7 +133,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var deviceChanged:Bool { useDevice != initialSelection }
     nonisolated private static func updateDevice(_ accounts:AccountVault.Accounts, enabled:[Bool], vault:AccountVault?, requested:Bool) -> Bool {
         let selected=AccountVault.Accounts(review:requested && enabled[0] ? accounts.review:nil,
-                                           ieee:requested && enabled[1] ? accounts.ieee:nil)
+                                           ieee:requested && enabled[1] ? accounts.ieee:nil,
+                                           springer:requested && enabled[2] ? accounts.springer:nil)
         do {
             try MacAutoLogin.replace(selected,vault:vault,at:AccountVault.location)
             return true
@@ -128,21 +145,22 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let save=NSButton(title:"保存",target:nil,action:nil)
     private let cancel=NSButton(title:"取消",target:nil,action:nil)
     private var dirty:Bool {
-        selectedZone != initialZone || author.stringValue != initialName || rows.contains { $0.changed } ||
+        automationChanged || selectedZone != initialZone || author.stringValue != initialName || rows.contains { $0.changed } ||
         (remember.state == .on) != initiallyRemembered || deviceChanged
     }
-    private init(_ review:PaperStore,_ ieee:IEEEStore) { self.review=review; self.ieee=ieee; super.init() }
+    private init(_ review:PaperStore,_ ieee:IEEEStore,_ springer:IEEEStore) { self.review=review; self.ieee=ieee; self.springer=springer; super.init() }
 
     // A website session and permission to view stored passwords are independent.
-    static func startup(_ review:PaperStore,_ ieee:IEEEStore) {
-        if review.login.enabled && !review.login.paused && !review.login.limited { review.refresh() }
-        if ieee.login.enabled && !ieee.login.paused && !ieee.login.limited { ieee.refresh() }
+    static func startup(_ review:PaperStore,_ ieee:IEEEStore,_ springer:IEEEStore) {
+        if review.login.enabled && !review.login.paused && !review.login.limited { review.refresh(quiet:true) }
+        if ieee.login.enabled && !ieee.login.paused && !ieee.login.limited { ieee.refresh(quiet:true) }
+        if springer.login.enabled && !springer.login.paused && !springer.login.limited { springer.refresh(quiet:true) }
     }
 
-    static func show(_ review:PaperStore,_ ieee:IEEEStore, papers:@escaping ()->[Correspondence.Item] = {[]}) {
+    static func show(_ review:PaperStore,_ ieee:IEEEStore,_ springer:IEEEStore, papers:@escaping ()->[Correspondence.Item] = {[]}) {
         NSApp.activate(ignoringOtherApps:true)
         if let current { current.panel.makeKeyAndOrderFront(nil); return }
-        let prefs=Preferences(review,ieee)
+        let prefs=Preferences(review,ieee,springer)
         prefs.papers=papers
         current=prefs
         prefs.present()
@@ -177,14 +195,15 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
     }
     private func configureRows(_ accounts:AccountVault.Accounts){
-        rows=[Row(review.login,saved:accounts.review,area:accountArea,y:199,owner:self),
-              Row(ieee.login,saved:accounts.ieee,area:accountArea,y:90,owner:self)]
+        rows=[Row(review.login,saved:accounts.review,area:accountArea,y:308,owner:self),
+              Row(ieee.login,saved:accounts.ieee,area:accountArea,y:199,owner:self),
+              Row(springer.login,saved:accounts.springer,area:accountArea,y:90,owner:self)]
     }
     private let general=NSView()
     private var fullHeight:CGFloat=0
     private func resizeEditor(collapsed:Bool){
-        let delta:CGFloat=collapsed ? 222:0
-        general.frame.origin.y=62-delta
+        let delta:CGFloat=collapsed ? 331:0
+        general.frame.origin.y=465-delta
         intro.frame.origin.y=fullHeight-31-delta
         guidance.frame.origin.y=fullHeight-51-delta
         panel.setContentSize(NSSize(width:448,height:fullHeight-delta))
@@ -232,7 +251,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func present() {
         let first = !UserDefaults.standard.bool(forKey:"accountSetup12")
         let area=general
-        area.frame=NSRect(x:20,y:62,width:408,height:298)
+        area.frame=NSRect(x:20,y:171,width:408,height:298)
         let protectedFile=FileManager.default.fileExists(atPath:AccountVault.location.path)
         accountArea.frame.origin=NSPoint(x:20,y:62)
         accountArea.isHidden=protectedFile
@@ -241,6 +260,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         device.frame=NSRect(x:137,y:30,width:161,height:24)
         // Previously saved accounts keep their original consent. Only new
         // accounts start checked, and no key is created before an explicit save.
+        initiallyRemembered = protectedFile || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
         let previousChoice=UserDefaults.standard.object(forKey:Self.deviceChoice) as? Bool
         initialSelection=initiallyRemembered && (previousChoice ?? (initialDevice || !protectedFile))
         device.state=initialSelection ? .on : .off
@@ -248,7 +268,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         device.action=#selector(mark)
         device.toolTip="只为勾选启动刷新的账号启用。Mac 解锁后，会话过期时自动登录。"
         accountNote.stringValue=initialDevice ? "已开启钥匙串自动登录。查看或修改账号时才需解锁。" : "解锁后可设置钥匙串自动登录。"
-        initiallyRemembered = protectedFile || !UserDefaults.standard.bool(forKey:"sessionOnlyLogin")
         remember.state=initiallyRemembered ? .on : .off
         remember.target=self
         remember.action=#selector(mark)
@@ -305,6 +324,19 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         area.addSubview(zoneLabel)
         area.addSubview(zonePicker)
         area.frame.size.height += 37
+        // Keep general settings above the credential editor in both layouts.
+        for sub in area.subviews { sub.frame.origin.y -= 294 }
+        area.frame=NSRect(x:20,y:465,width:408,height:184)
+        hourly.state=initialHourly ? .on : .off
+        install.state=initialInstall ? .on : .off
+        hourly.toolTip="PaperDeck 运行期间按小时刷新。睡眠或锁屏后，在可用时补一次。"
+        install.toolTip="启动及每 12 小时检查一次，自动安装前会等待你保存或放弃编辑。"
+        for (i,option) in [hourly,install].enumerated() {
+            option.frame=NSRect(x:i==0 ? 0:213,y:150,width:195,height:26)
+            option.target=self
+            option.action=#selector(mark)
+            area.addSubview(option)
+        }
         if first {
             area.addSubview(SetupGuide(y:area.frame.height+2))
             area.frame.size.height += 64
@@ -336,7 +368,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             root.addSubview(manage);root.addSubview(accountNote)
             resizeEditor(collapsed:true)
         } else {configureRows(.init())}
-        for y:CGFloat in [70,187] {
+        for y:CGFloat in [70,187,296] {
             let line=NSBox(frame:NSRect(x:0,y:y,width:408,height:1))
             line.boxType = .separator
             accountArea.addSubview(line)
@@ -396,7 +428,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
         // A password change only re-encrypts the saved accounts. Never commit
         // pending edits, deletions or refresh choices from the preference form.
-        let stored=AccountVault.Accounts(review:rows[0].original,ieee:rows[1].original)
+        let stored=AccountVault.Accounts(review:rows[0].original,ieee:rows[1].original,springer:rows[2].original)
         setBusy(true)
         hint.textColor = .secondaryLabelColor
         hint.stringValue="正在修改 App 密码…"
@@ -428,10 +460,10 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @objc private func mark() {
         guard !saving else { return }
         rows.forEach { $0.update() }
-        intro.stringValue="按论文署名识别你的作者身份"
+        intro.stringValue="通用设置与自动更新"
         device.isEnabled=remember.state == .on
         if !device.isEnabled { device.state = .off }
-        guidance.stringValue=useDevice ? "优先复用会话，过期时通过本机钥匙串自动登录。" : "优先复用会话。可在账号设置中开启钥匙串自动登录。"
+        guidance.stringValue="普通设置无需 App 密码。仅管理登录信息时需要验证。"
         if remember.state == .off {
             for row in rows {
                 row.password.conceal()
@@ -476,6 +508,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         saving=value
         review.login.savingPreferences=value
         ieee.login.savingPreferences=value
+        springer.login.savingPreferences=value
         func setEnabled(_ view:NSView) {
             for sub in view.subviews {
                 if let control=sub as? NSControl {
@@ -494,7 +527,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard panel.attachedSheet == nil,!saving,!finished else { return }
         panel.makeFirstResponder(nil)
         do {
-            guard locked || (!review.refreshing && !ieee.refreshing) else {
+            guard locked || (!review.refreshing && !ieee.refreshing && !springer.refreshing) else {
                 hint.stringValue="同步中，稍后可保存。内容已保留。"
                 return
             }
@@ -504,14 +537,14 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 panel.makeFirstResponder(author)
                 return
             }
-            if locked || (initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
+            if locked || (automationChanged || initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
                 (remember.state == .on) == initiallyRemembered && !deviceChanged {
                 setBusy(true)
                 saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)
                 return
             }
             let edits=try rows.map { try $0.draft() }
-            let accounts=AccountVault.Accounts(review:edits[0],ieee:edits[1])
+            let accounts=AccountVault.Accounts(review:edits[0],ieee:edits[1],springer:edits[2])
             let automatic=rows.map { $0.selected }
             let removed=rows.filter { $0.deleting }.map { $0.login.portal.rawValue }
             let old=vault
@@ -528,7 +561,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let setup=keep && old == nil
             let password=setup ? Self.prompt(.setup) : nil
             guard !setup || password != nil else { return }
-            guard !review.refreshing && !ieee.refreshing else {
+            guard !review.refreshing && !ieee.refreshing && !springer.refreshing else {
                 hint.stringValue="同步中，稍后可保存。内容已保留。"
                 hint.toolTip=hint.stringValue
                 return
@@ -564,6 +597,13 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         } catch { NSAlert(error:error).runModal() }
     }
     private func saved(_ edits:[AccountSecret?],automatic:[Bool],profileOnly:Bool=false,deviceOK:Bool=true) {
+        if (hourly.state == .on) != initialHourly {
+            UserDefaults.standard.set(hourly.state == .on,forKey:SubmissionClock.preference)
+        }
+        if (install.state == .on) != initialInstall {
+            UserDefaults.standard.set(install.state == .on,forKey:"installUpdates")
+            NotificationCenter.default.post(name:Notification.Name("PaperDeck.installChoice"),object:nil)
+        }
         let changedZone = initialZone != selectedZone
         if changedZone { UserDefaults.standard.set(selectedZone, forKey: ConferenceClock.key) }
         let changedAuthor = AuthorRole.aliases(initialName) != AuthorRole.aliases(author.stringValue)
@@ -572,6 +612,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if changedAuthor {
             review.reassignAuthors()
             ieee.reassignAuthors()
+            springer.reassignAuthors()
             NotificationCenter.default.post(name:Notification.Name("PaperDeck.trackedNameChanged"),object:nil)
         }
         if !profileOnly {
@@ -583,6 +624,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         UserDefaults.standard.set(true,forKey:"shownSetup")
         review.login.savingPreferences=false
         ieee.login.savingPreferences=false
+        springer.login.savingPreferences=false
         var starting=false
         for (i,row) in rows.enumerated() where !profileOnly {
             let login=row.login
@@ -597,11 +639,13 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let start=enabled && deviceOK && !login.paused && !login.limited
             starting=starting || start
             if changed && row.original != nil && row.original?.account != record?.account {
-                if login.portal == .ieee { ieee.resetLogin(refreshAfter:start) }
+                if login.portal == .springer { springer.resetLogin(refreshAfter:start) }
+                else if login.portal == .ieee { ieee.resetLogin(refreshAfter:start) }
                 else { review.resetLogin(refreshAfter:start) }
             } else if start {
                 login.hide()
-                if login.portal == .ieee { ieee.refresh() } else { review.refresh() }
+                if login.portal == .springer { springer.refresh() }
+                else if login.portal == .ieee { ieee.refresh() } else { review.refresh() }
             }
         }
         finished=true

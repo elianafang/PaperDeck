@@ -14,7 +14,8 @@ struct AccountVault: Sendable {
     struct Accounts: Codable, Sendable, Equatable {
         var review: AccountSecret?
         var ieee: AccountSecret?
-        var empty: Bool { review == nil && ieee == nil }
+        var springer: AccountSecret?
+        var empty: Bool { review == nil && ieee == nil && springer == nil }
     }
     private static let header = Data("PaperDeckAccounts.v1".utf8)
     static var location:URL {

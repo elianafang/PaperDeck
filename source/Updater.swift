@@ -59,6 +59,8 @@ final class Updater: NSObject, ObservableObject {
 
     func add(to menu: NSMenu, whenIdle: @escaping () -> Bool) {
         ready = whenIdle
+        NotificationCenter.default.addObserver(self, selector:#selector(choiceChanged(_:)),
+            name:Notification.Name("PaperDeck.installChoice"),object:nil)
         checkItem = menu.addItem(withTitle: "检查更新…  v" + version, action: #selector(manual), keyEquivalent: "")
         checkItem?.target = self
         let item = menu.addItem(withTitle: "自动安装更新", action: #selector(toggle), keyEquivalent: "")
@@ -89,6 +91,10 @@ final class Updater: NSObject, ObservableObject {
         }
     }
 
+    @objc private func choiceChanged(_ note:Notification) {
+        let enabled=defaults.object(forKey:option) as? Bool ?? true
+        if enabled != automatic { toggle() }
+    }
     @objc func toggle() {
         automatic.toggle()
         defaults.set(automatic, forKey: option)
@@ -161,7 +167,7 @@ final class Updater: NSObject, ObservableObject {
                 let shared = dest.path == "/Applications/PaperDeck.app"
                 guard shared || dest.path == personal.path else {
                     phase = .failed("请从应用程序目录运行")
-                    _ = message("请从应用程序目录运行", "请将 PaperDeck.app 移入“应用程序”后重新打开。")
+                    if manual { _ = message("请从应用程序目录运行", "请将 PaperDeck.app 移入“应用程序”后重新打开。") }
                     return
                 }
                 try await Task.detached(priority: .utility) { try Self.install(archive, shared:shared) }.value
@@ -171,7 +177,7 @@ final class Updater: NSObject, ObservableObject {
                 try p.run()
                 NSApp.terminate(nil)
             } catch {
-                let shouldAlert = manual || installing
+                let shouldAlert = manual
                 phase = .failed(error.localizedDescription)
                 if shouldAlert {
                     _ = message("更新未完成", "请检查网络和应用程序目录的写入权限。若校验失败，请勿手动执行未验证的更新。\n" + error.localizedDescription)

@@ -44,6 +44,26 @@ function save(next,name=author,zone=conferenceZone,resetView=false){
   if(author) $('author-start').hidden=true;
   render();
 }
+// Status visibility follows actual submissions, independently of list filters.
+// Keep failures actionable even if the very first import failed.
+function renderSyncRows(container,items){
+  const overflow=items.length>2;
+  if(overflow)items.sort((a,b)=>a.priority-b.priority);
+  else container.classList.remove('expanded');
+  const expanded=container.classList.contains('expanded');
+  container.hidden=!items.length;
+  container.replaceChildren(...items.slice(0,expanded?items.length:2).map(i=>i.node));
+  if(overflow){
+    const more=button(expanded?'收起':'+'+(items.length-2),()=>{
+      container.classList.toggle('expanded');
+      renderSyncRows(container,items);
+      container.scrollTop=0;
+    },'sync-more');
+    more.setAttribute('aria-expanded',String(expanded));
+    more.setAttribute('aria-label',expanded?'收起刷新状态':'查看全部平台刷新状态');
+    container.firstElementChild.append(more);
+  }
+}
 function render(){
   const papers=Deck.describe(records,author).reverse(), active=papers.filter(p=>p.active);
   const scoped=roleFilter?active.filter(p=>p.authorRoles.includes(roleFilter)):active;
@@ -72,7 +92,10 @@ function render(){
   $('compact').setAttribute('aria-pressed',compact);
   const query=Deck.norm($('search').value);
   const bySource=new Map(),keys=new Set();
+  const activeSources=new Set(active.map(p=>p.source));
+  window.refreshStatusPanel?.(activeSources);
   for(const p of (filter||roleFilter?sets[filter]:papers)){
+    if(!web && filter===0 && !query && !activeSources.has(p.source))continue;
     if(query && ![p.title,p.number,p.venue,p.source,p.note,Deck.journalLabel(p)].some(s=>Deck.norm(s).includes(query))) continue;
     if(!bySource.has(p.source))bySource.set(p.source,{rows:[],venues:new Map()});
     const source=bySource.get(p.source);
@@ -86,7 +109,7 @@ function render(){
   }
   $('empty').hidden=!!records.length;$('search').parentElement.hidden=!records.length;
   $('list').replaceChildren();
-  if(records.length && !bySource.size)$('list').append(E('p','没有符合条件的投稿。'));
+  if(records.length && !bySource.size)$('list').append(E('p',!web&&!active.length&&!filter&&!query&&!roleFilter?'暂无在投或录用稿件，点击「历史」查看过往记录。':'没有符合条件的投稿。'));
   function disclosure(group,key,title,rows,source){
     const open=!compact&&!folded.has(key);
     const row=button('',()=>{
@@ -332,7 +355,7 @@ $('more').onclick=()=>{
     window.dispatchEvent(new Event('paperdeck-cleared'));
     done('本机论文记录已清空');
   });
-  $('about').textContent='PaperDeck 1.2.18 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.19 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>{if(!modal.open){draftIDs.clear();$('view').replaceChildren()}};
@@ -357,10 +380,11 @@ guide.onsubmit=e=>{
   catch(error){guide.elements.author.setCustomValidity(error.message);guide.elements.author.reportValidity();}
 };
 guide.elements.author.oninput=()=>guide.elements.author.setCustomValidity('');
-const urls=['https://openreview.net/','https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all','https://track.authorhub.elsevier.com/'];
+const urls=['https://openreview.net/','https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all','https://track.authorhub.elsevier.com/','https://link.springernature.com/home/'];
 const bridge=platform==='ios'?'paperdeck://connect/':'https://paperdeck.local/connect/';
 function connect(i){
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
+  if(i===3){location.href=bridge+"springer";return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
   show('追踪 Elsevier 稿件');
   trackerForm($('view'),()=>modal.close());
@@ -382,9 +406,9 @@ function trackerForm(container,finish){
     finish();location.href=bridge+'elsevier/'+uuid;
   },'primary wide'),error);
 }
-Deck.sources.slice(0,3).forEach((s,i)=>{
+Deck.sources.slice(0,platform==="ios"?3:4).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
-  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件'][i]));
+  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted'][i]));
   row.append(info,button(web?'官网 ↗':i===2?'粘贴链接':'连接',()=>connect(i)));$('sources').append(row);
 });
 window.receivePapers=payload=>{

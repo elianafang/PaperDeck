@@ -336,7 +336,7 @@ struct WidgetLinks {
                 window.updateSource('IEEE','自动登录 · 27 篇',true,Date.now());
                 await renderTick();
                 if(!atBottom()||parseFloat(getComputedStyle(footer.firstElementChild).fontSize)>=12||
-                   footer.offsetHeight>48||footer.querySelectorAll('time').length!==2)return 'footer geometry';
+                   footer.offsetHeight>48||footer.querySelectorAll('time').length!==1||footer.innerText.includes('IEEE'))return 'footer geometry';
                 const before=document.documentElement.scrollHeight;
                 await jump(460);
                 if(!pinned()||height()>85||document.documentElement.scrollHeight!==before||bar.getBoundingClientRect().top>1)return 'pin or reflow '+JSON.stringify(
@@ -423,14 +423,14 @@ struct WidgetLinks {
             const bar=document.querySelector('.sync-status');
             window.scrollTo(0,document.documentElement.scrollHeight);
             await new Promise(resolve=>setTimeout(resolve,150));
-            const safe=bar.children.length===3 && bar.querySelectorAll('time').length===3 &&
+            const safe=bar.children.length===2 && !bar.innerText.includes('Elsevier') && bar.querySelectorAll('time').length===2 &&
                 bar.querySelector('.sync-link') && document.querySelector('#list .source-section:last-child .paper:last-child').getBoundingClientRect().bottom<bar.getBoundingClientRect().top &&
                 bar.scrollWidth<=bar.clientWidth+1;
             window.scrollTo(0,0);
             return !!safe;
             """,arguments:[:],in:nil,contentWorld:.page)
         guard expandedFooter as? Bool==true else {print("FAIL status footer");exit(1)}
-        print("PASS compact bottom status, timestamps, unobscured content and third platform with warning")
+        print("PASS compact bottom status, timestamps, unobscured content and empty platform hidden with warning retained")
         let handoff = try await web.callAsyncJavaScript("""
             const previous=connect, opened=[];
             try {

@@ -103,3 +103,7 @@ dialog:has(.feedback-sheet){padding:10px}
 .paper.old .journal-tag{color:inherit}
 .paper .item-head{gap:5px}
 .paper .item-head .dot{flex:none;margin:0;align-self:flex-start;margin-top:.35em}
+
+.auto-card[hidden],.sync-status[hidden]{display:none}
+.auto-card.expanded,.sync-status.expanded{max-height:32vh;overflow-y:auto;overscroll-behavior:contain}
+.sync-row .sync-more,.sync-status .sync-more{flex:none;margin-left:auto;padding:2px 8px;min-height:22px;white-space:nowrap;font-size:inherit;background:var(--tint);color:var(--pink)}

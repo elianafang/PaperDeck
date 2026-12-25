@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.18.0")]
+[assembly: AssemblyVersion("1.2.19.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -91,15 +91,19 @@ sealed partial class PaperDeck:Form {
     static string Target(string command){
         if(command=="https://paperdeck.local/connect/openreview")return "https://openreview.net/";
         if(command=="https://paperdeck.local/connect/ieee")return "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+        if(command=="https://paperdeck.local/connect/springer")return "https://link.springernature.com/home/";
         const string prefix="https://paperdeck.local/connect/elsevier/";
         Guid id;
         if(command.StartsWith(prefix,StringComparison.Ordinal)&& Guid.TryParseExact(command.Substring(prefix.Length),"D",out id))
             return "https://track.authorhub.elsevier.com/?uuid="+id;
         return null;
     }
+    static bool IsListHost(string original,string host) =>
+        host==original || original=="link.springernature.com" && host=="my-profile.springernature.com";
     static bool Allowed(Uri u,string original) {
         if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="")return false;
-        if(u.Host==original)return true;
+        if(IsListHost(original,u.Host))return true;
+        if(original=="link.springernature.com")return u.Host=="idp.springernature.com";
         return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
     }
     async void Portal(string target){
@@ -124,10 +128,10 @@ sealed partial class PaperDeck:Form {
                 if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||!Allowed(url,host)){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
                 domain.Text=url.Host;read.Enabled=false;
             };
-            c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && remote.Source.Host==host;};
+            c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && IsListHost(host,remote.Source.Host);};
             back.Click+=(s,e)=>c.Navigate(target);
             read.Click+=async (s,e)=>{
-                if(remote.Source.Host!=host)return;
+                if(!IsListHost(host,remote.Source.Host))return;
                 read.Enabled=false;back.Enabled=false;read.Text="读取中…";
                 try{
                     var script=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
@@ -138,14 +142,14 @@ sealed partial class PaperDeck:Form {
                         if(!String.IsNullOrEmpty(result)){
                             var data=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(result);
                             if(data.ContainsKey("error")){MessageBox.Show(f,Convert.ToString(data["error"]),"PaperDeck");return;}
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":"Elsevier")+")");
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":"Elsevier")+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);
                     }
                     if(!f.IsDisposed)MessageBox.Show(f,"请检查登录状态，待投稿列表加载完毕后重试。");
                 }catch{if(!f.IsDisposed)MessageBox.Show(f,"未读到投稿，请检查官网页面。");}
-                finally{if(!f.IsDisposed){read.Text="读取投稿";read.Enabled=remote.Source.Host==host;back.Enabled=true;}}
+                finally{if(!f.IsDisposed){read.Text="读取投稿";read.Enabled=IsListHost(host,remote.Source.Host);back.Enabled=true;}}
             };
             c.Navigate(target);
         }catch{if(!f.IsDisposed){f.Close();MessageBox.Show("无法启动登录窗口。");}}

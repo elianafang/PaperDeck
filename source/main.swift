@@ -227,10 +227,38 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let sizing = PaperPanelSizing()
     private var conferenceStore: PaperStore?
     private var journalStore: IEEEStore?
+    private var springerStore: IEEEStore?
     private var elsevierStore: ElsevierStore?
     var window: NSWindow!
     var tray: NSStatusItem!
     @MainActor private lazy var updates = Updater()
+    private var submissionTimer:Timer?
+    @MainActor private func scheduleRefreshes() {
+        let timer=Timer(timeInterval:60,target:self,selector:#selector(checkSubmissions(_:)),
+                        userInfo:nil,repeats:true)
+        timer.tolerance=5
+        RunLoop.main.add(timer,forMode:.common)
+        submissionTimer=timer
+        NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(resumed(_:)),
+            name:NSWorkspace.didWakeNotification,object:nil)
+    }
+    @MainActor @objc private func checkSubmissions(_ timer:Timer) { refreshIfDue() }
+    @MainActor @objc private func resumed(_ note:Notification) { refreshIfDue() }
+    @MainActor private func refreshIfDue() {
+        guard SubmissionClock.enabled(), !updates.installing, !Preferences.editingSecrets,
+              NSApp.modalWindow == nil, MacAutoLogin.unlocked,
+              let conferenceStore,let journalStore,let springerStore,let elsevierStore else {return}
+        func eligible(_ login:PortalLogin) -> Bool {
+            !login.visible && !login.limited && !login.paused && !login.savingPreferences
+        }
+        if conferenceStore.clock.due(),conferenceStore.connected,eligible(conferenceStore.login) {
+            conferenceStore.refresh(quiet:true)
+        }
+        for journal in [journalStore,springerStore] where journal.clock.due() && journal.active && eligible(journal.login) {
+            journal.refresh(quiet:true)
+        }
+        if elsevierStore.clock.due(), !elsevierStore.entries.isEmpty { elsevierStore.refresh() }
+    }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Editing.install()
         let prefs=UserDefaults.standard
@@ -251,12 +279,14 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         let conferences = PaperStore(seed: snapshot)
         let journals = IEEEStore()
+        let springer = IEEEStore(portal:.springer)
+        springerStore=springer
         let elsevier = ElsevierStore()
         conferenceStore = conferences
         journalStore = journals
         elsevierStore = elsevier
         let host = NSHostingView(rootView: PaperPanel(
-            store: conferences, ieee: journals, elsevier: elsevier, sizing: sizing, updates: updates,
+            store: conferences, ieee: journals, springer: springer, elsevier: elsevier, sizing: sizing, updates: updates,
             onHeightChange: { [weak self] height in self?.fitHeight(height) },
             onResize: { [weak self] size in self?.dragResize(to: size) },
             onResizeEnd: { [weak self] in self?.saveSize() },
@@ -301,11 +331,12 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(.separator())
         menu.addItem(withTitle: "打开 OpenReview", action: #selector(openConference), keyEquivalent: "").target = self
         menu.addItem(withTitle: "首选项…", action: #selector(setup), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "打开 Springer Nature", action: #selector(openSpringer), keyEquivalent: "").target = self
         menu.addItem(withTitle: "打开 IEEE", action: #selector(openJournal), keyEquivalent: "").target = self
         menu.addItem(withTitle: "刷新会议和期刊", action: #selector(refreshSubmissions), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "PaperDeck 官网", action: #selector(website), keyEquivalent: "").target = self
-        updates.add(to: menu) { !Preferences.inUse && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !elsevier.refreshing }
+        updates.add(to: menu) { !Preferences.blocksUpdate && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !springer.login.visible && !springer.refreshing && !elsevier.refreshing }
         menu.addItem(withTitle: "帮助", action: #selector(paperDeckHelp), keyEquivalent: "").target = self
         menu.addItem(withTitle: "反馈…", action: #selector(paperDeckFeedback), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -313,10 +344,11 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         tray.menu = menu
         DispatchQueue.main.async {
             self.updates.start()
+            self.scheduleRefreshes()
             if CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
-                Preferences.startup(conferences,journals)
+                Preferences.startup(conferences,journals,springer)
             }
             // SwiftUI can report several heights before the initial table settles.
             if self.initialVisibleFrame != nil {
@@ -330,10 +362,10 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             journals.refresh()
         } else if CommandLine.arguments.contains("--refresh-conferences") {
             conferences.refresh()
+        } else if CommandLine.arguments.contains("--refresh-springer") {
+            springer.connect()
         } else if CommandLine.arguments.contains("--refresh-now") {
-            conferences.refresh()
-            journals.refresh()
-            elsevier.refresh()
+            refreshSubmissions()
         }
     }
     @MainActor @objc private func website() { NSWorkspace.shared.open(Release.website) }
@@ -343,15 +375,15 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var visiblePanel: NSWindow { miniWindow ?? window }
 
     @MainActor private func minimizePanel(restoring: Bool = false) {
-        guard miniWindow == nil, let conferenceStore, let journalStore, let elsevierStore else { return }
-        let miniSize = MiniPaperPanel.size(tracking: !elsevierStore.entries.isEmpty)
-        let overview = MiniPaperPanel(store: conferenceStore, ieee: journalStore, elsevier: elsevierStore,
+        guard miniWindow == nil, let conferenceStore, let journalStore, let springerStore, let elsevierStore else { return }
+        let overview = MiniPaperPanel(store: conferenceStore, ieee: journalStore, springer: springerStore, elsevier: elsevierStore,
                                       sizing: sizing, updates: updates,
                                       resize: { [weak self] size in
                                           guard let self, let panel = self.miniWindow else { return }
                                           self.placeMini(panel, size, at: NSPoint(x: panel.frame.minX, y: panel.frame.maxY))
                                       },
                                       restore: { [weak self] in self?.maximizePanel() })
+        let miniSize = overview.initialSize
         let mini = NSWindow(contentRect: NSRect(origin: .zero, size: miniSize),
                             styleMask: [.borderless], backing: .buffered, defer: false)
         mini.isOpaque = false
@@ -463,24 +495,26 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @MainActor @objc private func exportRecords() {
         NSApp.activate(ignoringOtherApps:true)
         PortableExport.save(venues:conferenceStore?.snapshot.venues ?? [],
-                            journals:journalStore?.snapshot?.manuscripts ?? [],
+                            journals:(journalStore?.snapshot?.manuscripts ?? []) + (springerStore?.snapshot?.manuscripts ?? []),
                             trackers:elsevierStore?.papers ?? [])
     }
 
     @MainActor @objc private func setup() {
-        guard let conferenceStore,let journalStore else { return }
-        Preferences.show(conferenceStore,journalStore) { [weak self] in
+        guard let conferenceStore,let journalStore,let springerStore else { return }
+        Preferences.show(conferenceStore,journalStore,springerStore) { [weak self] in
             let choices=UserDefaults.standard.dictionary(forKey:SubmissionIndex.choiceKey) as? [String:String] ?? [:]
             return SubmissionIndex(venues:conferenceStore.snapshot.venues,
-                                   ieee:journalStore.snapshot?.manuscripts ?? [],
+                                   ieee:(journalStore.snapshot?.manuscripts ?? []) + (springerStore.snapshot?.manuscripts ?? []),
                                    elsevier:self?.elsevierStore?.papers ?? [],choices:choices).checklist
         }
     }
+    @MainActor @objc private func openSpringer() { springerStore?.connect() }
     @MainActor @objc private func openJournal() { journalStore?.connect() }
     @MainActor @objc private func refreshSubmissions() {
         if case .installing = updates.phase { return }
-        conferenceStore?.refresh()
-        journalStore?.refresh()
+        guard let conferenceStore,let journalStore,let springerStore,let elsevierStore else {return}
+        let connections=PanelConnections(review:conferenceStore,ieee:journalStore,springer:springerStore,tracker:elsevierStore)
+        if connections.canRefresh { connections.refresh() } else { setup() }
     }
 
     @MainActor @objc private func addElsevierSubmission() { elsevierStore?.addTrackingLink() }

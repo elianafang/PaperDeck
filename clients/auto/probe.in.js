@@ -5,11 +5,13 @@
  const state=(()=>{/*CLASSIFY*/})();
  if(state==='limit'||/^429\b/.test(document.body?.innerText||''))return 'limit';
  if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';
- const login=provider==='OpenReview' ? host==='openreview.net' && path==='/login' :
+ if(provider==='Springer Nature' && ['link.springernature.com','my-profile.springernature.com'].includes(host))return 'read';
+ const login=provider==='Springer Nature' ? host==='idp.springernature.com' :
+             provider==='OpenReview' ? host==='openreview.net' && path==='/login' :
              provider==='IEEE' && host==='services10.ieee.org' && path==='/idp/SSO.saml2';
- if(login&&state==='form'){
+ if(login&&(state==='form'||provider==='Springer Nature')){
    return (()=>{/*VALIDATE*/
-     return 'credentials';
+     return identify ? 'identify' : 'credentials';
    })();
  }
  if(provider==='OpenReview'&&host==='openreview.net'){

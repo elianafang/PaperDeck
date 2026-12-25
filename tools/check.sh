@@ -12,7 +12,7 @@ node clients/tools/test.js
 node clients/tests/schedule.js
 node clients/tests/languages.js
 node clients/tests/detection.js site
-for f in site/app.js site/*/app.js site/app/*.js site/feedback/form.js source/IEEEPortal.js source/ElsevierPortal.js; do
+for f in site/app.js site/*/app.js site/app/*.js site/feedback/form.js source/IEEEPortal.js source/SpringerPortal.js source/ElsevierPortal.js; do
     node --check "$f"
 done
 # OpenReviewPortal runs as an async function body inside the web view.

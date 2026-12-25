@@ -36,10 +36,10 @@
    coverage.textContent=!author&&papers.length?'请在设置中填写跟踪姓名':pending?'IEEE 还有 '+pending+' 篇待核对作者身份':'';
    coverage.hidden=!coverage.textContent;
    const updated={},health={};
-   status.replaceChildren();
+   const withPapers=new Set(papers.map(p=>p.source)),rows=[];
    for(const name of sources){
      const row=sync[name];
-     if(!row && name==='Elsevier')continue;
+     if(!withPapers.has(name) && (!row || row.ok))continue;
      if(row?.time)updated[name]=row.time;
      if(row)health[name]=row.ok?'ok':'warning';
      const stamp=row?.time?new Date(row.time).toLocaleTimeString('zh-CN',{hour12:false}):'';
@@ -53,8 +53,9 @@
        action.disabled=refresh.disabled;
        line.append(action);
      }
-     status.append(line);
+     rows.push({node:line,priority:row&&!row.ok?0:2});
    }
+   renderSyncRows(status,rows);
    post('summary',{value:{active:papers.length,pending:papers.filter(p=>p.status==='pending').length,
      accepted:papers.filter(p=>p.status==='accepted').length,roles:Deck.roles.map(r=>papers.filter(p=>p.authorRoles.includes(r)).length),
      venues,updated,health,fontPercent:textSize.percent}});
@@ -103,7 +104,7 @@
  }
  window.busySync=active=>{
    refresh.disabled=active;refresh.textContent=active?'刷新中…':'↻ 刷新';
-   status.querySelectorAll('button').forEach(b=>b.disabled=active);
+   status.querySelectorAll('.sync-link').forEach(b=>b.disabled=active);
    settingsBusy();
  };
  const originalSave=save;

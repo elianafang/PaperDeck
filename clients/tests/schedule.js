@@ -9,7 +9,7 @@ for(const platform of ['android','windows']) for(const opt of [undefined,false,t
   const emit=data=>requests.push(JSON.parse(data).cmd);
   const window={addEventListener(){},PaperDeck:{post:emit},chrome:{webview:{postMessage:emit}}};
   const modal={...node(),open:false};
-  const env={window,modal,platform,E:node,button:node,$,notice(){},hasDraft:()=>false,Date:{now:()=>now},
+  const env={window,Deck:{describe:()=>[]},records:[],author:"",renderSyncRows(){},modal,platform,E:node,button:node,$,notice(){},hasDraft:()=>false,Date:{now:()=>now},
     ResizeObserver:class{observe(){}},document:{body:node(),hidden:false,addEventListener(){}},localStorage:{getItem:()=>JSON.stringify({install:opt}),setItem(){}},
     setInterval:callback=>{tick=callback;}};
   vm.runInNewContext(script,env);
@@ -21,5 +21,16 @@ for(const platform of ['android','windows']) for(const opt of [undefined,false,t
   env.document.hidden=false;tick();assert.equal(requests.length,3);
   modal.open=true;window.portableEvent({kind:'update',version:'2.0.0'});tick();assert.equal(requests.length,3);
   modal.open=false;tick();assert.equal(requests.at(-1),opt===false?'check':'install');
+  if(opt===false){
+    window.portableEvent({kind:"init",accounts:{IEEE:true}});
+    assert.equal(requests.pop(),"sync");
+    window.portableEvent({kind:"result",name:"IEEE",reason:"network"});
+    now+=3599999;tick();assert.ok(!requests.includes('sync'));
+    env.document.hidden=true;now++;tick();
+    assert.equal(requests.includes('sync'),platform==='windows');
+    env.document.hidden=false;tick();tick();
+    assert.equal(requests.filter(c=>c==='sync').length,1);
+    assert.ok(!requests.includes('authorize'));
+  }
 }
-console.log('PASS 12-hour clock, resume, open editor, default-on, previous opt-out on Android and Windows');
+console.log('PASS hourly refresh, 12-hour update clock, resume, open editor, default-on, previous opt-out on Android and Windows');
