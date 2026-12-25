@@ -16,15 +16,15 @@ const sample = [
   ['cvpr','Learning Sparse Scene Maps','corresponding','pending','3.67'],
   ['cvpr','Rain-Aware Street Segmentation','second','pending','3.00'],
   ['cvpr','Editing Light in 3D Scenes','first','accepted','4.33'],
-  ['arr','Reasoning with Short Contexts','second','pending','3.50 / 5','3 / 5 · 3.5 / 5 · 4 / 5'],
-  ['arr','Dialogue Across Dialects','corresponding','pending','4.00 / 5','4 / 5 · 3.5 / 5 · 4.5 / 5'],
-  ['arr','Evaluating Citation Grounding','first','rejected','2.00 / 5','2 / 5 · 2.5 / 5 · 1.5 / 5'],
+  ['arr','Reasoning with Short Contexts','second','pending','4.00/5','4.5/5'],
+  ['arr','Dialogue Across Dialects','corresponding','pending','3.67/5','4/5'],
+  ['arr','Evaluating Citation Grounding','first','rejected','2.00/5','2/5'],
   ['ieee','Audio-Guided Video Retrieval','corresponding','pending','Under Review','IEEE TMM'],
   ['ieee','Low-Light Image Recovery','second','accepted','Accepted','IEEE TIP'],
   ['ieee','Streaming Spatial Audio','last','pending','With Editor','IEEE TMM'],
   ['elsevier','Adaptive Visual Tracking','first','pending','Under Review','Pattern Recognition'],
   ['elsevier','Finding Edges in Motion','last','accepted','Accepted','Image and Vision Computing'],
-  ['arr','Reading Between Tables','first','pending','3.50 / 5','3 / 5 · 4 / 5 · 3.5 / 5'],
+  ['arr','Reading Between Tables','first','pending','3.50/5','3.5/5'],
   ['cvpr','Audio-Guided Video Retrieval','corresponding','withdrawn','—'],
   ['springer','Mapping Forest Canopies','second','pending','With Editor','Scientific Reports']
 ];
@@ -32,7 +32,7 @@ const sample = [
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
   ({venue,title,role,state,detail,id, reviewsCompleted:venue==="elsevier" && state==="accepted"?2:0, scores:venue==='arr'?extra:null, journal:venues[venue].schedule?null:extra}));
 let papers = initialPapers();
-let filter = '', selected = null, expanded = new Set(['conference']);
+let filter = '', selected = null, expanded = new Set(['conference','arr']);
 const list = el('submissions');
 const demo = document.querySelector('.demo');
 // Keep closed attempts in the list, but exclude them from every metric and filter.
@@ -80,6 +80,70 @@ const connected=new Set(keys.slice(0,2));
 const sourceFor=p=>venues[p.venue].schedule?'conference':p.venue;
 const enabled=p=>connected.has(sourceFor(p));
 const activeIndices=()=>keys.map((_,i)=>i).filter(i=>connected.has(keys[i]));
+// Local-only preview. Pin stable sample IDs so refresh and size changes keep the order.
+let pinned=[], draft=[], limit=5;
+const available=()=>papers.filter(p=>enabled(p)&&current(p));
+function sidebarMode(side){
+  demo.hidden=side;
+  el('sidebar-demo').hidden=!side;
+  el('sidebar-mode').setAttribute('aria-pressed',String(side));
+  el('desktop-mode').setAttribute('aria-pressed',String(!side));
+  render();
+}
+function renderSidebar(){
+  const rows=available();
+  const chosen=pinned.length ? pinned.map(id=>rows.find(p=>p.id===id)).filter(Boolean) :
+      [4,7,5,0,8,...rows.map(p=>p.id)].filter((id,i,ids)=>ids.indexOf(id)===i).map(id=>rows.find(p=>p.id===id)).filter(Boolean);
+  el('nc-count').textContent='共 '+rows.length+' 篇';
+  el('nc-medium').setAttribute('aria-pressed',String(limit===2));
+  el('nc-large').setAttribute('aria-pressed',String(limit===5));
+  el('nc-rows').innerHTML=chosen.slice(0,limit).map(p=>{
+    const label=p.state==='pending'?'待定':states[p.state];
+    const ref=(p.journal||venues[p.venue].name)+' · '+(1201+p.id)+' · 2026-'+(p.venue==='arr'?'10':'11')+'-'+(12+p.id);
+    const score=p.journal?p.detail:'Average Rating <b>'+p.detail+'</b>'+(p.scores?' <span>Overall Assessment <b>'+p.scores+'</b></span>':'');
+    return '<div class="nc-row"><div><small>'+ref+'</small><em class="'+p.state+'">'+label+'</em></div>'+
+      '<strong>'+dot(p.role)+p.title+'</strong><div class="nc-score">'+score+'</div></div>';
+  }).join('')||'<p>选择稿件</p>';
+}
+el('desktop-mode').onclick=()=>sidebarMode(false);
+el('sidebar-mode').onclick=()=>sidebarMode(true);
+el('nc-medium').onclick=()=>{limit=2;renderSidebar()};
+el('nc-large').onclick=()=>{limit=5;renderSidebar()};
+el('nc-all').onclick=()=>{
+  filter='';selected=null;el('inventory').hidden=false;
+  expanded=new Set(['conference',...Object.keys(venues)]);sidebarMode(false);list.scrollTop=0;
+};
+const choose=el('nc-picker');
+function renderChoices(){
+  el('nc-n').textContent=draft.length+' / 5';
+  const rows=available(), ordered=[...draft.map(id=>papers[id]),...rows.filter(p=>!draft.includes(p.id))];
+  el('nc-choices').innerHTML=ordered.map(p=>{
+    const i=draft.indexOf(p.id);
+    return '<div class="nc-choice"><label><input type="checkbox" value="'+p.id+'" '+(i>=0?'checked':draft.length>=5?'disabled':'')+'>'+
+      '<span>'+p.title+'<small>'+(p.journal||venues[p.venue].name)+' · '+(1201+p.id)+'</small></span></label>'+
+      (i<0?'':'<button data-up="'+i+'" aria-label="上移" '+(i===0?'disabled':'')+'>↑</button><button data-down="'+i+'" aria-label="下移" '+(i===draft.length-1?'disabled':'')+'>↓</button>')+'</div>';
+  }).join('');
+}
+el('nc-edit').onclick=()=>{
+  if(!available().length){sidebarMode(false);pickSources();return}
+  draft=pinned.filter(id=>enabled(papers[id])&&current(papers[id]));
+  renderChoices();choose.showModal();el('nc-choices').scrollTop=0;
+};
+el('nc-choices').onchange=({target:t})=>{
+  const id=Number(t.value);
+  draft=t.checked?[...draft,id].slice(0,5):draft.filter(x=>x!==id);
+  renderChoices();
+  choose.querySelector('input[value="'+id+'"]')?.focus();
+};
+el('nc-choices').onclick=({target:t})=>{
+  if(!t.matches('button:enabled'))return;
+  const i=Number(t.dataset.up??t.dataset.down), j=i+(t.hasAttribute('data-up')?-1:1);
+  [draft[i],draft[j]]=[draft[j],draft[i]];
+  renderChoices();choose.querySelector('input[value="'+draft[j]+'"]').focus();
+};
+el('nc-auto').onclick=()=>{draft=[];renderChoices()};
+el('nc-cancel').onclick=()=>choose.close();
+el('nc-save').onclick=()=>{pinned=draft.slice();choose.close();renderSidebar()};
 const picker=el('demo-platforms');
 function pickSources(){
   if (el("platform-picker").disabled) return;
@@ -154,6 +218,7 @@ function overview(records) {
   showTimes();
 }
 function render() {
+  renderSidebar();
   const active = document.activeElement;
   const focus = active?.hasAttribute('data-filter') ? '[data-filter="'+active.dataset.filter+'"]' :
     active?.id && list.contains(active) ? '#'+active.id : null;
@@ -197,7 +262,7 @@ function render() {
   el('expand').disabled=!connected.size;
   if (!el('check-update').disabled) el('refresh').disabled=!connected.size;
   list.scrollTop = scroll;
-  const hint = compact() ? '点击左上角还原' :
+  const hint = !el('sidebar-demo').hidden ? '选择稿件' : compact() ? '点击左上角还原' :
     list.scrollHeight > list.clientHeight ? '滚动查看投稿' :
     groups.some(k=>isOpen(k) && (!venues[k].schedule || isOpen('conference'))) ? '点击论文查看详情' : '点击分组或数字';
   document.querySelector('.caption').textContent = '功能演示 · '+hint+' · 示例数据';
@@ -299,6 +364,7 @@ el('refresh').onclick = () => {
 };
 el('reset').onclick = () => {
   clearTimeout(timer);
+  pinned=[]; limit=5;
   connected.clear(); keys.slice(0,2).forEach(k=>connected.add(k));
   step = 0;
   papers = initialPapers();
@@ -309,7 +375,7 @@ el('reset').onclick = () => {
   el('inventory').hidden = false;
   filter = '';
   selected = null;
-  expanded = new Set(['conference']);
+  expanded = new Set(['conference','arr']);
   syncTimes=initialTimes.slice();
   el('stamp').textContent = '已重置';
   render();
@@ -546,7 +612,7 @@ if ('IntersectionObserver' in window) {
     document.querySelector('.open-help').hidden=!mac;
     installGuide.select(os);
     links.forEach((a,i)=>{
-      a.href=new URL(p.url,'https://paperdeck.pilab.work/').href;a.setAttribute('download','');
+      a.href=p.url;a.setAttribute('download','');
       a.replaceChildren(...initial[i].cloneNode(true).childNodes);
       a.setAttribute('aria-label','Download · '+p.label);
     });

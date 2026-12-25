@@ -12,6 +12,7 @@
     "openHelp": "Can’t find “Open Anyway”?"
   },
   "faq": {
+    "notificationWidget": "How do I choose papers in Notification Center?",
     "upgrades": "How do I update Windows or Android?",
     "login": "How does automatic sign-in work?",
     "macOpen": "Where is “Open Anyway” on Mac?",
@@ -28,19 +29,20 @@
     "hourly": "Does background refresh need my app password?"
   },
   "faqA": {
+    "notificationWidget": "Click the date and time on your Mac, choose Edit Widgets and add PaperDeck’s Details widget. Click Choose papers, select and reorder your papers, then save. Medium shows the first 2 and large shows up to 5. Use Overview for counts without titles.",
     "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
     "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details. Windows and Android can sign in again when your session expires. Complete extra verification on the official site. Android refreshes in the foreground.",
     "macOpen": "Open PaperDeck from Applications once. If macOS cannot verify it, confirm you trust the download, then look under System Settings → Privacy & Security → Security. Skip this if it opens normally.",
     "extension": "No. Mac version 1.2.0 and later uses separate in-app sessions for OpenReview and IEEE. You can remove the old extension.",
-    "macLogin": "Keychain Auto Sign-In is preselected for new users. Existing settings are preserved. In Preferences, unlock saved accounts, select Keychain Auto Sign-In and Refresh at Launch for the desired platforms, then save. PaperDeck reuses your session first. If it expires while your Mac is unlocked, PaperDeck tries to sign you in. Use ↗ for additional verification. If sign-in stops working after an update, unlock your accounts in Preferences and save again.",
-    "privacy": "Mac can encrypt saved accounts locally with an app password of at least four characters. Only viewing or editing accounts requires it. The local Keychain protects a separate key for optional sign-in. To change the app password, unlock your accounts in Preferences, select Change Password, enter the new password twice and select Save New Password. The change takes effect immediately.",
+    "macLogin": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If sign-in fails after an upgrade, click the masked field, unlock and save again. Complete extra verification on the official site.",
+    "privacy": "Account names are visible in Preferences. Use the eye to view a password or the masked field to edit it. Both require your PaperDeck app password (at least 4 characters). To change that password, open account settings and choose Change App Password.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
     "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work.",
-    "springer": "Use + to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
+    "springer": "Use ▦ to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
     "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site."
   },
   "actions": {
@@ -133,7 +135,7 @@
   "macA": {
     "unzip": "Extract the ZIP, drag PaperDeck.app to Applications and open it.",
     "gate": "If macOS cannot verify the developer, first check that the download is trustworthy. In System Settings → Privacy & Security → Security, click Open Anyway and confirm Open.",
-    "login": "Keychain Auto Sign-In is preselected for new users. Existing settings are preserved. Save your author name in Preferences. In Preferences, unlock saved accounts, select Keychain Auto Sign-In and Refresh at Launch for the desired platforms, then save. PaperDeck reuses your session first. If it expires while your Mac is unlocked, PaperDeck tries to sign you in. Use ↗ for additional verification.",
+    "login": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If sign-in fails after an upgrade, click the masked field, unlock and save again. Complete extra verification on the official site.",
     "refresh": "Click the top-right refresh icon. Expand a conference or journal to see scores and decisions."
   },
   "win": {
@@ -227,5 +229,17 @@
     "title": "Submission platforms",
     "hint": "Select platforms to show their sample submissions.",
     "done": "Done"
+  },
+  "widget": {
+    "桌面小组件": "Desktop widget",
+    "通知中心": "Notification Center",
+    "中号": "Medium",
+    "大号": "Large",
+    "选择稿件": "Choose papers",
+    "中号展示前 2 篇，大号最多 5 篇。用箭头调整顺序。": "Medium shows the first 2 papers. Large shows up to 5. Use the arrows to reorder them.",
+    "恢复自动展示": "Automatic",
+    "保存选择": "Save",
+    "上移": "Move up",
+    "下移": "Move down"
   }
 }

@@ -12,6 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
+    "notificationWidget": "Wie wähle ich Beiträge in der Mitteilungszentrale aus?",
     "upgrades": "Wie aktualisiere ich Windows und Android?",
     "login": "Wie funktioniert die automatische Anmeldung?",
     "macOpen": "Wo ist „Dennoch öffnen“ auf dem Mac?",
@@ -28,19 +29,20 @@
     "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?"
   },
   "faqA": {
+    "notificationWidget": "Klicken Sie auf Datum und Uhrzeit, wählen Sie „Widgets bearbeiten“ und fügen Sie die Detailansicht von PaperDeck hinzu. Wählen Sie Beiträge aus, ordnen Sie sie und speichern Sie die Auswahl. Das mittlere Widget zeigt die ersten 2, das große bis zu 5. Die Übersicht blendet Titel aus.",
     "upgrades": "Bei 1.0.0 die ZIP unter Windows in einen neuen Ordner entpacken oder unter Android die neue APK darüber installieren. 1.2.8 prüft beim Start und alle 12 Stunden. Automatische Installation ist voreingestellt. Android prüft auch bei Rückkehr und fragt ggf. nach.",
     "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten. Windows und Android können Sie nach Sitzungsende erneut anmelden. Bestätigen Sie zusätzliche Prüfungen auf der offiziellen Website. Android aktualisiert im Vordergrund.",
     "macOpen": "PaperDeck einmal im Ordner Programme öffnen. Wenn macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Öffnen Sie dann Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit. Bei normalem Start entfällt dieser Schritt.",
     "extension": "Nein. Seit Mac-Version 1.2.0 nutzt die App getrennte Sitzungen für OpenReview und IEEE. Alte Erweiterungen können Sie entfernen.",
-    "macLogin": "Bei der ersten Einrichtung ist die automatische Anmeldung per Schlüsselbund vorausgewählt. Bestehende Einstellungen bleiben erhalten. Entsperre deine Konten in den Einstellungen. Aktiviere die automatische Anmeldung per Schlüsselbund und die Aktualisierung beim Start für die gewünschten Plattformen und speichere die Auswahl. Läuft die Sitzung ab, versucht PaperDeck auf dem entsperrten Mac eine erneute Anmeldung. Zusätzliche Bestätigungen erfolgen über ↗. Falls die Anmeldung nach einem Update nicht mehr funktioniert, entsperre die Konten in den Einstellungen und speichere sie erneut.",
-    "privacy": "Auf dem Mac schützt ein App-Passwort mit mindestens vier Zeichen die lokal gespeicherten Konten. Es ist nur zum Anzeigen oder Ändern nötig. Der lokale Schlüsselbund schützt einen separaten Schlüssel für die optionale Anmeldung. Um das App-Passwort zu ändern, entsperre deine Konten in den Einstellungen und wähle „Passwort ändern“. Gib das neue Passwort zweimal ein und speichere es. Es gilt sofort.",
+    "macLogin": "Geben Sie in den Einstellungen Autorennamen und Konten ein. Bei neuen Konten ist die Anmeldung per Schlüsselbund voreingestellt. Aktivieren Sie die Aktualisierung beim Start und speichern Sie. Falls die Anmeldung nach einem Update fehlschlägt, klicken Sie auf die Sternchen, entsperren und speichern Sie erneut. Zusätzliche Prüfungen erfolgen auf der offiziellen Website.",
+    "privacy": "Kontonamen sind in den Einstellungen sichtbar. Für die Passwortanzeige über das Auge und die Bearbeitung über die Sternchen ist das App-Passwort mit mindestens 4 Zeichen erforderlich. Sie können es in den Kontoeinstellungen ändern.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
     "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben.",
-    "springer": "In der Demo genügt ein Klick auf +. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",
+    "springer": "In der Demo genügt ein Klick auf ▦. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",
     "hourly": "Nein. Auf dem Mac werden die Daten stündlich und bei Bedarf nach dem Aufwachen oder Entsperren abgerufen. Softwareupdates lassen sich separat einstellen. Weitere Bestätigungen erfolgen auf der offiziellen Website."
   },
   "actions": {
@@ -133,7 +135,7 @@
   "macA": {
     "unzip": "ZIP-Datei entpacken, PaperDeck.app in den Ordner Programme ziehen und öffnen.",
     "gate": "Falls macOS den Entwickler nicht verifizieren kann, prüfen Sie die Quelle. Nur bei Vertrauen in Systemeinstellungen → Datenschutz & Sicherheit → Sicherheit auf „Dennoch öffnen“ und dann auf „Öffnen“ klicken.",
-    "login": "Bei der ersten Einrichtung ist die automatische Anmeldung per Schlüsselbund vorausgewählt. Bestehende Einstellungen bleiben erhalten. Speichere deinen Namen in den Einstellungen. Entsperre deine Konten in den Einstellungen. Aktiviere die automatische Anmeldung per Schlüsselbund und die Aktualisierung beim Start für die gewünschten Plattformen und speichere die Auswahl. Läuft die Sitzung ab, versucht PaperDeck auf dem entsperrten Mac eine erneute Anmeldung. Zusätzliche Bestätigungen erfolgen über ↗.",
+    "login": "Geben Sie in den Einstellungen Autorennamen und Konten ein. Bei neuen Konten ist die Anmeldung per Schlüsselbund voreingestellt. Aktivieren Sie die Aktualisierung beim Start und speichern Sie. Falls die Anmeldung nach einem Update fehlschlägt, klicken Sie auf die Sternchen, entsperren und speichern Sie erneut. Zusätzliche Prüfungen erfolgen auf der offiziellen Website.",
     "refresh": "Oben rechts aktualisieren. Eine Konferenz oder Zeitschrift öffnen, um Bewertungen und Entscheidungen zu sehen."
   },
   "win": {
@@ -227,5 +229,17 @@
     "title": "Einreichungsportale",
     "hint": "Wähle die Portale für die Demo aus.",
     "done": "Fertig"
+  },
+  "widget": {
+    "桌面小组件": "Desktop-Widget",
+    "通知中心": "Mitteilungszentrale",
+    "中号": "Mittel",
+    "大号": "Groß",
+    "选择稿件": "Beiträge wählen",
+    "中号展示前 2 篇，大号最多 5 篇。用箭头调整顺序。": "Mittel zeigt die ersten 2 Beiträge, Groß bis zu 5. Mit den Pfeilen ändern Sie die Reihenfolge.",
+    "恢复自动展示": "Automatisch",
+    "保存选择": "Speichern",
+    "上移": "Nach oben",
+    "下移": "Nach unten"
   }
 }

@@ -12,6 +12,7 @@
     "openHelp": "« Ouvrir quand même » introuvable ?"
   },
   "faq": {
+    "notificationWidget": "Comment choisir les articles du Centre de notifications sur Mac ?",
     "upgrades": "Comment mettre à jour sous Windows et Android ?",
     "login": "Comment fonctionne la connexion automatique ?",
     "macOpen": "Où trouver « Ouvrir quand même » sur Mac ?",
@@ -28,19 +29,20 @@
     "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?"
   },
   "faqA": {
+    "notificationWidget": "Cliquez sur la date et l’heure, puis sur Modifier les widgets. Ajoutez le widget détaillé de PaperDeck. Choisissez vos articles, classez-les et enregistrez. Le format moyen affiche les 2 premiers, le grand jusqu’à 5. La vue d’ensemble masque les titres.",
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
     "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
     "macOpen": "Lancez PaperDeck depuis Applications. Si macOS ne peut pas vérifier le développeur et que la source est fiable, allez dans Réglages Système → Confidentialité et sécurité → Sécurité. Ignorez cette étape si l’app s’ouvre.",
     "extension": "Non. Depuis la version Mac 1.2.0, OpenReview et IEEE utilisent des sessions intégrées distinctes. Vous pouvez supprimer l’ancienne extension.",
-    "macLogin": "La connexion automatique via le trousseau est présélectionnée à la première configuration. Vos choix existants sont conservés. Dans les préférences, déverrouillez vos comptes et cochez la connexion automatique via le trousseau et l’actualisation au démarrage des plateformes choisies. Enregistrez. Si la session expire et que le Mac est déverrouillé, PaperDeck tente de se reconnecter. Utilisez ↗ pour toute vérification supplémentaire. Si la connexion échoue après une mise à jour, déverrouillez les comptes dans les préférences et enregistrez-les à nouveau.",
-    "privacy": "Sur Mac, un mot de passe de quatre caractères minimum peut protéger vos comptes en local. Il sert uniquement à les consulter ou à les modifier. Le trousseau local protège une clé distincte pour la connexion automatique facultative. Pour modifier le mot de passe de l’application, déverrouillez vos comptes dans les préférences et choisissez « Modifier le mot de passe ». Saisissez le nouveau mot de passe deux fois et enregistrez-le. Il prend effet immédiatement.",
+    "macLogin": "Dans les préférences, saisissez votre nom et vos comptes. La connexion par trousseau est activée par défaut lors de la première configuration. Activez l’actualisation au démarrage et enregistrez. Si la connexion échoue après une mise à jour, cliquez sur les astérisques, déverrouillez et enregistrez à nouveau. Terminez les vérifications sur le site officiel.",
+    "privacy": "Les identifiants sont visibles dans les préférences. Cliquez sur l’œil pour voir un mot de passe ou sur les astérisques pour le modifier. Le mot de passe de l’application (4 caractères minimum) est alors demandé. Vous pouvez le modifier dans les réglages du compte.",
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
     "ieee": "Oui. PaperDeck sélectionne All pour la publication, le statut et le rôle. Si les filtres échouent, les données précédentes sont conservées.",
     "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
     "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci.",
-    "springer": "Dans la démo, utilisez +. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
+    "springer": "Dans la démo, utilisez ▦. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
     "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel."
   },
   "actions": {
@@ -133,7 +135,7 @@
   "macA": {
     "unzip": "Décompressez le ZIP, glissez PaperDeck.app dans Applications puis ouvrez l’app.",
     "gate": "Si macOS ne peut pas vérifier le développeur, vérifiez la provenance. Dans Réglages Système → Confidentialité et sécurité → Sécurité, cliquez sur Ouvrir quand même puis Ouvrir.",
-    "login": "La connexion automatique via le trousseau est présélectionnée à la première configuration. Vos choix existants sont conservés. Enregistrez votre nom dans les préférences. Dans les préférences, déverrouillez vos comptes et cochez la connexion automatique via le trousseau et l’actualisation au démarrage des plateformes choisies. Enregistrez. Si la session expire et que le Mac est déverrouillé, PaperDeck tente de se reconnecter. Utilisez ↗ pour toute vérification supplémentaire.",
+    "login": "Dans les préférences, saisissez votre nom et vos comptes. La connexion par trousseau est activée par défaut lors de la première configuration. Activez l’actualisation au démarrage et enregistrez. Si la connexion échoue après une mise à jour, cliquez sur les astérisques, déverrouillez et enregistrez à nouveau. Terminez les vérifications sur le site officiel.",
     "refresh": "Cliquez sur Actualiser en haut à droite. Dépliez une conférence ou une revue pour voir les notes et décisions."
   },
   "win": {
@@ -227,5 +229,17 @@
     "title": "Plateformes de soumission",
     "hint": "Sélectionnez les plateformes à afficher dans la démo.",
     "done": "Terminé"
+  },
+  "widget": {
+    "桌面小组件": "Widget du bureau",
+    "通知中心": "Centre de notifications",
+    "中号": "Moyen",
+    "大号": "Grand",
+    "选择稿件": "Choisir les articles",
+    "中号展示前 2 篇，大号最多 5 篇。用箭头调整顺序。": "Le format moyen affiche les 2 premiers articles, le grand jusqu’à 5. Utilisez les flèches pour changer l’ordre.",
+    "恢复自动展示": "Automatique",
+    "保存选择": "Enregistrer",
+    "上移": "Monter",
+    "下移": "Descendre"
   }
 }
