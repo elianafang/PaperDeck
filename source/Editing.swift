@@ -62,6 +62,34 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
     let secure = SecretField()
     let plain = EntryField()
     let eye = NSButton()
+    let mask = NSButton()
+    enum Action {case reveal, edit, paste}
+    private var request:((Action)->Void)?
+    func protect(_ saved:Bool, request:@escaping (Action)->Void) {
+        self.request=request
+        secure.stringValue=""
+        plain.stringValue=""
+        secure.isHidden=true
+        plain.isHidden=true
+        mask.title=saved ? "********" : "输入密码"
+        mask.isHidden=false
+    }
+    func unlock(_ value:String) {
+        request=nil
+        mask.isHidden=true
+        secure.isHidden=false
+        plain.isHidden=true
+        secure.stringValue=value
+        updateIcon()
+    }
+    @objc private func editProtected() {request?(.edit)}
+    func perform(_ action:Action) {
+        switch action {
+        case .reveal: setVisible(true)
+        case .edit: active.selectText(nil)
+        case .paste: active.selectText(nil); active.pasteEntry(nil)
+        }
+    }
     var onEdit: (() -> Void)?
     var active: NSTextField { secure.isHidden ? plain : secure }
     var stringValue: String {
@@ -77,6 +105,16 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
             field.frame = NSRect(x:0,y:y,width:302,height:26)
             area.addSubview(field)
         }
+        mask.frame=secure.frame
+        mask.bezelStyle = .regularSquare
+        mask.alignment = .left
+        mask.font = .systemFont(ofSize:13)
+        mask.toolTip="修改密码"
+        mask.setAccessibilityLabel("修改"+name+"密码")
+        mask.target=self
+        mask.action=#selector(editProtected)
+        mask.isHidden=true
+        area.addSubview(mask)
         plain.isHidden = true
         plain.allowsEditingTextAttributes = false
         plain.isAutomaticTextCompletionEnabled = false
@@ -98,6 +136,7 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
         }
     }
     @objc private func pastePassword() {
+        if let request {request(.paste);return}
         active.pasteEntry(nil)
     }
     private func updateIcon() {
@@ -117,10 +156,13 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
         editor.allowsUndo = false
     }
 
-    @objc func toggle() { setVisible(plain.isHidden) }
+    @objc func toggle() {
+        if let request {request(.reveal);return}
+        setVisible(plain.isHidden)
+    }
     @objc func conceal() { setVisible(false) }
     func setVisible(_ reveal: Bool) {
-        guard reveal == plain.isHidden else { return }
+        guard request == nil, reveal == plain.isHidden else { return }
         let old = active
         let selection = old.currentEditor()?.selectedRange
         if selection != nil { old.window?.makeFirstResponder(nil) }

@@ -4,7 +4,11 @@ import AppKit
 final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @MainActor private final class Row {
         let login: PortalLogin
-        let original: AccountSecret?
+        var original: AccountSecret?
+        var displayName:String?
+        var masked=false
+        var known:Bool {original != nil || displayName != nil}
+        var usernameChanged:Bool {user.stringValue != (original?.account ?? displayName ?? "")}
         let fields=NSView()
         let user = EntryField()
         let password: PasswordEntry
@@ -14,9 +18,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         var deleting = false
         var selected: Bool { automatic.state == .on }
         var changed: Bool {
-            return deleting || user.stringValue != (original?.account ?? "") ||
+            return deleting || usernameChanged ||
             !password.stringValue.utf8.elementsEqual((original?.password ?? "").utf8) ||
-            selected != (original == nil || login.enabled)
+            selected != (!known || login.enabled)
         }
         @MainActor init(_ login:PortalLogin, saved:AccountSecret?, area:NSView, y:CGFloat, owner:Preferences) {
             self.login=login
@@ -48,13 +52,33 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             Editing.addPaste(user,to:fields)
             update()
         }
+        func protect(_ name:String?,owner:Preferences) {
+            displayName=name
+            masked=true
+            user.stringValue=name ?? ""
+            automatic.state = !known || login.enabled ? .on : .off
+            password.protect(known || login.enabled) { [weak owner,weak self] action in
+                guard let owner,let self,!self.deleting else {return}
+                owner.authorize { [weak self] in self?.password.perform(action) }
+            }
+            update()
+        }
+        func unlock(_ record:AccountSecret?) {
+            let edited=usernameChanged
+            original=record
+            masked=false
+            displayName=nil
+            if !edited {user.stringValue=record?.account ?? ""}
+            automatic.state = !known || login.enabled ? .on : .off
+            password.unlock(usernameChanged ? "" : record?.password ?? "")
+        }
         func update() {
-            remove.isHidden=original == nil
+            remove.isHidden = !known
             let state = deleting ? "待删除" : login.limited ? "官网限流" : changed ? "未保存" :
-                original == nil ? "未填写" : login.paused && selected ? "已保存 · 待验证" : "已保存"
+                !known ? (masked && login.enabled ? "待同步" : "未填写") : login.paused && selected ? "已保存 · 待验证" : "已保存"
             title.stringValue=login.portal.rawValue+"   "+state
             remove.title=deleting ? "撤销" : "删除"
-            automatic.isEnabled = !deleting
+            automatic.isEnabled = !deleting && !masked
             user.isEnabled = !deleting
             password.active.isEnabled = !deleting
             password.eye.isEnabled = !deleting
@@ -65,6 +89,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             if name.isEmpty && password.stringValue.isEmpty && original == nil { return nil }
             guard !name.isEmpty && !password.stringValue.isEmpty else {
                 throw SubmissionReadError("请补全 "+login.portal.rawValue+" 账号和密码。要移除记录，请点「删除」。")
+            }
+            if let original, name != original.account, password.stringValue == original.password {
+                throw SubmissionReadError("账号已变更，请填写新账号的密码。")
             }
             return AccountSecret(account:name,password:password.stringValue)
         }
@@ -85,8 +112,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     private let panel = AccountPanel(contentRect:.zero,styleMask:[.titled,.closable],backing:.buffered,defer:false)
     private let hint = NSTextField(labelWithString:"")
-    private let intro = NSTextField(labelWithString:"")
-    private let guidance = NSTextField(labelWithString:"")
     private let initialZone = ConferenceClock.normalized(UserDefaults.standard.string(forKey: ConferenceClock.key))
     private let zonePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private var selectedZone: String { zonePicker.selectedItem?.representedObject as? String ?? initialZone }
@@ -105,6 +130,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let manage=NSButton(title:"查看或修改账号…",target:nil,action:nil)
     private let accountNote=NSTextField(labelWithString:"解锁后可设置钥匙串自动登录。")
     private var locked:Bool {rows.isEmpty}
+    private var masked:Bool {rows.first?.masked == true}
     static var inUse:Bool { current != nil }
     static var editingSecrets:Bool {
         guard let p=current else {return false}
@@ -140,7 +166,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return true
         } catch {return false}
     }
-    private let changeButton=NSButton(title:"修改密码",target:nil,action:nil)
+    private let changeButton=NSButton(title:"改 App 密码",target:nil,action:nil)
     private let storageHint=NSTextField(labelWithString:"")
     private let save=NSButton(title:"保存",target:nil,action:nil)
     private let cancel=NSButton(title:"取消",target:nil,action:nil)
@@ -169,6 +195,30 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @objc private func editAccounts(){
         guard locked,!saving,!finished,panel.attachedSheet==nil else {return}
         panel.makeFirstResponder(nil)
+        let file=AccountVault.location
+        manage.isEnabled=false
+        accountNote.stringValue="正在读取本机账号名称…"
+        Task { @MainActor in
+            let names=await Task.detached(priority:.userInitiated) { MacAutoLogin.displayNames(at:file) }.value
+            guard !finished,Self.current === self,locked,!saving else {return}
+            configureRows(.init())
+            for (row,name) in zip(rows,[names?.review,names?.ieee,names?.springer]) {
+                row.protect(name,owner:self)
+            }
+            manage.isHidden=true
+            accountNote.isHidden=true
+            accountArea.isHidden=false
+            resizeEditor(collapsed:false)
+            mark()
+            panel.makeFirstResponder(nil)
+        }
+    }
+
+    // The masked view holds names only. Never put a saved password or a
+    // dummy password into any field or field editor before authentication.
+    private func authorize(_ completion:@escaping ()->Void) {
+        guard masked,!saving,!finished,panel.attachedSheet==nil else {return}
+        panel.makeFirstResponder(nil)
         guard let text=Self.prompt(.unlock) else {return}
         setBusy(true)
         let file=AccountVault.location
@@ -177,15 +227,13 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 let (key,accounts)=try await Task.detached(priority:.userInitiated) {
                     try AccountVault.unlock(text,at:file)
                 }.value
-                guard !finished else {return}
+                guard !finished,Self.current === self else {return}
                 vault=key
-                configureRows(accounts)
-                manage.isHidden=true
-                accountNote.isHidden=true
-                accountArea.isHidden=false
-                resizeEditor(collapsed:false)
+                for (row,record) in zip(rows,[accounts.review,accounts.ieee,accounts.springer]) {
+                    row.unlock(record)
+                }
                 setBusy(false)
-                panel.makeFirstResponder(rows.first?.user)
+                completion()
             } catch {
                 setBusy(false)
                 hint.textColor = .systemRed
@@ -204,8 +252,6 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func resizeEditor(collapsed:Bool){
         let delta:CGFloat=collapsed ? 331:0
         general.frame.origin.y=465-delta
-        intro.frame.origin.y=fullHeight-31-delta
-        guidance.frame.origin.y=fullHeight-51-delta
         panel.setContentSize(NSSize(width:448,height:fullHeight-delta))
         panel.center()
     }
@@ -216,9 +262,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let new = action != .unlock
         let changing = action == .change
         let alert=NSAlert()
-        alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "查看或修改投稿账号"
+        alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "查看或修改密码"
         alert.informativeText=new ? "至少 \(AccountVault.minimumPasswordLength) 个字符，建议使用更长的独立密码。请妥善保管，忘记后无法恢复已加密的账号。" :
-            "请输入 PaperDeck 的 App 密码。关闭首选项后，账号会重新锁定。"
+            "请输入 PaperDeck 的 App 密码。关闭首选项后，密码会重新锁定。"
         if changing {
             alert.messageText="修改 PaperDeck 的 App 密码"
             alert.informativeText="新密码至少 \(AccountVault.minimumPasswordLength) 个字符。保存后立即生效，其他未保存的设置不受影响。"
@@ -267,7 +313,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         device.target=self
         device.action=#selector(mark)
         device.toolTip="只为勾选启动刷新的账号启用。Mac 解锁后，会话过期时自动登录。"
-        accountNote.stringValue=initialDevice ? "已开启钥匙串自动登录。查看或修改账号时才需解锁。" : "解锁后可设置钥匙串自动登录。"
+        accountNote.stringValue="查看账号无需验证。显示或修改密码时需输入 App 密码。"
         remember.state=initiallyRemembered ? .on : .off
         remember.target=self
         remember.action=#selector(mark)
@@ -349,15 +395,10 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.hidesOnDeactivate=false
         panel.save={ [weak self] in self?.saveChanges() }
         panel.delegate=self
-        panel.setContentSize(NSSize(width:448,height:area.frame.maxY+60))
+        fullHeight=area.frame.maxY+12
+        panel.setContentSize(NSSize(width:448,height:fullHeight))
         let root=panel.contentView!
         root.addSubview(area)
-        intro.frame=NSRect(x:20,y:area.frame.maxY+29,width:408,height:20)
-        intro.font = .systemFont(ofSize:13,weight:.semibold)
-        guidance.frame=NSRect(x:20,y:area.frame.maxY+9,width:408,height:19)
-        guidance.font = .systemFont(ofSize:12)
-        guidance.textColor = .secondaryLabelColor
-        fullHeight=area.frame.maxY+60
         root.addSubview(accountArea)
         if protectedFile {
             manage.frame=NSRect(x:15,y:95,width:418,height:32)
@@ -382,7 +423,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         cancel.keyEquivalent="\u{1b}"
         hint.frame=NSRect(x:20,y:20,width:229,height:22)
         hint.font = .systemFont(ofSize:12)
-        for view:NSView in [intro,guidance,hint,cancel,save] { root.addSubview(view) }
+        for view:NSView in [hint,cancel,save] { root.addSubview(view) }
         panel.initialFirstResponder=author
         mark()
         panel.center()
@@ -420,6 +461,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     func controlTextDidChange(_ obj:Notification) { mark() }
     @objc private func changePassword() {
+        if masked {authorize { [weak self] in self?.changePassword() };return}
         guard let old=vault, !locked, !saving, !finished, remember.state == .on,
               panel.attachedSheet == nil else { return }
         panel.makeFirstResponder(nil)
@@ -460,10 +502,9 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @objc private func mark() {
         guard !saving else { return }
         rows.forEach { $0.update() }
-        intro.stringValue="通用设置与自动更新"
-        device.isEnabled=remember.state == .on
-        if !device.isEnabled { device.state = .off }
-        guidance.stringValue="普通设置无需 App 密码。仅管理登录信息时需要验证。"
+        remember.isEnabled = !masked
+        device.isEnabled = !masked && remember.state == .on
+        if remember.state == .off { device.state = .off }
         if remember.state == .off {
             for row in rows {
                 row.password.conceal()
@@ -472,9 +513,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 row.password.eye.isEnabled=false
             }
         }
-        changeButton.isHidden=vault == nil || remember.state == .off
-        storageHint.stringValue=remember.state == .on ?
-            (useDevice ? "保存时将自动登录密钥存入本机钥匙串，仅用于勾选「启动刷新」的账号。" : "用 App 密码保护。查看或修改账号时才需解锁。") :
+        changeButton.isHidden = (!masked && vault == nil) || remember.state == .off
+        storageHint.stringValue=masked ? (rows.contains(where: {!$0.known && $0.login.enabled}) ?
+            "旧账号名尚未同步。点眼睛验证一次，今后将直接显示账号。" :
+            "点星号修改密码，点眼睛查看密码。验证后可管理密码保存方式。") : remember.state == .on ?
+            (useDevice ? "保存时将自动登录密钥存入本机钥匙串，仅用于勾选「启动刷新」的账号。" : "用 App 密码保护，关闭首选项时重新锁定。") :
             "不保存账号或密码。可直接使用官网会话。"
         hint.textColor=dirty ? .systemOrange : .secondaryLabelColor
         hint.stringValue=dirty ? "有未保存的修改 · ⌘S 保存" : rows.contains { $0.login.limited } ? "限流期间只保存，稍后点刷新" : "普通设置无需解锁账号"
@@ -482,6 +525,10 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     @objc private func toggleDeletion(_ sender:NSButton) {
         guard !saving, let row=rows.first(where: { $0.remove === sender }) else { return }
+        if masked {
+            authorize { [weak self] in self?.toggleDeletion(sender) }
+            return
+        }
         panel.makeFirstResponder(nil)
         row.password.conceal()
         row.deleting.toggle()
@@ -527,7 +574,12 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard panel.attachedSheet == nil,!saving,!finished else { return }
         panel.makeFirstResponder(nil)
         do {
-            guard locked || (!review.refreshing && !ieee.refreshing && !springer.refreshing) else {
+            if masked && rows.contains(where: { $0.usernameChanged }) {
+                hint.textColor = .systemOrange
+                hint.stringValue="账号已更改，请点密码框填写密码"
+                return
+            }
+            guard locked || masked || (!review.refreshing && !ieee.refreshing && !springer.refreshing) else {
                 hint.stringValue="同步中，稍后可保存。内容已保留。"
                 return
             }
@@ -537,7 +589,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 panel.makeFirstResponder(author)
                 return
             }
-            if locked || (automationChanged || initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
+            if locked || masked || (automationChanged || initialName != author.stringValue || selectedZone != initialZone) && !rows.contains(where: { $0.changed }) &&
                 (remember.state == .on) == initiallyRemembered && !deviceChanged {
                 setBusy(true)
                 saved(rows.map { $0.original },automatic:rows.map { $0.selected },profileOnly:true)

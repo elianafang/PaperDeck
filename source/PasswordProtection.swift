@@ -17,6 +17,32 @@ struct AccountVault: Sendable {
         var springer: AccountSecret?
         var empty: Bool { review == nil && ieee == nil && springer == nil }
     }
+    // Display metadata only. It is never a source of credentials for website sign-in.
+    struct Names: Codable, Sendable {
+        var review:String?, ieee:String?, springer:String?
+        init(_ accounts:Accounts) {
+            review=accounts.review?.account
+            ieee=accounts.ieee?.account
+            springer=accounts.springer?.account
+        }
+        private struct Index:Codable {let revision:Data;let names:Names}
+        private static func path(_ file:URL)->URL {file.appendingPathExtension("names")}
+        static func read(at file:URL) -> Self? {
+            guard let data=try? Data(contentsOf:file), let stored=try? Data(contentsOf:path(file)),
+                  let index=try? JSONDecoder().decode(Index.self,from:stored),
+                  index.revision==Data(SHA256.hash(data:data)) else {return nil}
+            return index.names
+        }
+        func cache(at file:URL, revision:Data) {
+            let target=Self.path(file)
+            let tmp=file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+            defer {try? FileManager.default.removeItem(at:tmp)}
+            guard let bytes=try? JSONEncoder().encode(Index(revision:revision,names:self)),
+                  FileManager.default.createFile(atPath:tmp.path,contents:bytes,attributes:[.posixPermissions:0o600]) else {return}
+            _=rename(tmp.path,target.path)
+        }
+        static func clear(at file:URL) {try? FileManager.default.removeItem(at:path(file))}
+    }
     private static let header = Data("PaperDeckAccounts.v1".utf8)
     static var location:URL {
         let id = Bundle.main.bundleIdentifier ?? "app.paperdeck.mac"
@@ -63,7 +89,11 @@ struct AccountVault: Sendable {
         }
         let salt=Data(data.dropFirst(header.count).prefix(16))
         let vault=Self(file:file,salt:salt,key:try derive(password,salt:salt),snapshot:data)
-        do { return (vault,try vault.decode(data)) }
+        do {
+            let accounts=try vault.decode(data)
+            Names(accounts).cache(at:file,revision:Data(SHA256.hash(data:data)))
+            return (vault,accounts)
+        }
         catch { throw SubmissionReadError("App 密码不正确或账号文件损坏，未改动原文件") }
     }
     private func decode(_ data:Data) throws -> Accounts {
@@ -97,10 +127,11 @@ struct AccountVault: Sendable {
         try checkCurrent()
         if snapshot == nil { try fm.moveItem(at:temp,to:file) }
         else if rename(temp.path,file.path) != 0 { throw SubmissionReadError("未能更新本机账号，仍保留原文件") }
+        Names(accounts).cache(at:file,revision:Data(SHA256.hash(data:bytes)))
         return Self(file:file,salt:salt,key:key,snapshot:bytes)
     }
     func remove() throws {
         try checkCurrent()
-        if snapshot != nil { try FileManager.default.removeItem(at:file) }
+        if snapshot != nil { try FileManager.default.removeItem(at:file); Names.clear(at:file) }
     }
 }

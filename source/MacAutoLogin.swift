@@ -92,14 +92,28 @@ enum MacAutoLogin {
             if let prior, prior.id != id {discard(prior.id)}
         }
     }
+    // Legacy vaults contain no separate names. Return only the names of
+    // accounts previously opted into silent sign-in. Never prompt here.
+    static func displayNames(at location:URL) -> AccountVault.Names? {
+        if let names=AccountVault.Names.read(at:location) {return names}
+        return try? silent {
+            let accounts=try loadAccounts(at:location)
+            return AccountVault.Names(accounts)
+        }
+    }
+    private static func loadAccounts(at location:URL) throws -> AccountVault.Accounts {
+        guard unlocked else {throw unavailable}
+        let revision=Data(SHA256.hash(data:try Data(contentsOf:location)))
+        let entry=try envelope(file(location))
+        let key=try load(entry.id)
+        let clear=try AES.GCM.open(AES.GCM.SealedBox(combined:entry.box),using:key,authenticating:revision)
+        let accounts=try JSONDecoder().decode(AccountVault.Accounts.self,from:clear)
+        guard unlocked else {throw unavailable}
+        return accounts
+    }
     static func read(_ portal:Portal, at location:URL) throws -> AccountSecret {
         try silent {
-            guard unlocked else {throw unavailable}
-            let revision=Data(SHA256.hash(data:try Data(contentsOf:location)))
-            let entry=try envelope(file(location))
-            let key=try load(entry.id)
-            let clear=try AES.GCM.open(AES.GCM.SealedBox(combined:entry.box),using:key,authenticating:revision)
-            let accounts=try JSONDecoder().decode(AccountVault.Accounts.self,from:clear)
+            let accounts=try loadAccounts(at:location)
             guard let record=(portal == .springer ? accounts.springer : portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
             return record
         }

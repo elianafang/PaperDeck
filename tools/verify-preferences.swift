@@ -161,19 +161,35 @@ import AppKit
             let locked=buttons.first{$0.title=="查看或修改账号…" && !$0.isHidden}
             if let entry=locked {
                 guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil,field("Springer Nature 密码")==nil else{finish(2,"Rendered protected fields");return}
-                if phase==56 {
+                if phase==56 || phase==4 || (restart && phase==1) {
                     guard entry.isEnabled else{return}
-                    phase=57;entry.performClick(nil);return
+                    entry.performClick(nil);return
                 }
-                if phase==57 {return}
-                if phase==4 || phase==42 || (restart && phase==1) {
-                    guard entry.isEnabled else{return}
-                    if phase==4 {phase=41} else if phase==42 {phase=43} else {phase=21}
-                    entry.performClick(nil)
-                    return
+            }
+            if let mask=buttons.first(where:{$0.accessibilityLabel()=="修改OpenReview密码" && !$0.isHidden}) {
+                guard buttons.filter({!$0.isHidden && $0.title=="********"}).count==3,
+                      field("OpenReview 账号")?.stringValue==first.account,
+                      field("IEEE 账号")?.stringValue==second.account,
+                      field("Springer Nature 账号")?.stringValue==third.account,
+                      children.compactMap({$0 as? NSTextField}).filter({$0.accessibilityLabel()?.hasSuffix(" 密码")==true}).allSatisfy({$0.isHidden && $0.stringValue.isEmpty}),
+                      let eye=buttons.first(where:{$0.toolTip=="显示密码"}) else {finish(2,"masked list leaked or hid an account");return}
+                guard mask.isEnabled else{return}
+                if phase==4 {
+                    guard prompts==1,!Preferences.blocksUpdate else {finish(2,"opening account list prompted or blocked updates");return}
+                    phase=41;eye.performClick(nil);return
                 }
-                if phase==41 || phase==43 || phase==21 {return}
-            } else if phase==43 {phase=4} else if phase==21 {phase=1}
+                if phase==42 {phase=43;mask.performClick(nil);return}
+                if restart && phase==1 {
+                    guard prompts==0,!Preferences.blocksUpdate else {finish(2,"restart list required unlock");return}
+                    phase=21;eye.performClick(nil);return
+                }
+                if phase==56 {phase=57;mask.performClick(nil);return}
+                return
+            } else if phase==43 {phase=4} else if phase==21 {
+                guard let open=field("OpenReview 密码"),!(open is SecretField), field("IEEE 密码") is SecretField else {finish(2,"eye reveal scope");return}
+                print("PASS masked account list, reveal after verification only, other passwords remain hidden")
+                phase=1
+            }
             if locked==nil && buttons.filter({$0.title=="启动刷新"}).count != 3 {finish(2,"missing independent controls");return}
             guard let picker=children.compactMap({$0 as? NSPopUpButton}).first(where:{$0.accessibilityLabel()=="会议时区"}) else {finish(2,"missing timezone");return}
             let zone = picker.selectedItem?.representedObject as? String
@@ -181,6 +197,9 @@ import AppKit
                 if buttons.contains(where:{$0.title=="已保存"}) { phase=17 }
                 return
             }
+            guard !buttons.contains(where: { ["桌面小组件","通知中心小组件","如何添加？"].contains($0.title) }),
+                  !children.contains(where: { $0.accessibilityLabel()=="通知中心显示内容" })
+                else {finish(2,"obsolete widget preferences");return}
             guard let hourly=buttons.first(where:{$0.title=="每小时后台刷新投稿"}),
                   let install=buttons.first(where:{$0.title=="自动安装软件更新"}) else {finish(2,"missing automation controls");return}
             if phase==18 {
@@ -217,14 +236,14 @@ import AppKit
                 beforeChange=try? Data(contentsOf:AccountVault.location)
                 guard beforeChange != nil else {finish(2,"Missing test vault");return}
                 author.stringValue="Not saved"
-                guard let change=buttons.first(where:{$0.title=="修改密码" && !$0.isHidden && $0.isEnabled}) else {finish(2,"Missing change button");return}
+                guard let change=buttons.first(where:{$0.title=="改 App 密码" && !$0.isHidden && $0.isEnabled}) else {finish(2,"Missing change button");return}
                 phase=50;change.performClick(nil)
                 if phase==50 {finish(2,"Clicking change password did not immediately show the password dialog")}
                 return
             }
             if phase==51 {
                 guard (try? Data(contentsOf:AccountVault.location))==beforeChange,author.stringValue=="Not saved",
-                      let change=buttons.first(where:{$0.title=="修改密码"}) else{finish(2,"Cancel lost edits or changed vault");return}
+                      let change=buttons.first(where:{$0.title=="改 App 密码"}) else{finish(2,"Cancel lost edits or changed vault");return}
                 p.stringValue="unsaved login draft"
                 phase=52;change.performClick(nil);return
             }
