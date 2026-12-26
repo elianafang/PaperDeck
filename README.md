@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.21/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.22/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -32,15 +32,15 @@
 
 ## 📦 Download and install
 
-**v1.2.21** adds status and review score alerts on Mac. IEEE now syncs from Publishing Portal on Mac, and the Notification Center widget flags records missing from the latest sync. Windows and Android receive a version bump only.
+**v1.2.22** keeps Mac auto sign-in working across routine updates after a one-time migration. The IEEE status line now shows how you signed in and how many submissions were retrieved. Windows and Android receive a version bump only.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -71,7 +71,7 @@ Enable submission alerts in Preferences and allow macOS notifications. After a s
 
 PaperDeck reuses your session first. When it expires, PaperDeck can try signing in again. Complete any CAPTCHA or additional verification on the official site.
 
-- **Mac** — In Preferences, open **查看或修改账号**, enable Keychain Auto Sign-In (钥匙串自动登录) and Refresh at Launch (启动刷新) for the relevant accounts, then save. PaperDeck can then try signing in while your Mac is unlocked. Keychain Auto Sign-In defaults to on for new users. Existing settings are preserved. If an upgrade interrupts access to the key, unlock and save your accounts again.
+- **Mac** — In Preferences, open **查看或修改账号**, enable Keychain Auto Sign-In (钥匙串自动登录) and Refresh at Launch (启动刷新) for the relevant accounts, then save. PaperDeck can then try signing in while your Mac is unlocked. Keychain Auto Sign-In defaults to on for new users. Existing settings are preserved. If **恢复自动登录** (Restore Auto Sign-In) appears after upgrading, click it, enter your PaperDeck app password once, then choose **恢复并刷新** (Restore and Refresh).
 - **Windows and Android** — Open **··· → 自动登录与刷新** and save the relevant platform account.
 
 </details>

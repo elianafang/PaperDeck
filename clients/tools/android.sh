@@ -7,7 +7,7 @@ export PATH="$JAVA_HOME/bin:$stage/tools/android/android-16:$PATH"
 sdk="$stage/tools/platform/android-36/android.jar"
 build="$stage/apk"
 mkdir -p "$PWD/dist"
-out="$PWD/dist/PaperDeck-1.2.21-android-debug.apk"
+out="$PWD/dist/PaperDeck-1.2.22-android-debug.apk"
 mkdir -p "$build"/{classes,res/drawable-xxxhdpi,dex}
 cp shared/icon.png "$build/res/drawable-xxxhdpi/icon.png"
 python3 -B tools/prepare.py android "$build/assets"

@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.21/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.22/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -32,15 +32,15 @@
 
 ## 📦 下载安装
 
-**v1.2.21**　Mac 版新增投稿状态和评分变化通知，IEEE 改用 Publishing Portal。通知中心小组件会标记暂未同步的历史记录。Windows 和 Android 同步版本号。
+**v1.2.22**　Mac 版完成一次迁移后，常规升级无需重新保存账号。IEEE 刷新成功时会显示登录方式和本次读取的稿件数。Windows 和 Android 仅同步版本号。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -71,7 +71,7 @@
 
 PaperDeck 优先复用官网会话。登录过期后，可按平台设置尝试自动登录。验证码或二次验证仍需本人在官网完成。
 
-- **Mac**　打开「首选项」→「查看或修改账号」，勾选「钥匙串自动登录」和对应平台的「启动刷新」，然后保存。Mac 解锁后即可尝试自动登录。新用户默认开启钥匙串自动登录，已有设置会保留。若升级后无法读取密钥，请解锁账号并重新保存。
+- **Mac**　打开「首选项」→「查看或修改账号」，勾选「钥匙串自动登录」和对应平台的「启动刷新」，然后保存。Mac 解锁后即可尝试自动登录。新用户默认开启钥匙串自动登录，已有设置会保留。旧版升级后若出现「恢复自动登录」，点它，输入一次 PaperDeck 的 App 密码，再选「恢复并刷新」。
 - **Windows 和 Android**　在「···」→「自动登录与刷新」中保存对应平台的账号。
 
 </details>

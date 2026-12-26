@@ -36,7 +36,7 @@
     "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details. Windows and Android can sign in again when your session expires. Complete extra verification on the official site. Android refreshes in the foreground.",
     "macOpen": "Open PaperDeck from Applications once. If macOS cannot verify it, confirm you trust the download, then look under System Settings → Privacy & Security → Security. Skip this if it opens normally.",
     "extension": "No. Mac version 1.2.0 and later uses separate in-app sessions for OpenReview and IEEE. You can remove the old extension.",
-    "macLogin": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If sign-in fails after an upgrade, click the masked field, unlock and save again. Complete extra verification on the official site.",
+    "macLogin": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If Restore Auto Sign-In appears after upgrading, select it, enter your PaperDeck app password once and choose Restore and Refresh. Complete any extra verification on the official site.",
     "privacy": "Account names are visible in Preferences. Use the eye to view a password or the masked field to edit it. Both require your PaperDeck app password (at least 4 characters). To change that password, open account settings and choose Change App Password.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All.",
@@ -137,7 +137,7 @@
   "macA": {
     "unzip": "Extract the ZIP, drag PaperDeck.app to Applications and open it.",
     "gate": "If macOS cannot verify the developer, first check that the download is trustworthy. In System Settings → Privacy & Security → Security, click Open Anyway and confirm Open.",
-    "login": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If sign-in fails after an upgrade, click the masked field, unlock and save again. Complete extra verification on the official site.",
+    "login": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If Restore Auto Sign-In appears after upgrading, select it, enter your PaperDeck app password once and choose Restore and Refresh. Complete any extra verification on the official site.",
     "refresh": "Click the top-right refresh icon. Expand a conference or journal to see scores and decisions."
   },
   "win": {
