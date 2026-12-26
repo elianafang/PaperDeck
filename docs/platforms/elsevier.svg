@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="32" viewBox="0 0 90 32" role="img" aria-labelledby="label">
+  <title id="label">Elsevier</title>
+  <style>
+    svg { color: #963e0c; }
+    rect { fill: #fff2e7; stroke: #f6c6a1; }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #ffbc86; }
+      rect { fill: #40271d; stroke: #814525; }
+    }
+  </style>
+  <rect x="0.5" y="1.5" width="89" height="29" rx="14.5"/>
+  <path transform="translate(10 8)" d="M3 1.5h6l4 4v9H3z M9 1.5v4h4 M6 8h4 M6 11h3" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="31" y="20.5" fill="currentColor" font-family="Arial, Liberation Sans, sans-serif" font-size="12.5" font-weight="bold" textLength="47" lengthAdjust="spacingAndGlyphs">Elsevier</text>
+</svg>

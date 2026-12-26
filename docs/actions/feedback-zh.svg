@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40" role="img" aria-labelledby="title">
+  <title id="title">反馈建议</title>
+  <rect x="1.5" y="1.5" width="97" height="37" rx="18.5" fill="#201921" stroke="#855066"/>
+  <g transform="translate(11 12)" stroke="#ff94bc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5.7 12.4 2.4 15l.6-4A5.6 5.6 0 0 1 1.5 7c0-3.2 2.7-5.6 6.5-5.6s6.5 2.4 6.5 5.6-2.7 5.7-6.5 5.7q-1.2 0-2.3-.3ZM5 6h6M5 8.7h3.5" fill="none"/>
+  </g>
+  <text x="33" y="25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold" fill="#fff9fc" textLength="56" lengthAdjust="spacingAndGlyphs">反馈建议</text>
+</svg>

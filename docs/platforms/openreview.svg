@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="32" viewBox="0 0 114 32" role="img" aria-labelledby="label">
+  <title id="label">OpenReview</title>
+  <style>
+    svg { color: #992353; }
+    rect { fill: #fff0f6; stroke: #f2b3d1; }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #ffafd0; }
+      rect { fill: #431f34; stroke: #803653; }
+    }
+  </style>
+  <rect x="0.5" y="1.5" width="113" height="29" rx="14.5"/>
+  <path transform="translate(10 8)" d="M2 3.5c2-.7 4-.3 6 1.1 2-1.4 4-1.8 6-1.1v9c-2-.7-4-.3-6 1.1-2-1.4-4-1.8-6-1.1z M8 4.6v9" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="31" y="20.5" fill="currentColor" font-family="Arial, Liberation Sans, sans-serif" font-size="12.5" font-weight="bold" textLength="71" lengthAdjust="spacingAndGlyphs">OpenReview</text>
+</svg>

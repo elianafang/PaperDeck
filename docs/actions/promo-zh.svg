@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="40" viewBox="0 0 114 40" role="img" aria-labelledby="title">
+  <title id="title">观看宣传片</title>
+  <rect x="1.5" y="1.5" width="111" height="37" rx="18.5" fill="#201921" stroke="#855066"/>
+  <g transform="translate(11 12)" stroke="#ff94bc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 2.5v11L13 8Z" fill="#ff94bc"/>
+  </g>
+  <text x="33" y="25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold" fill="#fff9fc" textLength="70" lengthAdjust="spacingAndGlyphs">观看宣传片</text>
+</svg>

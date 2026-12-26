@@ -1,142 +1,136 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><a href="https://paperdeck.pilab.work/en/"><img src="brand/PaperDeck.svg" width="96" alt="PaperDeck"></a></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.20/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
-  Track review scores, journal status and upcoming rebuttal deadlines in one place.
+  Refresh once to see conference scores, rebuttal deadlines and journal updates.
 </p>
-<p align="center"><b>OpenReview</b> &nbsp; · &nbsp; <b>IEEE Research Exchange</b> &nbsp; · &nbsp; <b>Elsevier</b> &nbsp; · &nbsp; <b>Springer Nature</b></p>
 <p align="center">
-  <a href="https://github.com/elianafang/PaperDeck/releases/latest"><strong>Download</strong></a> &nbsp; · &nbsp;
-  <a href="https://paperdeck.pilab.work/en/">Try the demo</a> &nbsp; · &nbsp;
-  <a href="https://paperdeck.pilab.work/poster/?lang=en">▶ Watch the 38-second tour</a> &nbsp; · &nbsp;
-  <a href="https://paperdeck.pilab.work/feedback/">Feedback</a>
+  <img src="https://img.shields.io/badge/Conference-OpenReview-007ec6" alt="Conference OpenReview" height="20">
+  <img src="https://img.shields.io/badge/Journal-IEEE%20Research%20Exchange-0969a8" alt="Journal IEEE Research Exchange" height="20">
+  <img src="https://img.shields.io/badge/Journal-Elsevier-e46b21" alt="Journal Elsevier" height="20">
+  <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
+  <br>
+  <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=Release&amp;color=007ec6" alt="Release" height="20">
+  <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
+  <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011%20x64-0078d4" alt="Windows 10 · 11 x64" height="20">
+  <img src="https://img.shields.io/badge/Android-8%2B-43a047" alt="Android 8+" height="20">
+  <img src="https://img.shields.io/badge/License-MIT-67a71b" alt="License MIT" height="20">
+</p>
+<p align="center">
+  <a href="https://paperdeck.pilab.work/en/"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/actions/download-en.svg" alt="Download" height="40"></a>
+  <a href="https://paperdeck.pilab.work/poster/?lang=en"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/actions/promo-en.svg" alt="Promo video" height="40"></a>
+  <a href="https://paperdeck.pilab.work/feedback/"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/actions/feedback-en.svg" alt="Feedback" height="40"></a>
 </p>
 
-| A quick look on your Mac | Filter by venue and author role |
-| :---: | :---: |
-| <a href="https://paperdeck.pilab.work/poster/?lang=en"><img src="docs/desktop-en.gif" width="410" alt="Four windows slide aside to show the compact submission widget, then return"></a> | <a href="https://paperdeck.pilab.work/en/"><img src="docs/overview-en.png" width="410" alt="Demo dashboard grouping nine pending and three accepted papers by source"></a> |
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-en.gif" width="1024" alt="PaperDeck on macOS: filter by author, reveal the desktop widget, expand review scores and refresh submissions.">
+</p>
 
-<p align="center"><a href="#download">Download</a> · <a href="#quick-start">Quick start</a> · <a href="#read-the-dashboard">Dashboard</a> · <a href="#resubmissions">Resubmissions</a> · <a href="#faq">FAQ</a> · <a href="#contributing">Contributing</a></p>
+<p align="center"><em>Try the demo without signing in. Select First author, then expand ACL ARR to compare scores.</em></p>
 
-**Try it before installing.** In the [interactive demo](https://paperdeck.pilab.work/en/), select **First author** and expand **ACL ARR** to compare scores. The demo uses fictional papers and requires no sign-in.
+## 📦 Download and install
 
-## Download
+**v1.2.20** adds Notification Center widgets on Mac. Choose which papers to show and in what order. Windows and Android carry the same version number.
 
-[**v1.2.20**](https://github.com/elianafang/PaperDeck/releases/tag/v1.2.20) adds Notification Center widgets on macOS. Choose and reorder papers, compare color-coded review scores and see the total at a glance. Windows and Android share the new version number. [All releases](https://github.com/elianafang/PaperDeck/releases).
-
-| System | Package | Installation |
+| System | Download | Installation |
 | --- | --- | --- |
 | macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | Extract the whole folder and run `PaperDeck.exe`. Keep its neighboring files in place. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | Open the APK and follow the installer prompts. Requires Android System WebView. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> The macOS beta has not been notarized by Apple. The Windows executables lack an Authenticode signature. Check the download source and compare the file with [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS) before installing. Choose your platform in the [installation walkthrough](https://paperdeck.pilab.work/en/#install).
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
-**In development · no public install yet**
+**PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
-- [iPhone and iPad](clients/ios) — Native app, Safari extension and Home Screen widget. A simulator build is available from source. App Store distribution is pending. Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in the original browser profile.
-- [WeChat Mini Program](clients/wechat) — Preview changes in a backup, choose which records to merge, filter papers and mark corresponding authors. It reads local snapshots only and cannot sign in to a submission portal.
+## 🚀 Quick start
 
-## Quick start
+1. **Enter your publishing name.** On Mac, click the menu bar cat and open Preferences (首选项). On Windows and Android, choose **··· → Settings and backup** (设置与备份). Separate name variants with commas, e.g. `Lin Chen, Chen Lin`.
+2. **Connect the platforms you use.** On Mac, click the four-square **Submission Platforms** icon (投稿平台). On Windows and Android, open **···**.
+3. **Click ↻ to refresh.** Expand a conference or journal to see its papers. Each platform reports its own refresh result and timestamp.
 
-1. **Enter your publishing name.** On Mac, click the menu bar cat and open Preferences (首选项). On Windows and Android, use **··· → Settings and backup** (设置与备份). Separate name variants with commas, for example `Lin Chen, Chen Lin`.
-2. **Connect the sources you use.** On Mac, select Keychain Auto Sign-In (钥匙串自动登录) and Refresh at Launch (启动刷新) for the accounts you want to use, then save. For manual sign-in, click ↗. On Windows and Android, open ⋯ and choose a platform under automatic sign-in and refresh. You can track journals without connecting a conference account.
-3. **Select ↻ to refresh.** Expand a venue to see individual papers. Each source reports its own refresh result. Check its timestamp to see how recent the data is.
-
-| Source | How to connect | What to look for |
+| Platform | How to connect | What you can track |
 | --- | --- | --- |
-| OpenReview | Sign in with your author account | Supported venues and cycles, submission IDs, review scores and decisions |
-| IEEE Research Exchange | Sign in with your IEEE account | Journal, manuscript ID and editorial status. The reader tries to set publication, submission status and author role to **All** to include coauthored papers. |
-| Springer Nature (experimental) | Connect in account settings or sign in via the official site and refresh | Reads titles, journals, status and available IDs and dates from [Your research → Submitted](https://support.springernature.com/en/support/solutions/articles/6000228447) for submitting or corresponding authors. Tested with offline fixtures only. |
-| Elsevier | Copy the full **Track your submission** link from the journal email. On Mac, open **Submission Platforms (投稿平台)** using the four-square icon and choose Elsevier. | The status of the manuscript identified by that link. Each manuscript has its own link. |
+| OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
+| IEEE Research Exchange | Sign in with your IEEE account. | Journals, manuscript IDs and editorial status. PaperDeck tries to set publication, submission status and author role to **All** to include coauthored papers. |
+| Elsevier | Copy the full **Track your submission** link from the journal email. | Each link tracks one manuscript. Add a separate link for each paper. |
+| Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
-**On a Mac**, drag the bottom-right corner to resize the widget. Click the top-left control for a translucent overview. With *Click wallpaper to reveal desktop* enabled in macOS, click the wallpaper to check your submissions, then click again to restore your windows.
-
-**Mac widgets** · Use the menu bar cat to show or hide the desktop panel. In Notification Center, choose Edit Widgets and search for PaperDeck. Add **Overview (投稿总览)** for counts or **Details (投稿明细)** for titles, manuscript numbers, scores and statuses. Click either card to search pending and accepted papers. Use **选择稿件** to pick and reorder papers. Medium cards show the first two and large cards show up to five. Right-click a card to remove it. The desktop panel is independent.
-
-## Read the dashboard
-
-[![Expanded ACL ARR and IEEE examples with ratings, a crossed-out submission and journal status](docs/details-en.png)](https://paperdeck.pilab.work/en/)
-
-- **Conference scores.** Compare the mean rating with individual **Overall Assessment** scores for ACL ARR. A meta-review alone does not indicate conference acceptance.
-- **Deadlines.** Look under each supported venue for the **Rebuttal** window and **Notification** date. The default is Anywhere on Earth (UTC−12). Choose your system time zone or another region in settings. Dates without a published time zone stay as listed. Confirm deadlines and decisions with the organizer.
-- **Journal progress.** Look for a manuscript number and stages such as *With Editor* and *Under Review*. Narrow views keep the manuscript ID visible.
-- **Author roles.** Filter by 🔴 first, 🟡 second, 🟢 corresponding or 🟢 last author. Corresponding and last author have separate filters. Roles can overlap, so their counts can add up to more than the paper total. Use **自定义通讯规则** in settings to mark corresponding authorship paper by paper.
-
-## Resubmissions
-
-Suppose a conference declines your paper and you send it to a journal. PaperDeck keeps both entries, crosses out the conference submission and counts only the journal submission as pending.
-
-| Situation | How it counts |
-| --- | --- |
-| Rejected or withdrawn | Remains in history and contributes nothing to the total |
-| Several pending or accepted submissions share a title | The latest day wins when every date is available. An acceptance takes priority if dates tie or are missing. |
-| Different papers happen to share a title | You can count them separately |
-| The title changed substantially between attempts | Matching may miss the connection. Check the original records. |
-
-**To correct a match**, right-click a paper on Mac. Count only this attempt (只统计这次投稿), count the papers separately (分开统计), or return to automatic matching (恢复自动识别). Windows and Android offer the same choices under **同题投稿** in settings. A new or closed attempt triggers a fresh evaluation of the group.
-
-## FAQ
+## ❓ FAQ
 
 <details>
 <summary><strong>Do I need to sign in every time?</strong></summary>
 
-In Preferences, unlock saved accounts, select Keychain Auto Sign-In and Refresh at Launch for the desired platforms, then save. PaperDeck reuses your session first. If it expires while your Mac is unlocked, PaperDeck tries to sign you in. On Windows and Android, use the ⋯ menu to save an account for automatic sign-in. Complete additional verification on the official site.
+PaperDeck reuses your session first. When it expires, PaperDeck can try signing in again. Complete any CAPTCHA or additional verification on the official site.
 
-On Mac, opening the account list shows account names and masks passwords. Use the eye to reveal a password or click the mask to edit it. Enter your **PaperDeck app password** (at least four characters) to unlock password controls until Preferences closes. Account names are stored separately in a local owner-only file. Passwords remain encrypted. Keychain Auto Sign-In is preselected for new users. Existing settings are preserved. Keychain protects a separate local sign-in key. If a new build loses access, unlock and save your accounts again. Keep your app password safe.
-
-</details>
-
-<details>
-<summary><strong>Why are my conference results current but my journal data looks old?</strong></summary>
-
-Read the message for that journal source. If the portal has limited requests, wait until the retry time and refresh again. For Elsevier, check that the original tracking link still opens. PaperDeck can only display information the portal has made available to you.
+- **Mac** — In Preferences, open **查看或修改账号**, enable Keychain Auto Sign-In (钥匙串自动登录) and Refresh at Launch (启动刷新) for the relevant accounts, then save. PaperDeck can then try signing in while your Mac is unlocked. Keychain Auto Sign-In defaults to on for new users. Existing settings are preserved. If an upgrade interrupts access to the key, unlock and save your accounts again.
+- **Windows and Android** — Open **··· → 自动登录与刷新** and save the relevant platform account.
 
 </details>
 
 <details>
-<summary><strong>How often does PaperDeck refresh papers and check for updates?</strong></summary>
+<summary><strong>Why did my conferences refresh while my journal data stayed the same?</strong></summary>
 
-On Mac, background refresh runs hourly by default while the app is running and your session is unlocked. It catches up once after sleep. In Preferences, you can change refresh and automatic software updates without an app password. Viewing account names does not require unlocking.
-
-New Windows and Android installations refresh configured sources every hour. Existing intervals are preserved. Choose 15, 30, 60 or 120 minutes, or switch to manual refresh. Android refreshes in the foreground and checks for overdue work when you return.
-
-The three released clients check for software updates at launch and every 12 hours. On Mac, right-click **Check for updates** to manage automatic installation. Windows and Android expose this option in settings. Android may ask you to confirm installation.
+Check the journal platform’s timestamp and message. If it has limited requests, wait until the indicated retry time. For Elsevier, check that the original tracking link still opens. PaperDeck can only show reviews and decisions the platform has made available to you.
 
 </details>
 
 <details>
-<summary><strong>How do I move my papers to a new device?</strong></summary>
+<summary><strong>Does a resubmission count twice?</strong></summary>
 
-On Mac, click the menu bar cat and select **导出跨端投稿备份**. On Windows or Android, open **设置与备份**, paste the JSON and select **合并导入**. Back up the destination first. Matching record IDs can be overwritten.
+If a conference rejects your paper and you submit it to a journal, PaperDeck crosses out the conference entry and counts the journal submission. Rejected and withdrawn submissions remain in your history and do not count toward the total.
 
-The Mac export excludes passwords and tracking links. It contains manuscript titles, authors, scores and decisions, so transfer it privately. Connect the accounts again on the new device. Each device keeps its own records. [Encrypted sync](clients/sync-lab) is an offline experiment using fictional records.
+For pending or accepted papers with the same title, PaperDeck uses the most recent date when all dates are available. An acceptance takes priority if dates tie or are missing. A major title change can prevent a match.
+
+To correct a match, right-click the paper on Mac or open **同题投稿** in settings on Windows or Android. You can count only this submission, count papers separately or restore automatic matching.
 
 </details>
 
-## Privacy and feedback
+<details>
+<summary><strong>How often does PaperDeck refresh submissions and check for software updates?</strong></summary>
 
-Sign-in requests go to the relevant portal. For saved credentials, macOS uses your app password, Windows uses DPAPI and Android uses Android Keystore. Treat manuscript backups and Elsevier tracking links as private.
+- **Submissions** — Mac refreshes hourly by default and catches up once after sleep or screen lock. Windows and Android default to hourly on new installs. You can choose 15, 30, 60 or 120 minutes, or refresh manually. Android refreshes in the foreground and catches up when you return.
+- **Software** — All three clients check at launch and every 12 hours. Manage automatic installation in Preferences on Mac or in settings on Windows and Android. Android may ask you to confirm installation.
 
-- [Suggest a feature](https://paperdeck.pilab.work/feedback/). For a new portal, include its name and the statuses you want to see. Web3Forms receives and forwards feedback.
-- [Report a bug](https://github.com/elianafang/PaperDeck/issues). Include your OS, app version, steps to reproduce and what happened. Use fictional papers.
-- [Report a security concern](SECURITY.md). Keep passwords, verification codes, cookies, tracking links, backups and unpublished manuscripts out of public reports.
+</details>
 
-## Contributing
+<details>
+<summary><strong>How does PaperDeck protect my account and privacy?</strong></summary>
 
-Start with the [build and test guide](docs/BUILD.md). To try a website change, run these commands from the repository root, then open the [local English demo](http://127.0.0.1:8000/en/).
+Sign-in requests go to the relevant submission platform. Mac encrypts saved credentials with your PaperDeck app password. Windows uses DPAPI and Android uses Android Keystore.
 
-```sh
-python3 -B tools/prepare-web.py
-python3 -m http.server 8000 --bind 127.0.0.1 --directory site
-```
+On Mac, account names are also stored in a local file readable only by your user account. You can check names without unlocking. Passwords stay masked. Click the eye to reveal a password or click the mask to edit it. Enter your app password (at least four characters) when prompted. Closing Preferences locks the controls again.
 
-| Area | Start here |
-| --- | --- |
-| Clients | [macOS](source) · [Windows](clients/windows) · [Android](clients/android) · [iOS](clients/ios) · [WeChat](clients/wechat) |
-| Data and behavior | [Shared views and model](clients/shared) · [Automatic refresh](clients/auto) · [Test fixtures](clients/tests) |
-| Website and translations | [Interactive demo](site) · [Locale files](locales) |
+With Keychain Auto Sign-In enabled, the Mac keychain protects a separate sign-in key. Your app password stays out of the keychain. Keep manuscript backups and Elsevier tracking links private.
 
-Code and documentation use the [MIT License](LICENSE). The PaperDeck name, cat artwork, icons and promotional assets have [separate branding terms](BRANDING.md). Third-party components retain their own licenses.
+</details>
+
+<details>
+<summary><strong>How do I switch devices? Does my backup include passwords?</strong></summary>
+
+On Mac, click the menu bar cat and choose **导出跨端投稿备份**. On Windows or Android, open **设置与备份**, paste the JSON and select **合并导入**. Back up the destination first. Records with matching IDs may be overwritten.
+
+Mac exports exclude passwords and tracking links but include titles, authors, scores and decisions. Transfer the file privately and reconnect your accounts on the new device. Each device stores its own records. Encrypted sync is still an offline experiment with fictional data.
+
+</details>
+
+<details>
+<summary><strong>Can I use PaperDeck on iOS or WeChat?</strong></summary>
+
+The native iPhone and iPad app, Safari extension and Home Screen widget have a simulator build. They are not yet on the App Store. The WeChat Mini Program currently works with imported local backups. It can preview changes, merge selected papers, filter submissions and mark corresponding authors. It cannot sign in to submission platforms.
+
+</details>
+
+<details>
+<summary><strong>How can I suggest a feature or report a bug or security issue?</strong></summary>
+
+- **Feature requests** — Choose **Feedback** at the top of this page. For a new platform, include its name and the statuses you want to track. Web3Forms receives and forwards the form.
+- **Bugs** — Open a [GitHub issue](https://github.com/elianafang/PaperDeck/issues) with your OS and PaperDeck versions, steps to reproduce and actual results. Use fictional examples.
+- **Security** — Follow the [private reporting instructions](SECURITY.md). Never post passwords, verification codes, cookies, tracking links, backups or unpublished manuscripts.
+
+</details>
+
+---
+
+License MIT

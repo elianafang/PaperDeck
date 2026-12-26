@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="139" height="32" viewBox="0 0 139 32" role="img" aria-labelledby="label">
+  <title id="label">Springer Nature</title>
+  <style>
+    svg { color: #08604f; }
+    rect { fill: #e6f8f2; stroke: #98decc; }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #8ce7cb; }
+      rect { fill: #123930; stroke: #206653; }
+    }
+  </style>
+  <rect x="0.5" y="1.5" width="138" height="29" rx="14.5"/>
+  <path transform="translate(10 8)" d="M3.6 12.4C.7 5.1 7 3.3 14 2c-.7 7.8-3.5 12.2-10.4 10.4Z M2 14 10 6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="31" y="20.5" fill="currentColor" font-family="Arial, Liberation Sans, sans-serif" font-size="12.5" font-weight="bold" textLength="96" lengthAdjust="spacingAndGlyphs">Springer Nature</text>
+</svg>

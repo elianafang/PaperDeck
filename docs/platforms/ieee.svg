@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="32" viewBox="0 0 188 32" role="img" aria-labelledby="label">
+  <title id="label">IEEE Research Exchange</title>
+  <style>
+    svg { color: #125694; }
+    rect { fill: #ebf5ff; stroke: #afd5f8; }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #99d2ff; }
+      rect { fill: #152f47; stroke: #295780; }
+    }
+  </style>
+  <rect x="0.5" y="1.5" width="187" height="29" rx="14.5"/>
+  <path transform="translate(10 8)" d="M8 1.5 14.5 8 8 14.5 1.5 8Z M5.5 8h5 M8 5.5v5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="31" y="20.5" fill="currentColor" font-family="Arial, Liberation Sans, sans-serif" font-size="12.5" font-weight="bold" textLength="145" lengthAdjust="spacingAndGlyphs">IEEE Research Exchange</text>
+</svg>
