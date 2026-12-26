@@ -12,6 +12,7 @@
     "openHelp": "« Ouvrir quand même » introuvable ?"
   },
   "faq": {
+    "submissionAlerts": "Comment recevoir des notifications sur Mac ?",
     "notificationWidget": "Comment choisir les articles du Centre de notifications sur Mac ?",
     "upgrades": "Comment mettre à jour sous Windows et Android ?",
     "login": "Comment fonctionne la connexion automatique ?",
@@ -29,6 +30,7 @@
     "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?"
   },
   "faqA": {
+    "submissionAlerts": "Activez les alertes de suivi dans les préférences et autorisez les notifications dans macOS. Après une actualisation réussie, PaperDeck signale les changements de statut et de notes des articles déjà suivis. Le premier import reste silencieux. Les titres restent confidentiels.",
     "notificationWidget": "Cliquez sur la date et l’heure, puis sur Modifier les widgets. Ajoutez le widget détaillé de PaperDeck. Choisissez vos articles, classez-les et enregistrez. Le format moyen affiche les 2 premiers, le grand jusqu’à 5. La vue d’ensemble masque les titres.",
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
     "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
@@ -37,7 +39,7 @@
     "macLogin": "Dans les préférences, saisissez votre nom et vos comptes. La connexion par trousseau est activée par défaut lors de la première configuration. Activez l’actualisation au démarrage et enregistrez. Si la connexion échoue après une mise à jour, cliquez sur les astérisques, déverrouillez et enregistrez à nouveau. Terminez les vérifications sur le site officiel.",
     "privacy": "Les identifiants sont visibles dans les préférences. Cliquez sur l’œil pour voir un mot de passe ou sur les astérisques pour le modifier. Le mot de passe de l’application (4 caractères minimum) est alors demandé. Vous pouvez le modifier dans les réglages du compte.",
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
-    "ieee": "Oui. PaperDeck sélectionne All pour la publication, le statut et le rôle. Si les filtres échouent, les données précédentes sont conservées.",
+    "ieee": "Sur Mac, PaperDeck consulte My Manuscripts dans IEEE Publishing Portal. Les articles temporairement absents restent visibles avec la mention du dernier état connu dans le centre de notifications. Sous Windows et Android, PaperDeck utilise Research Exchange et tente de régler les trois filtres sur All.",
     "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
     "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",

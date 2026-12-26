@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.20/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.21/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -8,7 +8,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Conference-OpenReview-007ec6" alt="Conference OpenReview" height="20">
-  <img src="https://img.shields.io/badge/Journal-IEEE%20Research%20Exchange-0969a8" alt="Journal IEEE Research Exchange" height="20">
+  <img src="https://img.shields.io/badge/Journal-IEEE-0969a8" alt="Journal IEEE" height="20">
   <img src="https://img.shields.io/badge/Journal-Elsevier-e46b21" alt="Journal Elsevier" height="20">
   <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
   <br>
@@ -32,15 +32,15 @@
 
 ## 📦 Download and install
 
-**v1.2.20** adds Notification Center widgets on Mac. Choose which papers to show and in what order. Windows and Android carry the same version number.
+**v1.2.21** adds status and review score alerts on Mac. IEEE now syncs from Publishing Portal on Mac, and the Notification Center widget flags records missing from the latest sync. Windows and Android receive a version bump only.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -53,11 +53,18 @@
 | Platform | How to connect | What you can track |
 | --- | --- | --- |
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
-| IEEE Research Exchange | Sign in with your IEEE account. | Journals, manuscript IDs and editorial status. PaperDeck tries to set publication, submission status and author role to **All** to include coauthored papers. |
+| IEEE | Sign in with your IEEE account. | On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All. |
 | Elsevier | Copy the full **Track your submission** link from the journal email. | Each link tracks one manuscript. Add a separate link for each paper. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>How do I get submission alerts on Mac?</strong></summary>
+
+Enable submission alerts in Preferences and allow macOS notifications. After a successful refresh, PaperDeck checks existing submissions for status and review score changes. Initial imports and unchanged records stay silent. Alerts omit paper titles.
+
+</details>
 
 <details>
 <summary><strong>Do I need to sign in every time?</strong></summary>

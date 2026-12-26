@@ -328,6 +328,15 @@ checkUpdate.onclick = () => {
     el('stamp').textContent = '模拟检查 · v'+release.version+' 已是最新版';
   }, 800);
 };
+let alertTimer;
+function previewAlert(message) {
+  const alert = el('demo-alert');
+  clearTimeout(alertTimer);
+  alert.hidden = !message;
+  if (!message) return;
+  alert.querySelector('span').textContent = message;
+  alertTimer = setTimeout(() => { alert.hidden = true; }, 2800);
+}
 const updates = [
   [0, 'accepted',venues.cvpr.name+' 新录用 1 篇'],
   [9, 'pending','IEEE TMM 进入外审','Under Review'],
@@ -336,6 +345,7 @@ const updates = [
   [10,'accepted','Elsevier 新录用 1 篇','Accepted']
 ];
 el('refresh').onclick = () => {
+  previewAlert('');
   el('platform-picker').disabled = checkUpdate.disabled = el('refresh').disabled = true;
   el('stamp').textContent = '正在刷新示例投稿…';
   overview(papers.filter(enabled).filter(current));
@@ -359,10 +369,12 @@ el('refresh').onclick = () => {
     time.setUTCMinutes(time.getUTCMinutes()+1);
     syncTimes=sources.map((_,i)=>!connected.has(keys[i])?syncTimes[i]:new Date(time.getTime()+8*3600000-(2-i)*1000).toISOString().slice(0,19).replace('T',' '));
     el('stamp').textContent = message;
+    if (update) previewAlert(message);
     render();
   },850);
 };
 el('reset').onclick = () => {
+  previewAlert('');
   clearTimeout(timer);
   pinned=[]; limit=5;
   connected.clear(); keys.slice(0,2).forEach(k=>connected.add(k));

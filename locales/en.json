@@ -12,6 +12,7 @@
     "openHelp": "Can’t find “Open Anyway”?"
   },
   "faq": {
+    "submissionAlerts": "How do I get submission alerts on Mac?",
     "notificationWidget": "How do I choose papers in Notification Center?",
     "upgrades": "How do I update Windows or Android?",
     "login": "How does automatic sign-in work?",
@@ -29,6 +30,7 @@
     "hourly": "Does background refresh need my app password?"
   },
   "faqA": {
+    "submissionAlerts": "Enable submission alerts in Preferences and allow macOS notifications. After a successful refresh, PaperDeck checks existing submissions for status and review score changes. Initial imports and unchanged records stay silent. Alerts omit paper titles.",
     "notificationWidget": "Click the date and time on your Mac, choose Edit Widgets and add PaperDeck’s Details widget. Click Choose papers, select and reorder your papers, then save. Medium shows the first 2 and large shows up to 5. Use Overview for counts without titles.",
     "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
     "login": "Save your author name. Open ⋯, choose OpenReview or IEEE, set an app password and save your sign-in details. Windows and Android can sign in again when your session expires. Complete extra verification on the official site. Android refreshes in the foreground.",
@@ -37,7 +39,7 @@
     "macLogin": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If sign-in fails after an upgrade, click the masked field, unlock and save again. Complete extra verification on the official site.",
     "privacy": "Account names are visible in Preferences. Use the eye to view a password or the masked field to edit it. Both require your PaperDeck app password (at least 4 characters). To change that password, open account settings and choose Change App Password.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
-    "ieee": "Yes. PaperDeck selects All for publication, status and author role. If the filters cannot be applied, it keeps the previous records.",
+    "ieee": "On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All.",
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
     "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",

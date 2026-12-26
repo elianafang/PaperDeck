@@ -12,6 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
+    "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
     "notificationWidget": "Wie wähle ich Beiträge in der Mitteilungszentrale aus?",
     "upgrades": "Wie aktualisiere ich Windows und Android?",
     "login": "Wie funktioniert die automatische Anmeldung?",
@@ -29,6 +30,7 @@
     "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?"
   },
   "faqA": {
+    "submissionAlerts": "Aktiviere die Mitteilungen in den Einstellungen von PaperDeck und erlaube sie in macOS. Nach erfolgreicher Aktualisierung meldet PaperDeck Änderungen am Status oder an den Bewertungen vorhandener Beiträge. Beim ersten Import gibt es keine Meldung. Titel bleiben verborgen.",
     "notificationWidget": "Klicken Sie auf Datum und Uhrzeit, wählen Sie „Widgets bearbeiten“ und fügen Sie die Detailansicht von PaperDeck hinzu. Wählen Sie Beiträge aus, ordnen Sie sie und speichern Sie die Auswahl. Das mittlere Widget zeigt die ersten 2, das große bis zu 5. Die Übersicht blendet Titel aus.",
     "upgrades": "Bei 1.0.0 die ZIP unter Windows in einen neuen Ordner entpacken oder unter Android die neue APK darüber installieren. 1.2.8 prüft beim Start und alle 12 Stunden. Automatische Installation ist voreingestellt. Android prüft auch bei Rückkehr und fragt ggf. nach.",
     "login": "Speichern Sie Ihren Namen. Wählen Sie unter ⋯ OpenReview oder IEEE, legen Sie ein App-Passwort fest und speichern Sie die Zugangsdaten. Windows und Android können Sie nach Sitzungsende erneut anmelden. Bestätigen Sie zusätzliche Prüfungen auf der offiziellen Website. Android aktualisiert im Vordergrund.",
@@ -37,7 +39,7 @@
     "macLogin": "Geben Sie in den Einstellungen Autorennamen und Konten ein. Bei neuen Konten ist die Anmeldung per Schlüsselbund voreingestellt. Aktivieren Sie die Aktualisierung beim Start und speichern Sie. Falls die Anmeldung nach einem Update fehlschlägt, klicken Sie auf die Sternchen, entsperren und speichern Sie erneut. Zusätzliche Prüfungen erfolgen auf der offiziellen Website.",
     "privacy": "Kontonamen sind in den Einstellungen sichtbar. Für die Passwortanzeige über das Auge und die Bearbeitung über die Sternchen ist das App-Passwort mit mindestens 4 Zeichen erforderlich. Sie können es in den Kontoeinstellungen ändern.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
-    "ieee": "Ja. Die Filter für Publikation, Status und Autorenrolle werden auf All gesetzt. Bei Fehlern bleiben die bisherigen Einträge erhalten.",
+    "ieee": "Auf dem Mac liest PaperDeck „My Manuscripts“ im IEEE Publishing Portal. Bei fehlenden Einträgen kennzeichnet das Widget in der Mitteilungszentrale den letzten bekannten Stand. Windows und Android nutzen weiterhin Research Exchange und setzen die drei Filter nach Möglichkeit auf „All“.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
     "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",

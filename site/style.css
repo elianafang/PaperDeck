@@ -549,3 +549,9 @@ html .scene .demo #body-arr .score{display:grid;grid-template-columns:44fr 56fr;
 #nc-cancel{margin-left:auto}
 #nc-save{background:#ff9abe;color:#21121b;padding:7px 14px;border-radius:8px}
 @media(max-width:470px){.demo-switch button{font-size:11px;padding-inline:9px}.scene:has(.demo-switch){min-height:530px}.nc-actions{padding-inline:10px}}
+
+/* A simulated alert inside the demo. No browser notification permission. */
+.scene{position:relative}
+#demo-alert{position:absolute;z-index:6;right:14px;bottom:16px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:11px 16px;border:1px solid #ffb5cf52;border-radius:16px;background:#251c24f7;color:#fff;box-shadow:0 8px 24px #10061070;font-size:13px;line-height:1.4;text-align:left;pointer-events:none}
+#demo-alert span{display:block;color:#ffd2e3;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){#demo-alert{animation:pd-alert-in .24s ease-out}@keyframes pd-alert-in{from{opacity:0;transform:translateY(8px)}}}

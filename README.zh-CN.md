@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.20/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.21/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -8,7 +8,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/%E4%BC%9A%E8%AE%AE-OpenReview-007ec6" alt="会议 OpenReview" height="20">
-  <img src="https://img.shields.io/badge/%E6%9C%9F%E5%88%8A-IEEE%20Research%20Exchange-0969a8" alt="期刊 IEEE Research Exchange" height="20">
+  <img src="https://img.shields.io/badge/%E6%9C%9F%E5%88%8A-IEEE-0969a8" alt="期刊 IEEE" height="20">
   <img src="https://img.shields.io/badge/%E6%9C%9F%E5%88%8A-Elsevier-e46b21" alt="期刊 Elsevier" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Springer%20Nature-00867e" alt="试用 Springer Nature" height="20">
   <br>
@@ -32,15 +32,15 @@
 
 ## 📦 下载安装
 
-**v1.2.20**　Mac 新增通知中心小组件，可自选稿件并排序。Windows 和 Android 同步版本号。
+**v1.2.21**　Mac 版新增投稿状态和评分变化通知，IEEE 改用 Publishing Portal。通知中心小组件会标记暂未同步的历史记录。Windows 和 Android 同步版本号。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/PaperDeck-1.2.20-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/PaperDeck-1.2.21-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.20/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.21/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -53,11 +53,18 @@
 | 平台 | 连接方式 | 可查看的信息 |
 | --- | --- | --- |
 | OpenReview | 登录作者账号 | 已支持的会议与轮次、稿号、评审分数和决定 |
-| IEEE Research Exchange | 登录 IEEE 账号 | 期刊、稿号和编辑状态。刷新时尝试将三项筛选都设为 **All**，以便显示合著稿件。 |
+| IEEE | 登录 IEEE 账号 | Mac 版从 IEEE Publishing Portal 的 My Manuscripts 读取账号可见的稿件。官网暂未返回的稿件会保留，通知中心明细会标出「上次记录」。Windows 和 Android 继续使用 Research Exchange，并尝试将三个筛选项设为 All。 |
 | Elsevier | 从期刊邮件复制完整的 **Track your submission** 链接 | 一条链接跟踪一篇稿件，其他稿件需分别添加。 |
 | Springer Nature（试用） | 登录后读取 **Your research → Submitted** | 投稿人或通讯作者可见的标题、期刊、状态，以及页面提供的稿号和日期。目前仅用模拟数据验证。 |
 
 ## ❓ 常见问题
+
+<details>
+<summary><strong>如何接收投稿状态通知？</strong></summary>
+
+在 Mac 的「首选项」中勾选「投稿状态变化时发送桌面通知」，并允许系统通知。PaperDeck 运行时，每次刷新成功后会比较已有稿件的状态和评分。首次导入和重复刷新不会提醒，通知不显示论文标题。
+
+</details>
 
 <details>
 <summary><strong>每次刷新都要登录吗？</strong></summary>

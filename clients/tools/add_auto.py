@@ -15,7 +15,7 @@ def phone_assets(root,ui,target):
 
 def add(root,ui,out,system):
     auto=root/'auto'
-    version=os.environ.get('PD_VERSION','1.2.20')
+    version=os.environ.get('PD_VERSION','1.2.21')
     page=ui/'index.html'
     page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script></head>'))
     app=ui/'deck.js'
