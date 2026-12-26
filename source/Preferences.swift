@@ -140,12 +140,14 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard let p=current else {return false}
         return editingSecrets || p.dirty || p.panel.attachedSheet != nil
     }
+    private let alerts=NSButton(checkboxWithTitle:"投稿状态变化时发送桌面通知",target:nil,action:nil)
+    private let initialAlerts=SubmissionAlerts.enabled
     private let hourly=NSButton(checkboxWithTitle:"每小时后台刷新投稿",target:nil,action:nil)
     private let install=NSButton(checkboxWithTitle:"自动安装软件更新",target:nil,action:nil)
     private let initialHourly=SubmissionClock.enabled(UserDefaults.standard)
     private let initialInstall=(UserDefaults.standard.object(forKey:"installUpdates") as? Bool) ?? true
     private var automationChanged:Bool {
-        (hourly.state == .on) != initialHourly || (install.state == .on) != initialInstall
+        (alerts.state == .on) != initialAlerts || (hourly.state == .on) != initialHourly || (install.state == .on) != initialInstall
     }
     private var initiallyRemembered=true
     private var saving=false
@@ -372,7 +374,13 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         area.frame.size.height += 37
         // Keep general settings above the credential editor in both layouts.
         for sub in area.subviews { sub.frame.origin.y -= 294 }
-        area.frame=NSRect(x:20,y:465,width:408,height:184)
+        area.frame=NSRect(x:20,y:465,width:408,height:213)
+        alerts.frame=NSRect(x:0,y:179,width:405,height:26)
+        alerts.state=initialAlerts ? .on : .off
+        alerts.toolTip="刷新后提醒审稿状态和评分变化。首次导入、重复刷新和未返回的记录不会触发通知。"
+        alerts.target=self
+        alerts.action=#selector(mark)
+        area.addSubview(alerts)
         hourly.state=initialHourly ? .on : .off
         install.state=initialInstall ? .on : .off
         hourly.toolTip="PaperDeck 运行期间按小时刷新。睡眠或锁屏后，在可用时补一次。"
@@ -649,6 +657,10 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         } catch { NSAlert(error:error).runModal() }
     }
     private func saved(_ edits:[AccountSecret?],automatic:[Bool],profileOnly:Bool=false,deviceOK:Bool=true) {
+        if (alerts.state == .on) != initialAlerts {
+            UserDefaults.standard.set(alerts.state == .on,forKey:SubmissionAlerts.key)
+            if alerts.state == .on { SubmissionAlerts.shared.requestAccess(onSave:true) }
+        }
         if (hourly.state == .on) != initialHourly {
             UserDefaults.standard.set(hourly.state == .on,forKey:SubmissionClock.preference)
         }

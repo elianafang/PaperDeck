@@ -184,6 +184,11 @@ final class ElsevierStore: NSObject, ObservableObject {
                             next.append(ElsevierEntry(trackingURL: url, paper: paper, updatedAt: Date()))
                         }
                         try save(next)
+                        if let previous=current.paper, previous.seriesID==paper.seriesID,
+                           next.contains(where:{$0.trackingURL==url}) {
+                            SubmissionAlerts.shared.report("Elsevier",before:[.init(number:previous.number,status:previous.status)],
+                                after:[.init(number:paper.number,status:paper.status)])
+                        }
                         completed += 1
                     } catch {
                         let message = error.localizedDescription

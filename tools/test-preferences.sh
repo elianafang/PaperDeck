@@ -15,6 +15,8 @@ s=s[:s.index("        let id = Bundle.main")]+'''        return URL(fileURLWithP
 s=(Path("Preferences.swift").read_text()+"\n"+Path("Correspondence.swift").read_text()).replace("UserDefaults.standard", 'UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!').replace('NSApp.activate(ignoringOtherApps:true)','').replace('panel.makeKeyAndOrderFront(nil)\n    }','panel.alphaValue=0;panel.makeKeyAndOrderFront(nil)\n    }')
 main=Path('main.swift').read_text()
 profile=main[main.index("enum AuthorRole:"):main.index("// Previous snapshots")].replace("UserDefaults.standard", 'UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!')
+# Scope the notification toggle to the same test domain. Never prompt the tester.
+s=s.replace("SubmissionAlerts.enabled","UserDefaults(suiteName:\"PaperDeckFixtures.\"+AccountVault.location.deletingLastPathComponent().lastPathComponent)!.bool(forKey:SubmissionAlerts.key)").replace("SubmissionAlerts.shared.requestAccess(onSave:true)",'print("PASS simulated notification request")')
 (d/'prefs.swift').write_text(s+"\n"+profile)
 PY
 swiftc -module-cache-path "$d/modules" -D LOCAL_WIDGET ConferenceSchedule.swift SubmissionRefresh.swift PortalLogin.swift MacAutoLogin.swift Editing.swift "$d"/{offline,prefs}.swift ../tools/verify-preferences.swift -o "$d/uitest"

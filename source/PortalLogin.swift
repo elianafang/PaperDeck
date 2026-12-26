@@ -12,7 +12,8 @@ enum Portal: String, Sendable {
         }
         if self == .openReview { return host == "openreview.net" }
         return host == "ieee.org" || host.hasSuffix(".ieee.org") ||
-            ["auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
+            // Publishing Portal redirects through this SSO broker. passwordPage remains IEEE-only.
+            ["usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
     }
     func passwordPage(_ url:URL) -> Bool {
         guard permits(url) else { return false }

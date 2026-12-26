@@ -4,12 +4,14 @@ import WebKit
 
 struct IEEEManuscript: Codable, TrackedSubmission {
     var byline: AuthorByline? = nil
-    let number, title, status, publication: String
+    let number, title, status: String
+    var publication: String
     let overview: URL?
     var authorRoles: [AuthorRole]? = nil
     var correspondingFromRule: Bool? = nil
     var submittedAt: Double? = nil  // Unix seconds, when supplied by the portal
 
+    var retained: Bool? = nil
     var springer: Bool? = nil
     var source: String { springer == true ? "Springer Nature" : "IEEE" }
     var originalNumber: String? = nil
@@ -25,18 +27,13 @@ struct IEEEManuscript: Codable, TrackedSubmission {
         let value = status.lowercased()
         if value.hasPrefix("withdrawn") { return .withdrawn }
         if value.hasPrefix("desk reject") { return .deskRejected }
-        if springer == true && (value.hasPrefix("declined") || value.hasPrefix("not accepted")) { return .rejected }
+        if value.hasPrefix("declined") || value.hasPrefix("not accepted") { return .rejected }
         if value.hasPrefix("reject") { return .rejected }
-        if springer == true && value.hasPrefix("in production") { return .accepted }
+        if value.hasPrefix("in production") { return .accepted }
         if value.hasPrefix("accept") || value.hasPrefix("published") { return .accepted }
         if value.hasPrefix("draft") || value.hasPrefix("replaced") { return nil }
         return .pending
     }
-}
-
-private struct IEEEAuthor: Decodable {
-    let name: String
-    let corresponding: Bool
 }
 
 struct IEEESnapshot: Codable {
@@ -46,7 +43,7 @@ struct IEEESnapshot: Codable {
 
 @MainActor
 final class IEEEStore: NSObject, ObservableObject {
-    static let dashboard = URL(string: "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
+    static let dashboard = URL(string: "https://publishingportal.ieee.org/app/dashboard")!
 
     @Published private(set) var snapshot: IEEESnapshot?
     @Published private(set) var refreshing = false
@@ -63,9 +60,6 @@ final class IEEEStore: NSObject, ObservableObject {
     }
     private lazy var browser = login.makeBrowser()
     private let navigation = SubmissionNavigation()
-    // Keep the dashboard available while reading individual author lists.
-    private lazy var authorBrowser = login.makeBrowser()
-    private let authorNavigation = SubmissionNavigation()
     private var task: Task<Void, Never>?
 
     init(portal: Portal = .ieee) {
@@ -81,11 +75,8 @@ final class IEEEStore: NSObject, ObservableObject {
             self.status = .retryReady
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
-        authorNavigation.onLimit = navigation.onLimit
         navigation.allowedMainURL = portal.permits
-        authorNavigation.allowedMainURL = portal.permits
         browser.navigationDelegate = navigation
-        if !isSpringer { authorBrowser.navigationDelegate = authorNavigation }
     }
 
 
@@ -95,22 +86,18 @@ final class IEEEStore: NSObject, ObservableObject {
         refreshing = true
         status = .running("正在清理旧会话…")
         Task {
-            await login.clear(isSpringer ? [browser] : [browser,authorBrowser])
+            await login.clear([browser])
             connecting = false
-            if isSpringer {
-                if snapshot != nil {
+            if snapshot != nil {
                     do {
-                        let archive=cache.deletingLastPathComponent().appendingPathComponent("springer-"+UUID().uuidString+".json")
+                        let archive=cache.deletingLastPathComponent().appendingPathComponent((isSpringer ? "springer-" : "ieee-")+UUID().uuidString+".json")
                         try FileManager.default.moveItem(at:cache,to:archive)
                         snapshot=nil
                     }
                     catch { refreshing=false; status = .failed("请检查原账号缓存"); return }
-                }
             }
             browser = login.makeBrowser()
             browser.navigationDelegate = navigation
-            if !isSpringer { authorBrowser = login.makeBrowser() }
-            if !isSpringer { authorBrowser.navigationDelegate = authorNavigation }
             refreshing = false
             status = login.limited ? .failed(login.limitMessage) : .idle
             if refreshAfter { refresh() }
@@ -160,7 +147,7 @@ final class IEEEStore: NSObject, ObservableObject {
                     try await refreshSpringer()
                     return
                 }
-                guard let scriptURL = Bundle.main.url(forResource: "IEEEPortal", withExtension: "js") else {
+                guard let scriptURL = Bundle.main.url(forResource: "IEEEPublishing", withExtension: "js") else {
                     throw SubmissionReadError("找不到 IEEE 投稿读取脚本")
                 }
                 let script = try String(contentsOf: scriptURL, encoding: .utf8)
@@ -177,65 +164,33 @@ final class IEEEStore: NSObject, ObservableObject {
                         navigation.load(Self.dashboard, in: browser)
                     }
                     rows = try await readPage(Self.dashboard, script: script, in: browser, navigation: navigation,
-                                              seconds: 65, timeoutMessage: "未读到 IEEE 投稿列表，请点 ↗ 查看")
+                                              seconds: 90, timeoutMessage: "未读到 Publishing Portal 作者列表，已保留本机记录，请点 ↗ 查看")
                 }
-                if let known = snapshot?.manuscripts, !known.isEmpty,
-                   Set(known.map(\.number)).isDisjoint(with: rows.map(\.number)),
-                   Set(known.compactMap(\.boardID)).isDisjoint(with: rows.compactMap(\.boardID)) {
-                    throw SubmissionReadError("IEEE 账号未返回原有稿件，已保留历史记录，请确认登录账号")
-                }
+                let merged = try Self.mergedPublishingRows(rows, previous:snapshot?.manuscripts ?? [])
+                try Task.checkCancellation()
+                try save(IEEESnapshot(date:Date(),manuscripts:merged))
+                UserDefaults.standard.removeObject(forKey:"IEEE.lastReadError")
                 login.signedIn()
-                let cached = snapshot?.manuscripts ?? []
-                let previousByNumber = Dictionary(cached.map { ($0.number, $0) },
-                                                  uniquingKeysWith: { first, _ in first })
-                let previousByBoard = Dictionary(cached.compactMap { paper in
-                    paper.boardID.map { ($0, paper) }
-                }, uniquingKeysWith: { first, _ in first })
-                for index in rows.indices {
-                    let previous = previousByNumber[rows[index].number] ?? rows[index].boardID.flatMap { previousByBoard[$0] }
-                    if let previous, previous.number.hasPrefix("pending:") || previous.originalNumber != nil {
-                        rows[index].originalNumber = previous.originalNumber ?? previous.number
-                    }
-                    if rows[index].submittedAt == nil { rows[index].submittedAt = previous?.submittedAt }
-                    rows[index].byline = previous?.byline
-                    rows[index].authorRoles = previous?.authorRoles
-                    rows[index].correspondingFromRule = previous?.correspondingFromRule
-                }
-                try Task.checkCancellation()
-                // Publish the newly read submission list before checking each author's identity.
-                try save(IEEESnapshot(date: Date(), manuscripts: rows))
-                var unavailableAuthors = 0
-                for index in rows.indices {
-                    try Task.checkCancellation()
-                    status = .running("正在核对 IEEE 作者身份 \(index + 1)/\(rows.count)…")
-                    let row = rows[index]
-                    let needsByline = !AuthorRole.secondAuthors.isEmpty && row.byline == nil &&
-                        (row.category == .pending || row.category == .accepted) && row.overview != nil
-                    if !needsByline && row.authorRoles != nil && row.overview == previousByNumber[row.number]?.overview &&
-                        previousByNumber[row.number]?.status == row.status { continue }
-                    try login.checkLimit()
-                    let byline = await readByline(for: row.overview, script: script)
-                    try login.checkLimit()
-                    if byline == nil { unavailableAuthors += 1 }
-                    if let byline {
-                        rows[index].byline = byline
-                        rows[index].reassign()
-                    }
-                }
-                try Task.checkCancellation()
-                // Preferences can change while the individual pages are loading.
-                for index in rows.indices { rows[index].reassign() }
-                try save(IEEESnapshot(date: Date(), manuscripts: rows))
-                if unavailableAuthors > 0 {
-                    status = .partial("投稿列表已更新 · \(unavailableAuthors) 篇作者身份未能重新核对")
+                let kept = merged.filter { $0.retained == true }.count
+                if kept > 0 {
+                    status = .partial("官网 \(merged.count-kept) 条 · 保留 \(kept) 条待核对")
                 } else {
-                    status = .succeeded(login.attempted ? "自动登录成功" : "已复用登录")
+                    status = .succeeded("Publishing Portal · \(merged.count) 条")
                 }
             } catch {
+                if !isSpringer && CommandLine.arguments.contains("--refresh-ieee") {
+                    // No URLs, submission data or identifiers in diagnostics.
+                    let reason=error.localizedDescription
+                    let result = reason.contains("解锁") ? "locked-or-unavailable" :
+                        reason.contains("跳转站点") ? "redirect" :
+                        reason.contains("作者列表") ? "list" :
+                        reason.contains("验证") ? "verification" :
+                        reason.contains("核对账号") ? "mismatch" : "connection"
+                    UserDefaults.standard.set(result,forKey:"IEEE.lastReadError")
+                }
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
-                if !quiet && login.enabled && login.paused && login.needsAttention && !login.visible && !Task.isCancelled &&
-                    browser.url.map(isLoginPage) == true { login.show(browser) }
+                if !quiet && !login.visible && !Task.isCancelled && browser.url != nil { login.show(browser) }
             }
         }
     }
@@ -326,25 +281,48 @@ final class IEEEStore: NSObject, ObservableObject {
         } catch {
             throw SubmissionReadError("写入本机投稿记录失败 · " + error.localizedDescription)
         }
+        let previous = snapshot?.manuscripts ?? []
         snapshot = latest
+        func changes(_ entries:[IEEEManuscript]) -> [SubmissionChange] {
+            entries.map { .init(number:$0.originalNumber ?? $0.number,status:$0.status) }
+        }
+        SubmissionAlerts.shared.report(login.portal.rawValue,before:changes(previous),after:changes(latest.manuscripts))
     }
 
-    private func readByline(for url: URL?, script: String) async -> AuthorByline? {
-        guard let url, url.scheme == "https", url.host == Self.dashboard.host,
-              url.path.hasPrefix("/submission/submissionBoard/"), url.path.hasSuffix("/finalReview") else {
-            return nil
+    // A dashboard omission cannot establish a withdrawal or a rejection.
+    nonisolated static func mergedPublishingRows(_ current:[IEEEManuscript], previous:[IEEEManuscript]) throws -> [IEEEManuscript] {
+        func key(_ id:String) -> String { id.trimmingCharacters(in:.whitespacesAndNewlines).uppercased() }
+        guard !current.isEmpty else { throw SubmissionReadError("IEEE 未返回稿件，已保留原记录") }
+        let prior=Dictionary(grouping:previous,by:{key($0.number)})
+        var seen=Set<String>()
+        var result=[IEEEManuscript]()
+        for var row in current {
+            let id=key(row.number)
+            guard !id.isEmpty, !row.title.isEmpty, !row.status.isEmpty, row.springer != true,
+                  seen.insert(id).inserted else { throw SubmissionReadError("IEEE 稿号不完整或重复，已保留原记录") }
+            if let old=prior[id]?.first {
+                row.originalNumber=old.originalNumber ?? (row.number==old.number ? nil : old.number)
+                row.submittedAt=row.submittedAt ?? old.submittedAt
+                if row.publication.isEmpty { row.publication=old.publication }
+                if row.byline == nil {
+                    row.byline=old.byline
+                    row.authorRoles=old.authorRoles
+                    row.correspondingFromRule=old.correspondingFromRule
+                }
+            }
+            row.retained=nil
+            row.reassign()
+            result.append(row)
         }
-        let authors: [IEEEAuthor]
-        do {
-            authorNavigation.load(url, in: authorBrowser)
-            guard let values: [IEEEAuthor] = try? await readPage(
-                url, script: script, in: authorBrowser, navigation: authorNavigation,
-                seconds: 9, timeoutMessage: "未读到稿件作者列表"
-            ) else { return nil }
-            authors = values
+        if !previous.isEmpty && seen.isDisjoint(with:prior.keys) {
+            throw SubmissionReadError("IEEE 未匹配原稿号，请核对账号，已保留原记录")
         }
-        guard !authors.isEmpty else { return nil }
-        return AuthorByline(names:authors.map(\.name), corresponding:authors.filter(\.corresponding).map(\.name), complete:true)
+        for var old in previous where !seen.contains(key(old.number)) {
+            old.retained=true
+            result.append(old)
+        }
+        guard Set(result.map(\.attemptID)).count == result.count else {throw SubmissionReadError("IEEE 稿号冲突，已保留原记录")}
+        return result.sorted { ($0.submittedAt ?? 0) > ($1.submittedAt ?? 0) }
     }
 
     private func isLoginPage(_ url: URL) -> Bool {
@@ -353,10 +331,6 @@ final class IEEEStore: NSObject, ObservableObject {
             ((url.host == "www.ieee.org" || url.host == "ieee.org") && url.path.hasPrefix("/profile/"))
     }
 
-    private func isLoginRedirect(_ url: URL) -> Bool {
-        ["ieee-rex.scienceconnect.io", "scienceconnect.io"].contains(url.host)
-            && url.path.hasPrefix("/proxy/api/")
-    }
 
     private func readPage<T: Decodable>(_ url: URL, script: String, in browser: WKWebView,
                                         navigation: SubmissionNavigation, seconds: Int,
@@ -366,13 +340,13 @@ final class IEEEStore: NSObject, ObservableObject {
         var enteredLogin = false
         var waitingForResult = false
         var returnedFromLogin = false
-        var filterSince: TimeInterval?
+        var openedLogin = false
         while ProcessInfo.processInfo.systemUptime < deadline {
             try Task.checkCancellation()
             try login.checkLimit()
             if let failure = navigation.failure { throw failure }
             if let current = browser.url, current.scheme == "https" {
-                if readingDashboard, !enteredLogin, isLoginPage(current) || isLoginRedirect(current) {
+                if readingDashboard, !enteredLogin, isLoginPage(current) {
                     enteredLogin = true
                     deadline = max(deadline, ProcessInfo.processInfo.systemUptime + 65)
                     status = .running("正在跳转 IEEE 登录…")
@@ -381,7 +355,7 @@ final class IEEEStore: NSObject, ObservableObject {
                     try await Task.sleep(nanoseconds: 400_000_000)
                     continue
                 }
-                if isLoginPage(current) || (login.attempted && isLoginRedirect(current)) {
+                if isLoginPage(current) {
                     guard readingDashboard else { throw SubmissionReadError("IEEE 作者页需要验证") }
                     if login.visible && !login.canSignIn && !login.attempted { throw SubmissionReadError("请在 IEEE 窗口完成验证，再刷新") }
                     try await login.advance(browser)
@@ -390,26 +364,32 @@ final class IEEEStore: NSObject, ObservableObject {
                         deadline = max(deadline, ProcessInfo.processInfo.systemUptime + 75)
                         status = .running("正在等待 IEEE 验证自动登录…")
                     }
-                } else if current.host == Self.dashboard.host, current.path == url.path {
+                } else if current.host == Self.dashboard.host, login.portal.permits(current) {
+                    if current.path == "/app/home" && !openedLogin && !login.attempted {
+                        let signIn = "return !!document.querySelector('a[href=\"/app/login\"]')"
+                        if (try? await browser.callAsyncJavaScript(signIn,arguments:[:],in:nil,contentWorld:.defaultClient)) as? Bool == true, browser.url==current {
+                            openedLogin=true
+                            navigation.load(URL(string:"https://publishingportal.ieee.org/app/login")!,in:browser)
+                        }
+                    }
+                    guard current.path.trimmingCharacters(in:CharacterSet(charactersIn:"/"))=="app/dashboard" else {
+                        try await Task.sleep(nanoseconds:400_000_000)
+                        continue
+                    }
                     if readingDashboard, enteredLogin, !returnedFromLogin {
                         returnedFromLogin = true
                         deadline = ProcessInfo.processInfo.systemUptime + 45
                         status = .running("已返回 IEEE 投稿后台，正在读取列表…")
                     }
-                    if let json = try? await browser.callAsyncJavaScript("return " + script, arguments: [:], in: nil, contentWorld: .defaultClient) as? String, !json.isEmpty {
+                    if let json = try? await browser.callAsyncJavaScript("return " + script, arguments: [:], in: nil, contentWorld: .defaultClient) as? String, !json.isEmpty, browser.url==current, !browser.isLoading {
                         if json == "rate-limited" {
                             login.limit()
                             throw SubmissionReadError(login.limitMessage)
                         }
-                        if json.hasPrefix("filtered:") {
-                            let field = String(json.dropFirst("filtered:".count))
-                            let now = ProcessInfo.processInfo.systemUptime
-                            if filterSince == nil { filterSince = now }
-                            if now - (filterSince ?? now) >= 18 {
-                                throw SubmissionReadError("IEEE " + field + "未能切换到全部，已保留旧记录")
-                            }
-                            status = .running("正在将 IEEE " + field + "切换到全部…")
-                            try await Task.sleep(nanoseconds: 400_000_000)
+                        if json=="incomplete" { throw SubmissionReadError("IEEE 作者列表加载不完整，已保留原记录") }
+                        if json=="loading-pages" {
+                            status = .running("正在汇总 IEEE 作者投稿…")
+                            try await Task.sleep(nanoseconds:500_000_000)
                             continue
                         }
                         do {
@@ -422,7 +402,7 @@ final class IEEEStore: NSObject, ObservableObject {
             }
             try await Task.sleep(nanoseconds: 400_000_000)
         }
-        if let current = browser.url, isLoginPage(current) || isLoginRedirect(current) {
+        if let current = browser.url, isLoginPage(current) || current.host=="usermanagement.chronoshub.tech" || current.path=="/app/login" {
             throw SubmissionReadError("等待 IEEE 登录超时")
         }
         throw SubmissionReadError(timeoutMessage)

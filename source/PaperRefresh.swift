@@ -147,6 +147,13 @@ final class PaperStore: NSObject, ObservableObject {
                             venues.append(updated)
                         }
                         try save(venues: venues)
+                        func changes(_ v:Venue) -> [SubmissionChange] {
+                            (v.papers ?? []).map { paper in
+                                SubmissionChange(number:paper.number,status:paper.status.label,
+                                    scores:[paper.averageRating ?? "",(paper.overallAssessments ?? []).sorted().joined(separator:",")])
+                            }
+                        }
+                        SubmissionAlerts.shared.report(updated.displayName,before:changes(venue),after:changes(updated))
                         completed += 1
                     } catch is CancellationError {
                         throw CancellationError()

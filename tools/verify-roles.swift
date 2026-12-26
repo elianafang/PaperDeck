@@ -3,6 +3,29 @@ import Foundation
 func verifyRoles() {
     #if !LOCAL_WIDGET
     do {
+        let broker=URL(string:"https://usermanagement.chronoshub.tech/")!
+        precondition(Portal.ieee.permits(broker) && !Portal.ieee.passwordPage(broker))
+        precondition(!Portal.ieee.permits(URL(string:"https://other.chronoshub.tech/")!))
+        precondition(!Portal.ieee.permits(URL(string:"http://usermanagement.chronoshub.tech/")!))
+        let before=(1...28).map { IEEEManuscript(number:"ABC-000"+String($0),title:"Paper "+String($0),status:"Under Review",publication:"Journal",overview:nil) }
+        let subset=Array(before.prefix(6))
+        let merged=try! IEEEStore.mergedPublishingRows(subset,previous:before)
+        precondition(merged.count==28 && merged.filter{$0.retained==true}.count==22)
+        precondition((try! IEEEStore.mergedPublishingRows(before,previous:merged)).allSatisfy{$0.retained != true})
+        precondition((try? IEEEStore.mergedPublishingRows([],previous:before))==nil)
+        precondition((try? IEEEStore.mergedPublishingRows([before.last!],previous:subset))==nil)
+        precondition((try? IEEEStore.mergedPublishingRows(subset+subset,previous:before))==nil)
+        let a=SubmissionChange(number:"123",status:"Under Review")
+        let b=SubmissionChange(number:"123",status:"Accepted")
+        let c=SubmissionChange(number:"123",status:"Under Review",scores:["4/5"])
+        precondition(SubmissionChange.differences([], [a]).isEmpty)
+        precondition(SubmissionChange.differences([a], []).isEmpty)
+        precondition(SubmissionChange.differences([a], [a]).isEmpty)
+        precondition(SubmissionChange.differences([a], [b,b]).count==1)
+        precondition(SubmissionChange.differences([a], [c]).count==1)
+        print("PASS 28→6→28, account mismatch, duplicate IDs and notification changes")
+    }
+    do {
         let conference = Venue(name:"TheWebConf 2027",detail:"",console:"ACM.org/TheWebConf/2027/Conference_Long_Papers/Authors",pending:3,withdrawn:0,rejected:1,papers:[
             Paper(number:"1",title:"Review pending",status:.pending,reviews:nil,averageRating:nil,submittedAt:500000),
             Paper(number:"2",title:"Scored",status:.pending,reviews:2,averageRating:"7.50",authorRoles:[.second],submittedAt:300000),
@@ -17,6 +40,14 @@ func verifyRoles() {
         let idx = SubmissionIndex(venues:[conference,arr],ieee:journals,elsevier:[tracked])
         let papers = WidgetPapers(idx,venues:[conference,arr],journals:journals,trackers:[tracked])
         let preview = papers.preview()
+        var old = journals[0]
+        old.retained=true
+        let pick=WidgetSelection([old.attemptID])
+        let cachedPick=WidgetPapers(idx,venues:[],journals:[old],trackers:[]).preview(selection:pick)
+        precondition(cachedPick.rows.count == 1 && cachedPick.rows[0].retained == true)
+        let fresh=papers.preview(selection:pick)
+        precondition(fresh.rows.count == 1 && fresh.rows[0].number == old.number && fresh.rows[0].retained == nil)
+        print("PASS selected Publishing Portal paper retained and restored in sidebar")
         precondition(papers.all.count == idx.totals.total && papers.all.count == 6)
         precondition(preview.rows.count == 5 && preview.rows[0].rating=="7.50/10" && preview.rows[1].venue=="TMM")
         precondition(preview.rows[2].rating=="3.33/5" && preview.rows[2].assessment=="4/5")

@@ -54,7 +54,8 @@ struct WidgetPapers {
                           conference: false, rating: nil, assessment: nil,
                           source: paper.source, submitted: stamp(paper.submittedAt),
                           roles: index.resolved(paper.attemptID,paper.authorRoles).map(\.rawValue),
-                          sourceCount: paper.springer == true ? index.springerTotals.total : index.ieeeTotals.total)
+                          sourceCount: paper.springer == true ? index.springerTotals.total : index.ieeeTotals.total,
+                          retained: paper.retained)
             papers.append((Item(id: paper.attemptID, row: row), paper.submittedAt ?? 0))
         }
         for paper in trackers where !index.excluded(paper.attemptID) {

@@ -37,7 +37,7 @@ cat > "$widget/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 codesign --force --options runtime --entitlements Widget/Widget.entitlements --sign "${PAPERDECK_IDENTITY:--}" "$widget"
-cp OpenReviewPortal.js IEEEPortal.js SpringerPortal.js ElsevierPortal.js "$res/"
+cp OpenReviewPortal.js IEEEPublishing.js SpringerPortal.js ElsevierPortal.js "$res/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

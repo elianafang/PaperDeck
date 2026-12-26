@@ -568,6 +568,9 @@ private struct JournalSection: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     AuthoredTitle(title: paper.title, roles: index.resolved(paper.attemptID,paper.authorRoles))
                                     JournalReference(publication: paper.publication, number: paper.displayNumber, compact: compact)
+                                    if paper.retained == true {
+                                        Text("官网本次未返回 · 上次记录").font(.caption2).foregroundStyle(.orange)
+                                    }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                                 Text(paper.status).fontWeight(.semibold)
                                     .foregroundStyle(SubmissionTableStyle.status(paper.category)).multilineTextAlignment(.trailing)

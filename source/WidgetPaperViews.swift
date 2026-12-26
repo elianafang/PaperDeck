@@ -72,7 +72,7 @@ struct PaperDetailRow: View {
     let row: WidgetSnapshot.Row
     var compact = false
     var inlineVenue = false
-    private var stateColor: Color { row.accepted ? PaperInk.mint : PaperInk.amber }
+    private var stateColor: Color { row.retained == true ? PaperInk.muted : (row.accepted ? PaperInk.mint : PaperInk.amber) }
     private var metadata: String {
         let number = row.conference && row.number.hasPrefix("#") ? String(row.number.dropFirst()) : row.number
         return [inlineVenue ? row.venue : nil, number, row.submitted].compactMap { $0 }
@@ -85,7 +85,7 @@ struct PaperDetailRow: View {
                 Text(verbatim: metadata).font(.system(size: compact ? 10 : 11, weight: .medium))
                     .foregroundStyle(PaperInk.muted).lineLimit(1).minimumScaleFactor(0.86)
                 Spacer(minLength: 0)
-                Text(row.accepted ? "录用" : "待定")
+                Text(row.retained == true ? "上次记录" : (row.accepted ? "录用" : "待定"))
                     .font(.system(size: compact ? 10 : 11, weight: .semibold))
                     .foregroundStyle(stateColor).padding(.horizontal, 6).padding(.vertical, compact ? 1 : 2)
                     .background(stateColor.opacity(0.115), in: RoundedRectangle(cornerRadius: 5)).fixedSize()

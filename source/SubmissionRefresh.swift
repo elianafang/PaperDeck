@@ -136,3 +136,78 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
         }
     }
 }
+
+import UserNotifications
+import AppKit
+
+// Compare committed snapshots only. Never put titles, accounts or links on the lock screen.
+struct SubmissionChange {
+    let number: String
+    let status: String
+    var scores: [String] = []
+    private var normalized: String {
+        status.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    static func differences(_ before:[Self], _ after:[Self]) -> [String] {
+        let previous = Dictionary(before.map{($0.number,$0)},uniquingKeysWith:{a,_ in a})
+        var seen = Set<String>()
+        return after.compactMap { item in
+            guard !item.number.isEmpty, let old = previous[item.number],
+                  seen.insert(item.number).inserted, !item.normalized.isEmpty else {return nil}
+            let id = item.number.hasPrefix("pending:") ? "待分配稿号" : String(item.number.prefix(36))
+            if item.normalized != old.normalized {
+                return id + " · " + String(old.status.prefix(50)) + " → " + String(item.status.prefix(50))
+            }
+            if item.scores.enumerated().contains(where: { i,score in
+                !score.isEmpty && score != "—" && (i >= old.scores.count || score != old.scores[i])
+            }) { return id + " · 评审分数已更新" }
+            return nil
+        }
+    }
+}
+
+@MainActor final class SubmissionAlerts: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = SubmissionAlerts()
+    static let key = "submissionStatusAlerts"
+    static var enabled:Bool { UserDefaults.standard.bool(forKey:key) }
+    func start() {
+        UNUserNotificationCenter.current().delegate = self
+        if Self.enabled { requestAccess(onSave:false) }
+    }
+    func requestAccess(onSave:Bool) {
+        Task {
+            let center=UNUserNotificationCenter.current()
+            let initial = await center.notificationSettings().authorizationStatus
+            if initial == .notDetermined {
+                _ = try? await center.requestAuthorization(options:[.alert,.sound])
+            }
+            let permission = await center.notificationSettings().authorizationStatus
+            let granted = permission == .authorized || permission == .provisional
+            UserDefaults.standard.set(granted,forKey:"submissionAlertsPermissionGranted")
+            if !granted && Self.enabled && onSave {
+                let alert=NSAlert()
+                alert.messageText="PaperDeck 暂时无法显示通知"
+                alert.informativeText="请在「系统设置 → 通知 → PaperDeck」允许通知。"
+                alert.runModal()
+            }
+        }
+    }
+    nonisolated func userNotificationCenter(_ center:UNUserNotificationCenter,
+        willPresent notification:UNNotification,
+        withCompletionHandler completionHandler:@escaping (UNNotificationPresentationOptions)->Void) {
+        completionHandler([.banner,.sound,.list])
+    }
+    func report(_ platform:String, before:[SubmissionChange], after:[SubmissionChange]) {
+        guard Self.enabled else {return}
+        let changes=SubmissionChange.differences(before,after)
+        guard let first=changes.first else {return}
+        let content=UNMutableNotificationContent()
+        content.title=platform+" · 投稿进展"
+        content.body=changes.count==1 ? first : "\(changes.count) 篇稿件有更新，请在 PaperDeck 查看。"
+        content.sound = .default
+        content.threadIdentifier="paperdeck-submission"
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,content:content,trigger:nil)) { error in
+            if error != nil { NSLog("PaperDeck: notification unavailable") }
+        }
+    }
+}

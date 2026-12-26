@@ -200,12 +200,13 @@ import AppKit
             guard !buttons.contains(where: { ["桌面小组件","通知中心小组件","如何添加？"].contains($0.title) }),
                   !children.contains(where: { $0.accessibilityLabel()=="通知中心显示内容" })
                 else {finish(2,"obsolete widget preferences");return}
-            guard let hourly=buttons.first(where:{$0.title=="每小时后台刷新投稿"}),
+            guard let alerts=buttons.first(where:{$0.title=="投稿状态变化时发送桌面通知"}),
+                  let hourly=buttons.first(where:{$0.title=="每小时后台刷新投稿"}),
                   let install=buttons.first(where:{$0.title=="自动安装软件更新"}) else {finish(2,"missing automation controls");return}
             if phase==18 {
-                guard hourly.state == .off, install.state == .off, !Preferences.blocksUpdate else {finish(2,"settings blocked updater");return}
+                guard alerts.state == .on, hourly.state == .off, install.state == .off, !Preferences.blocksUpdate else {finish(2,"settings blocked updater");return}
                 guard locked != nil,zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
-                print("PASS no prompt on restart, normal settings, timezone-only save and no extra account requests")
+                print("PASS no prompt on restart, notification toggle, timezone save and no extra account requests")
                 phase=56;return
             }
             if phase==2 || phase==5 || phase==9 {
@@ -221,7 +222,9 @@ import AppKit
                       a.reassignments==1,b.reassignments==1,AuthorRole.matches("Alice Wu"),!AuthorRole.matches("Example Name")
                       else {finish(2,"Name change affected accounts or did not persist");return}
                 guard zone=="AoE" else {finish(2,"unexpected initial zone");return}
-                guard hourly.state == .on, install.state == .on, !Preferences.blocksUpdate else {finish(2,"automatic defaults");return}
+                guard alerts.state == .off, hourly.state == .on, install.state == .on, !Preferences.blocksUpdate else {finish(2,"automatic defaults");return}
+                alerts.performClick(nil)
+                guard Preferences.blocksUpdate && !alerts.frame.intersects(hourly.frame) else {finish(2,"notification checkbox layout or state");return}
                 hourly.performClick(nil);install.performClick(nil)
                 guard Preferences.blocksUpdate else {finish(2,"unsaved preferences must block restart");return}
                 picker.selectItem(at:picker.indexOfItem(withRepresentedObject:"Asia/Shanghai"))

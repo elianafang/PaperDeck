@@ -303,7 +303,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 choices: UserDefaults.standard.dictionary(forKey: SubmissionIndex.choiceKey) as? [String:String] ?? [:])
             let latest = [SubmissionUpdateTime.formatter.date(from: review.snapshot.date),
                           ieee.snapshot?.date, springer.snapshot?.date, tracker.updatedAt].compactMap { $0 }.max()
-            let issue = [review.status, ieee.status, springer.status, tracker.status].contains { status in
+            let issue = journals.contains { $0.retained == true } || [review.status, ieee.status, springer.status, tracker.status].contains { status in
                 switch status { case .partial, .failed: return true; default: return false }
             }
             summary = WidgetSnapshot(pending: index.totals.pending, accepted: index.totals.accepted,
@@ -346,6 +346,17 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @MainActor private lazy var updates = Updater()
     private var submissionTimer:Timer?
+    // A login item may start while the screen is still locked. Do not open a
+    // login window or read the device key until the desktop is available.
+    @MainActor private func afterUnlock(_ operation:@escaping @MainActor ()->Void) {
+        if MacAutoLogin.unlocked { operation(); return }
+        Task {
+            while !MacAutoLogin.unlocked || Preferences.editingSecrets || NSApp.modalWindow != nil {
+                do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { return }
+            }
+            operation()
+        }
+    }
     @MainActor private func scheduleRefreshes() {
         let timer=Timer(timeInterval:60,target:self,selector:#selector(checkSubmissions(_:)),
                         userInfo:nil,repeats:true)
@@ -374,6 +385,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Editing.install()
+        SubmissionAlerts.shared.start()
         let prefs=UserDefaults.standard
         if prefs.string(forKey:"legacyCorrespondenceRule") != nil,
            prefs.string(forKey:"legacyCorrespondenceOwner") == nil, !AuthorRole.trackedNames.isEmpty {
@@ -460,7 +472,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             } else if self.widgetSettingsRequested || CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
-                Preferences.startup(conferences,journals,springer)
+                self.afterUnlock { Preferences.startup(conferences,journals,springer) }
             }
             // SwiftUI can report several heights before the initial table settles.
             if self.initialVisibleFrame != nil {
@@ -471,7 +483,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         if CommandLine.arguments.contains("--refresh-ieee") {
-            journals.refresh()
+            afterUnlock { journals.refresh() }
         } else if CommandLine.arguments.contains("--refresh-conferences") {
             conferences.refresh()
         } else if CommandLine.arguments.contains("--refresh-springer") {

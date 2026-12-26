@@ -33,6 +33,7 @@ struct WidgetSnapshot: Codable, Equatable {
         var zone: String?
         var venueCount: Int?
         var sourceCount: Int?
+        var retained: Bool?
 
         var platform: String { source ?? (conference ? "OpenReview" : "期刊") }
         var hasScores: Bool { rating != nil || assessment != nil }
