@@ -25,6 +25,8 @@ zsh -f tools/build-app.zsh "$PWD/build/mac"
 codesign --verify --deep --strict build/mac/PaperDeck.app
 ```
 
+For signed local builds, export `PAPERDECK_IDENTITY` with the 40-character uppercase fingerprint of your own code-signing identity. The first build caches the signed DeviceKey XPC service and its checksum under `~/Library/Application Support/PaperDeck Local Builds/<fingerprint>/`. Keep that folder and signing identity across upgrades. Changes to the service require a migration. Run `zsh -f tools/test-mac-login.sh --upgrade` in an unlocked test session to check access across builds with temporary credentials. Ad hoc builds use the direct Keychain implementation.
+
 The app is at `build/mac/PaperDeck.app`. The build does not replace an installed copy. The Swift sources and portal readers live in `source/`. Follow the [Mac guide](../source/README.md) to set up a test profile.
 
 ## Windows and Android

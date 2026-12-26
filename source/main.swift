@@ -467,7 +467,9 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.async {
             self.updates.start()
             self.scheduleRefreshes()
-            if self.widgetDetailsRequested {
+            if CommandLine.arguments.contains("--restore-auto-login") {
+                self.afterUnlock { Preferences.repairLogin(conferences,journals,springer,migrate:true) }
+            } else if self.widgetDetailsRequested {
                 self.openWidgetDetails(choose: self.widgetSelectionRequested)
             } else if self.widgetSettingsRequested || CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()

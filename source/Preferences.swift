@@ -125,6 +125,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let ieee: IEEEStore
     private let springer: IEEEStore
     private static var current:Preferences?
+    private static var repairing=false
     private var vault:AccountVault?
     private let accountArea=NSView(frame:NSRect(x:0,y:0,width:408,height:404))
     private let manage=NSButton(title:"查看或修改账号…",target:nil,action:nil)
@@ -133,10 +134,12 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var masked:Bool {rows.first?.masked == true}
     static var inUse:Bool { current != nil }
     static var editingSecrets:Bool {
+        if repairing {return true}
         guard let p=current else {return false}
         return p.saving || (!p.locked && (p.vault != nil || p.rows.contains { $0.changed }))
     }
     static var blocksUpdate:Bool {
+        if repairing {return true}
         guard let p=current else {return false}
         return editingSecrets || p.dirty || p.panel.attachedSheet != nil
     }
@@ -185,7 +188,38 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if springer.login.enabled && !springer.login.paused && !springer.login.limited { springer.refresh(quiet:true) }
     }
 
+    static func repairLogin(_ review:PaperStore,_ ieee:IEEEStore,_ springer:IEEEStore, migrate:Bool = false) {
+        guard !repairing, MacAutoLogin.unlocked, MacAutoLogin.configured,
+              UserDefaults.standard.object(forKey:deviceChoice) as? Bool != false else {return}
+        NSApp.activate(ignoringOtherApps:true)
+        if let current { current.panel.makeKeyAndOrderFront(nil);return }
+        let logins=[review.login,ieee.login,springer.login]
+        let retry=logins.filter { $0.enabled && ($0.needsLoginRepair || (migrate && $0.portal == .ieee)) }
+        guard !retry.isEmpty else {return}
+        repairing=true
+        guard let password=prompt(.repair) else {repairing=false;return}
+        let enabled=Set(logins.filter(\.enabled).map(\.portal))
+        let file=AccountVault.location
+        Task { @MainActor in
+            defer {repairing=false}
+            do {
+                try await Task.detached(priority:.userInitiated) {
+                    try MacAutoLogin.restore(password:password, enabled:enabled, at:file)
+                }.value
+                for login in retry where login.canSignIn && MacAutoLogin.unlocked {
+                    switch login.portal {
+                    case .ieee: if !ieee.refreshing {ieee.refresh(quiet:true)}
+                    case .openReview: if !review.refreshing {review.refresh(quiet:true)}
+                    case .springer: if !springer.refreshing {springer.refresh(quiet:true)}
+                    }
+                }
+            } catch {
+                NSAlert(error:error).runModal()
+            }
+        }
+    }
     static func show(_ review:PaperStore,_ ieee:IEEEStore,_ springer:IEEEStore, papers:@escaping ()->[Correspondence.Item] = {[]}) {
+        guard !repairing else {return}
         NSApp.activate(ignoringOtherApps:true)
         if let current { current.panel.makeKeyAndOrderFront(nil); return }
         let prefs=Preferences(review,ieee,springer)
@@ -258,15 +292,19 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.center()
     }
 
-    private enum PasswordAction { case unlock, setup, change }
+    private enum PasswordAction { case unlock, setup, change, repair }
 
     private static func prompt(_ action:PasswordAction) -> String? {
-        let new = action != .unlock
+        let new = action == .setup || action == .change
         let changing = action == .change
         let alert=NSAlert()
         alert.messageText=new ? "设置 PaperDeck 的 App 密码" : "查看或修改密码"
         alert.informativeText=new ? "至少 \(AccountVault.minimumPasswordLength) 个字符，建议使用更长的独立密码。请妥善保管，忘记后无法恢复已加密的账号。" :
             "请输入 PaperDeck 的 App 密码。关闭首选项后，密码会重新锁定。"
+        if action == .repair {
+            alert.messageText="恢复自动登录"
+            alert.informativeText="输入一次 PaperDeck 的 App 密码，为已开启启动刷新的账号重新绑定本机钥匙串并重试。无需填写网站密码。"
+        }
         if changing {
             alert.messageText="修改 PaperDeck 的 App 密码"
             alert.informativeText="新密码至少 \(AccountVault.minimumPasswordLength) 个字符。保存后立即生效，其他未保存的设置不受影响。"
@@ -282,7 +320,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if new { area.addSubview(again);first.nextKeyView=again }
         defer { first.stringValue="";again.stringValue="" }
         alert.accessoryView=area
-        alert.addButton(withTitle:changing ? "保存新密码" : new ? "确认" : "解锁")
+        alert.addButton(withTitle:action == .repair ? "恢复并刷新" : changing ? "保存新密码" : new ? "确认" : "解锁")
         alert.addButton(withTitle:"取消")
         alert.window.initialFirstResponder=first
         while alert.runModal() == .alertFirstButtonReturn {

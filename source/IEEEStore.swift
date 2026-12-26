@@ -175,7 +175,8 @@ final class IEEEStore: NSObject, ObservableObject {
                 if kept > 0 {
                     status = .partial("官网 \(merged.count-kept) 条 · 保留 \(kept) 条待核对")
                 } else {
-                    status = .succeeded("Publishing Portal · \(merged.count) 条")
+                    let method = login.attempted ? "自动登录" : "已复用登录"
+                    status = .succeeded("\(method) · \(merged.count) 条")
                 }
             } catch {
                 if !isSpringer && CommandLine.arguments.contains("--refresh-ieee") {

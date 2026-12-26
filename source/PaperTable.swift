@@ -1226,6 +1226,11 @@ struct PaperPanel: View {
                                          timestamp:feed.timestamp,status:feed.status)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+                if [store.login,ieee.login,springer.login].contains(where: { $0.enabled && $0.needsLoginRepair }) {
+                    Button("恢复自动登录") { Preferences.repairLogin(store,ieee,springer) }
+                        .buttonStyle(.plain).foregroundStyle(accent).font(.caption.bold())
+                        .help("用 PaperDeck 的 App 密码重新绑定钥匙串，并重试失败的平台")
+                }
                 if updatesToShow.count > 2 {
                     Button("+\(updatesToShow.count-2)") { platformState.wrappedValue=true }
                         .buttonStyle(.plain).foregroundStyle(accent).font(.caption)

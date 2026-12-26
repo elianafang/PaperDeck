@@ -5,7 +5,10 @@ import WebKit
 enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
 
 @main struct VerifyMacLogin {
-    @MainActor static func main() throws {
+    @MainActor static func main() {
+        do { try run() } catch {print("FAIL isolated login test",error.localizedDescription);exit(1)}
+    }
+    @MainActor static func run() throws {
         let root=URL(fileURLWithPath:CommandLine.arguments[1])
         guard root.path.hasPrefix("/private/tmp/paperdeck-login.") else {exit(2)}
         let path=root.appendingPathComponent("fixture")
@@ -43,6 +46,34 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             }
             DispatchQueue.global().asyncAfter(deadline:.now()+35){exit(5)}
             app.run()
+        case "--reject-unrelated":
+            #if PAPERDECK_DEVICE_SERVICE
+            let data=try JSONSerialization.jsonObject(with:Data(contentsOf:auto)) as! [String:Any]
+            guard let id=UUID(uuidString:data["id"] as! String),KeyClient.request("read",id:id)==nil else {exit(10)}
+            print("PASS unrelated client denied access to test item")
+            #else
+            exit(2)
+            #endif
+        case "--upgrade-read":
+            guard try MacAutoLogin.read(.ieee,at:path)==b,
+                  try MacAutoLogin.read(.springer,at:path)==sn,
+                  (try? MacAutoLogin.read(.openReview,at:path))==nil else { exit(6) }
+            print("PASS upgraded process read opted-in fixture credentials without re-saving")
+        case "--repair-test":
+            let original = try Data(contentsOf:path)
+            let selected:Set<Portal> = [.ieee,.springer]
+            let prior=try Data(contentsOf:auto)
+            guard (try? MacAutoLogin.restore(password:"wrong-fixture",enabled:selected,at:path)) == nil,
+                  try Data(contentsOf:auto)==prior else {exit(8)}
+            try MacAutoLogin.replace(.init(),vault:nil,at:path)
+            var legacy=try JSONSerialization.jsonObject(with:prior) as! [String:Any]
+            legacy.removeValue(forKey:"service")
+            try JSONSerialization.data(withJSONObject:legacy).write(to:auto)
+            try MacAutoLogin.restore(password:"mock-123",enabled:selected,at:path)
+            guard try MacAutoLogin.read(.ieee,at:path)==b, try MacAutoLogin.read(.springer,at:path)==sn,
+                  (try? MacAutoLogin.read(.openReview,at:path))==nil, try Data(contentsOf:path)==original
+            else {exit(9)}
+            print("PASS legacy migration, original vault unchanged, opted-out account skipped and wrong password rejected")
         case "--restart":
             precondition((try? MacAutoLogin.read(.ieee,at:path))==b)
             precondition((try? MacAutoLogin.read(.springer,at:path))==sn)
@@ -64,8 +95,12 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             try MacAutoLogin.replace(.init(),vault:nil,at:path)
             precondition(!FileManager.default.fileExists(atPath:auto.path))
             if let id {
+                #if PAPERDECK_DEVICE_SERVICE
+                guard let uuid=UUID(uuidString:id), KeyClient.request("read",id:uuid)==nil else {exit(9)}
+                #else
                 let q:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.paperdeck.mac.autologin.v1",kSecAttrAccount as String:id]
                 precondition(SecItemCopyMatching(q as CFDictionary,nil)==errSecItemNotFound)
+                #endif
             }
             print("PASS login item removed")
         default: exit(2)

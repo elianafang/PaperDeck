@@ -54,6 +54,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private var hostObservation: NSKeyValueObservation?
     private var attemptedAt: TimeInterval?
     private(set) var needsAttention = false
+    private(set) var needsLoginRepair = false
     private var openedSignIn = false
     private var identified = false
     private var loginPageSince: TimeInterval?
@@ -90,6 +91,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
 
     func begin() {
+        needsLoginRepair = false
         defaults.removeObject(forKey:portal.rawValue+".lastSignIn")
         needsAttention = false
         recoveredDashboard = false
@@ -100,6 +102,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
 
     func signedIn() {
+        needsLoginRepair = false
         defaults.set(attempted ? "automatic" : "session", forKey:portal.rawValue+".lastSignIn")
         submissionInFlight = false
         clearPause()
@@ -251,7 +254,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         defaults.set(true,forKey:pausedKey)
         defaults.set(true,forKey:pausedKey+".confirmed")
     }
-    func disable() { defaults.set(false,forKey:enabledKey) }
+    func disable() { needsLoginRepair=false; defaults.set(false,forKey:enabledKey) }
     func apply(_ record: AccountSecret?, automatic: Bool) {
         sessionAccount=record
         if automatic && record != nil {
@@ -432,7 +435,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
                     try MacAutoLogin.read(provider,at:AccountVault.location)
                 }.value
             } catch {
-                throw SubmissionReadError(site+" 自动登录不可用，请解锁 Mac 或在首选项重新保存账号")
+                guard MacAutoLogin.unlocked else {throw SubmissionReadError(site+" 请解锁 Mac 后刷新")}
+                needsLoginRepair = true
+                throw SubmissionReadError(site+" 无法读取钥匙串，请点「恢复自动登录」")
             }
             guard MacAutoLogin.unlocked else {throw SubmissionReadError(site+" 请解锁 Mac 后刷新")}
         }
