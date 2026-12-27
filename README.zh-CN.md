@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.23/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.24/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -32,15 +32,15 @@
 
 ## 📦 下载安装
 
-**v1.2.23**　没有 UUID 也可导入 Elsevier 稿件。新增 Taylor & Francis 和 Wiley 作者看板试用支持。Mac 通知中心的「查看全部」现在与投稿明细使用相同的计数方式。
+**v1.2.24**　OpenReview、IEEE 和 Springer Nature 支持多账号，可合并查看或按账号筛选。全局字号可调至 80%–150%。Mac 版新增投稿与审稿数量变化提醒。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.24/PaperDeck-1.2.24-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.24/PaperDeck-1.2.24-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.24/PaperDeck-1.2.24-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.24/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -54,16 +54,25 @@
 | --- | --- | --- |
 | OpenReview | 登录作者账号 | 已支持的会议与轮次、稿号、评审分数和决定 |
 | IEEE | 登录 IEEE 账号 | Mac 版从 IEEE Publishing Portal 的 My Manuscripts 读取账号可见的稿件。官网暂未返回的稿件会保留，通知中心明细会标出「上次记录」。Windows 和 Android 继续使用 Research Exchange，并尝试将三个筛选项设为 All。 |
-| Elsevier | 保存 Author Hub 邮件追踪链接或 UUID 可定时刷新。没有追踪码时，在「按稿号查询」中填写初投稿号和通讯作者英文姓名，或从期刊 Editorial Manager 的作者列表导入。 | 按稿号和作者列表导入的记录需手动复查。在官网完成验证后点「读取投稿」。 |
+| Elsevier | Mac 版直接填写稿号和通讯作者英文姓、名，保留 R1、R2 等后缀。Windows 和 Android 可通过 Elsevier 中国按稿号查询。 | 如需验证请在官网完成。用稿号导入的稿件需手动复查，已保存的 Author Hub 追踪码仍可定时刷新。 |
 | Taylor & Francis、Wiley（试用） | 分别登录 Submission Portal 或 Wiley Authors，读取作者看板。 | 读取可见稿件并复用官网会话，过期后需重新登录。仅用模拟稿件验证。 |
 | Springer Nature（试用） | 登录后读取 **Your research → Submitted** | 投稿人或通讯作者可见的标题、期刊、状态，以及页面提供的稿号和日期。目前仅用模拟数据验证。 |
 
 ## ❓ 常见问题
 
 <details>
+<summary><strong>怎么添加多个账号和调整字号？</strong></summary>
+
+可以。Mac 在「首选项 → 查看或修改账号」展开平台旁的账号菜单。Windows 和 Android 在设置中找到对应平台。OpenReview、IEEE 和 Springer Nature 都支持添加账号，可汇总查看或按账号筛选。
+
+在 Mac「首选项 → 全局字号」或 Windows、Android 设置中调节，范围为 80%–150%。选择 100% 可恢复默认字号。
+
+</details>
+
+<details>
 <summary><strong>如何接收投稿状态通知？</strong></summary>
 
-在 Mac 的「首选项」中勾选「投稿状态变化时发送桌面通知」，并允许系统通知。PaperDeck 运行时，每次刷新成功后会比较已有稿件的状态和评分。首次导入和重复刷新不会提醒，通知不显示论文标题。
+在 Mac「首选项」开启桌面通知，并允许系统通知。首次导入后，刷新成功会提醒新增投稿、状态和评分变化。OpenReview 可提醒已提交的评审份数变化，Elsevier 可提醒邀请、接受和完成数量的变化。仅比较前后都有的数据，同篇变化合并提醒，通知不显示标题。
 
 </details>
 

@@ -107,12 +107,21 @@ extension WidgetSnapshot.Row {
 
 @MainActor
 final class WidgetPaperList: ObservableObject {
+    var removeSubmission: RemoveSubmission?
     @Published var items = [WidgetPapers.Item]()
     var rows: [WidgetSnapshot.Row] { items.map(\.row) }
     @Published var selection = WidgetSelection.load()
     @Published var choosing = false
     @Published var draft = WidgetSelection()
     @Published var query = ""
+
+    func forget(_ id: String, defaults: UserDefaults = .standard) {
+        if draft.ids.contains(id) { draft.toggle(id) }
+        if selection.ids.contains(id) {
+            selection.toggle(id)
+            selection.save(to: defaults)
+        }
+    }
 
     func beginChoosing() {
         guard !choosing else { return }
@@ -151,7 +160,8 @@ final class WidgetPaperList: ObservableObject {
             panel.hidesOnDeactivate = false
             panel.appearance = NSAppearance(named: .darkAqua)
             panel.contentMinSize = NSSize(width: 360, height: 280)
-            panel.contentView = NSHostingView(rootView: PaperListView(list: self))
+            panel.contentView = NSHostingView(rootView: PaperListView(list: self).modifier(ReadingScale())
+                .environment(\.removeSubmission, removeSubmission))
             panel.center()
             self.panel = panel
         }
@@ -235,8 +245,18 @@ private struct PaperListView: View {
                     if !section.conference || !list.collapsed.contains(group.id) {
                         ForEach(group.rows.indices, id: \.self) { i in
                             rule
-                            PaperDetailRow(row: group.rows[i]).textSelection(.enabled)
+                            let row = group.rows[i]
+                            PaperDetailRow(row: row).textSelection(.enabled)
                                 .padding(.horizontal, 12).padding(.vertical, 7)
+                                .contentShape(Rectangle())
+                                .contextMenu {
+                                    // Preview rows have no private IDs. Never guess when two rows look identical.
+                                    let matches = list.items.filter { $0.row == row }
+                                    if matches.count == 1 {
+                                        SubmissionRemovalMenu(id: matches[0].id, reference: row.venue + " · " + row.number,
+                                                              manual: row.platform == "Elsevier")
+                                    }
+                                }
                         }
                     }
                 }

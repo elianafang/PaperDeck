@@ -1,0 +1,238 @@
+import SwiftUI
+import Combine
+import WebKit
+
+// Primary slots keep their original website data stores and disk paths. Only
+// the random profile ID (never a login name) identifies additional stores.
+@MainActor final class AccountDeck {
+    static var current:AccountDeck?
+    let review:PaperStore, ieee:IEEEStore, springer:IEEEStore
+    private(set) var reviews=[PaperStore](), journals=[IEEEStore]()
+    private var names:AccountVault.Names?
+    private var observations=[AnyCancellable]()
+    private var changes=[AnyCancellable]()
+    private var filter=[Portal:UUID]()
+    private var running=Set<Portal>()
+    var busy:Bool { !running.isEmpty || reviews.contains(where:\.refreshing) || journals.contains(where:\.refreshing) }
+    var extras:[any SubmissionRemoving] { reviews.map{$0 as any SubmissionRemoving}+journals.map{$0 as any SubmissionRemoving} }
+    var extraLogins:[PortalLogin] {reviews.map(\.login)+journals.map(\.login)}
+    var extraStatuses:[SubmissionRefreshStatus] {reviews.map(\.status)+journals.map(\.status)}
+    var visibleLogin:Bool { (reviews.map(\.login)+journals.map(\.login)).contains(where:\.visible) }
+    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore) {
+        review=r; ieee=i; springer=s
+        reload([])
+        NotificationCenter.default.publisher(for:.init("PaperDeck.profiles")).sink { [weak self] n in
+            self?.reload(n.object as? [UUID] ?? [])
+        }.store(in:&changes)
+        NotificationCenter.default.publisher(for:.init("PaperDeck.trackedNameChanged")).sink { [weak self] _ in
+            self?.reviews.forEach{$0.reassignAuthors()}
+            self?.journals.forEach{$0.reassignAuthors()}
+        }.store(in:&changes)
+    }
+    func changed() {
+        review.objectWillChange.send()
+        ieee.objectWillChange.send()
+        springer.objectWillChange.send()
+    }
+    private func reload(_ retry:[UUID]) {
+        let file=AccountVault.location
+        let index=AccountVault.Names.read(at:file)
+        if index == nil && FileManager.default.fileExists(atPath:file.path) {return}
+        let profiles=index?.extras ?? []
+        let old=reviews.map(\.login)+journals.map(\.login)
+        for login in old where !profiles.contains(where:{$0.id==login.accountID}) {
+            login.hide()
+            login.disable()
+            if let id=login.accountID {
+                Task { @MainActor in
+                    let data=WKWebsiteDataStore(forIdentifier:id)
+                    await data.removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(),modifiedSince:.distantPast)
+                }
+                if filter[login.portal]==id {filter[login.portal]=nil}
+            }
+        }
+        observations.removeAll()
+        let previous=reviews, prior=journals
+        reviews=[]; journals=[]; names=index
+        var start=Set<UUID>()
+        var seen=Set([Portal.openReview.storeID,Portal.ieee.storeID,Portal.springer.storeID,Portal.taylor.storeID,Portal.wiley.storeID])
+        for p in profiles where !p.portal.sessionOnly && seen.insert(p.id).inserted {
+            let url=file.deletingLastPathComponent().appendingPathComponent("Profiles/"+p.id.uuidString+".json")
+            let login:PortalLogin
+            if p.portal == .openReview {
+                let store=previous.first{$0.login.accountID==p.id} ?? PaperStore(seed:.init(date:"尚未同步",venues:[]),cache:url,accountID:p.id)
+                reviews.append(store);login=store.login
+                store.objectWillChange.sink{[weak self] in self?.review.objectWillChange.send()}.store(in:&observations)
+            } else {
+                let store=prior.first{$0.login.accountID==p.id && $0.login.portal==p.portal} ?? IEEEStore(portal:p.portal,cache:url,accountID:p.id)
+                journals.append(store);login=store.login
+                store.objectWillChange.sink{[weak self] in self?.changed()}.store(in:&observations)
+            }
+            login.profileCaption=p.alias.isEmpty ? "账号 "+String(logins(p.portal).count):p.alias
+            if !p.enabled {login.disable()}
+            else if !login.enabled || retry.contains(p.id) {login.enable()}
+            if p.enabled && (retry.contains(p.id) || (!old.isEmpty && !old.contains(where:{$0.accountID==p.id}))) {start.insert(p.id)}
+        }
+        changed()
+        if !start.isEmpty {refresh(.edited(start))}
+    }
+    enum Reason {case manual,startup,hourly,edited(Set<UUID>)}
+    func refresh(_ reason:Reason) {
+        for site in [Portal.openReview,.ieee,.springer] where !running.contains(site) {
+            let list=logins(site)
+            running.insert(site)
+            Task { @MainActor in
+                defer {running.remove(site);changed()}
+                let round=SubmissionAlertHistory.Round()
+                for login in list {
+                    guard logins(site).contains(where:{$0 === login}) else {continue}
+                    let r=([review]+reviews).first{$0.login === login}
+                    let j=([ieee,springer]+journals).first{$0.login === login}
+                    @MainActor func syncing()->Bool {r?.refreshing == true || j?.refreshing == true}
+                    if syncing() {
+                        while syncing() {try? await Task.sleep(for:.milliseconds(250))}
+                        continue
+                    }
+                    guard !login.limited, !login.savingPreferences else {continue}
+                    let quiet:Bool
+                    switch reason {
+                    case .manual:
+                        guard r?.connected == true || j?.active == true || login.accountID != nil else {continue}
+                        quiet=false
+                    case .hourly:
+                        guard (r?.clock.due() ?? j?.clock.due() ?? false),
+                              login.enabled || (list.count==1 && (r?.connected == true || j?.active == true)) else {continue}
+                        quiet=true
+                    case .startup:guard login.enabled else {continue}; quiet=true
+                    case .edited(let ids):guard let id=login.accountID,ids.contains(id),login.enabled else {continue};quiet=true
+                    }
+                    if quiet && (login.paused || login.visible || !MacAutoLogin.unlocked) {continue}
+                    let alerts=r?.alerts ?? j?.alerts
+                    alerts?.round=round
+                    defer {alerts?.round=nil}
+                    r?.refresh(quiet:quiet);j?.refresh(quiet:quiet)
+                    while syncing() {try? await Task.sleep(for:.milliseconds(250))}
+                }
+            }
+        }
+        changed()
+    }
+    private func logins(_ portal:Portal)->[PortalLogin] {
+        if portal == .openReview {return ([review]+reviews).map(\.login)}
+        return ([ieee,springer]+journals).map(\.login).filter{$0.portal==portal}
+    }
+    func selected(_ login:PortalLogin)->Bool {
+        guard let id=filter[login.portal] else {return true}
+        return id == (login.accountID ?? login.portal.storeID)
+    }
+    func open(_ portal:Portal) {
+        if let match=([review]+reviews).first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
+        else {([ieee,springer]+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
+    }
+    func label(_ login:PortalLogin)->String {
+        if let p=names?.extras?.first(where:{$0.id==login.accountID}) {return p.alias.isEmpty ? p.name:p.alias}
+        return names?.aliases?[login.portal.key] ?? "主账号"
+    }
+    func status(_ portal:Portal, fallback:SubmissionRefreshStatus)->SubmissionRefreshStatus {
+        let list=logins(portal)
+        guard list.count>1 else {return fallback}
+        let options=list.filter(selected)
+        let rows=options.map { login -> SubmissionRefreshStatus in
+            if let item=([review]+reviews).first(where:{$0.login===login}) {return item.status}
+            return ([ieee,springer]+journals).first(where:{$0.login===login})?.status ?? .idle
+        }
+        if rows.count==1 {return rows[0]}
+        if let active=rows.first(where:{if case .running=$0 {return true};return false}) {return active}
+        let failed=rows.filter{switch $0 {case .partial,.failed,.retryReady:return true;default:return false}}.count
+        if failed>0 {return .partial("\(failed) 个账号待检查，请在账号菜单查看")}
+        return rows.first(where:{if case .succeeded=$0 {return true};return false}) ?? fallback
+    }
+    func state(_ login:PortalLogin)->String {
+        let r=([review]+reviews).first{$0.login === login}
+        let j=([ieee,springer]+journals).first{$0.login === login}
+        switch r?.status ?? j?.status ?? .idle {
+        case .failed,.partial,.retryReady:return " · 待检查"
+        case .running:return " · 刷新中"
+        case .succeeded:return " · 已刷新"
+        default:return ""
+        }
+    }
+    @ViewBuilder var picker:some View {
+        if !reviews.isEmpty || !journals.isEmpty {
+            HStack {
+                ForEach([Portal.openReview,.ieee,.springer],id:\.self) { portal in
+                    let options=self.logins(portal)
+                    if options.count>1 {
+                        let choice=options.first{self.selected($0)}
+                        Menu {
+                            Button("全部账号"){self.filter[portal]=nil;self.changed()}
+                            ForEach(options.indices,id:\.self){ i in
+                                let login=options[i]
+                                Button(self.label(login)+self.state(login)){
+                                    self.filter[portal]=login.accountID ?? portal.storeID;self.changed()
+                                }
+                            }
+                            Divider()
+                            Button("打开当前账号官网"){self.open(portal)}.disabled(self.filter[portal]==nil)
+                        } label:{
+                            Text(portal.rawValue+" · "+(self.filter[portal]==nil ? "全部 \(options.count)" : choice.map(self.label) ?? "")).lineLimit(1)
+                        }.menuStyle(.borderlessButton).fixedSize(horizontal:false,vertical:true)
+                    }
+                }
+            }.font(.caption).foregroundStyle(accent)
+        }
+    }
+    static func merged(_ snapshots:[Snapshot])->Snapshot {
+        let sorted=snapshots.sorted{$0.date>$1.date}
+        var venues=[Venue]()
+        for s in sorted {
+            for v in s.venues {
+                guard let i=venues.firstIndex(where:{$0.console==v.console}) else {venues.append(v);continue}
+                guard let rows=v.papers else {continue}
+                var seen=Set(venues[i].papers?.map(\.number) ?? [])
+                venues[i].papers=(venues[i].papers ?? [])+rows.filter{seen.insert($0.number).inserted}
+            }
+        }
+        return .init(date:sorted.first(where:{$0.date != "尚未同步"})?.date ?? "尚未同步",venues:venues)
+    }
+    static func merged(_ snapshots:[IEEESnapshot])->IEEESnapshot? {
+        let sorted=snapshots.sorted{$0.date>$1.date}
+        guard var result=sorted.first else {return nil}
+        var rows=[IEEEManuscript](), indexes=[String:Int]()
+        for p in sorted.flatMap(\.manuscripts) {
+            if let i=indexes[p.attemptID] {
+                if rows[i].retained==true && p.retained != true {rows[i]=p}
+            } else {indexes[p.attemptID]=rows.count;rows.append(p)}
+        }
+        if sorted.count>1 {rows.sort{($0.submittedAt ?? 0)>($1.submittedAt ?? 0)}}
+        result.manuscripts=rows
+        return result
+    }
+}
+extension PaperStore {
+    func combined(_ filtered:Bool=false)->Snapshot {
+        guard let group=AccountDeck.current,group.review===self,!group.reviews.isEmpty else {return snapshot}
+        return AccountDeck.merged(([self]+group.reviews).filter{!filtered || group.selected($0.login)}.map(\.snapshot))
+    }
+    var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(.openReview,fallback:status) ?? status}
+    var displaySnapshot:Snapshot {combined(true)}
+}
+extension IEEEStore {
+    func combined(_ filtered:Bool=false)->IEEESnapshot? {
+        guard let group=AccountDeck.current,login.accountID==nil,!login.portal.sessionOnly else {return snapshot}
+        return AccountDeck.merged(([self]+group.journals).filter{$0.login.portal==login.portal && (!filtered || group.selected($0.login))}.compactMap(\.snapshot))
+    }
+    var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(login.portal,fallback:status) ?? status}
+    var displaySnapshot:IEEESnapshot? {combined(true)}
+}
+
+struct ReadingScale:ViewModifier {
+    @AppStorage("paperTextScale") private var percent=100
+    func body(content:Content)->some View {
+        let scale=CGFloat(min(150,max(80,percent)))/100
+        GeometryReader { proxy in
+            content.frame(width:proxy.size.width/scale,height:proxy.size.height/scale,alignment:.topLeading)
+                .scaleEffect(scale,anchor:.topLeading)
+        }
+    }
+}

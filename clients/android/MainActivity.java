@@ -77,8 +77,10 @@ public final class MainActivity extends Activity {
         layout.addView(home,new LinearLayout.LayoutParams(-1,0,1));home.loadUrl(BASE+"index.html");
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->onBackPressed());
     }
-    WebView browser(){
+    WebView browser(){return browser(null);}
+    WebView browser(String profile){
         WebView v=new WebView(this);
+        if(Automation.extra(profile))androidx.webkit.WebViewCompat.setProfile(v,"pd_"+profile.split("~",2)[1]);
         WebSettings s=v.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowContentAccess(false);s.setAllowFileAccess(false);
@@ -120,7 +122,10 @@ public final class MainActivity extends Activity {
         });
         site.loadUrl(url);
     }
-    private void portal(String target){
+    private String profileKey;
+    private void portal(String target){portal(target,null);}
+    void portal(String target,String key){
+        profileKey=key;
         if(automation.job!=null)automation.job.finish("offline",null);
         start=target;host=Uri.parse(target).getHost();
         home.setVisibility(View.GONE);bar=new LinearLayout(this);
@@ -129,7 +134,7 @@ public final class MainActivity extends Activity {
         reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
-        site=browser();layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
+        site=browser(profileKey);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
         site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
@@ -175,7 +180,7 @@ public final class MainActivity extends Activity {
                 if(obj.has("error")){stop(obj.getString("error"));return;}
                 String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
                 String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
-                home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(name)+")",null);
+                home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(profileKey==null?name:profileKey)+")",null);
                 dismiss();
             }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}
         });

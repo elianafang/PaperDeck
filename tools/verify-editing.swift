@@ -20,10 +20,10 @@ import AppKit
             let area=NSView(frame:win.contentView!.bounds)
             win.contentView=area
             area.addSubview(field)
-            Editing.addPaste(field,to:area)
+            Editing.installPasteMenu(field)
             precondition(field.menu?.items.first?.action == #selector(NSTextField.pasteEntry(_:)))
-            let button=area.subviews.compactMap{$0 as? NSButton}.first!
-            precondition(button.target === field && button.action == #selector(NSTextField.pasteEntry(_:)))
+            precondition(field.menu?.items.first?.target === field)
+            precondition(area.subviews.count==1 && field.frame.width==408)
             precondition(win.makeFirstResponder(field))
             guard let editor=field.currentEditor() as? NSTextView else { fatalError("no editor") }
             precondition(editor.readSelection(from:pb, type:.string))
@@ -31,8 +31,17 @@ import AppKit
             win.makeFirstResponder(nil)
             field.stringValue=""
         }
-        let entry=PasswordEntry(name:"Fixture",y:40,area:win.contentView!)
-        entry.stringValue=sample
+        let entry=PasswordEntry(name:"Fixture",frame:NSRect(x:0,y:40,width:408,height:26),area:win.contentView!)
+        precondition([entry.plain,entry.secure,entry.mask].allSatisfy { $0.menu?.items.first?.target === entry })
+        precondition(!win.contentView!.subviews.contains { ($0 as? NSButton)?.title=="粘贴" })
+        var requestedPaste=false
+        entry.protect(true) { action in
+            if case .paste=action { requestedPaste=true }
+        }
+        let paste=entry.mask.menu!.items[0]
+        precondition(app.sendAction(paste.action!,to:paste.target,from:paste))
+        precondition(requestedPaste && entry.plain.stringValue.isEmpty && entry.secure.stringValue.isEmpty)
+        entry.unlock(sample)
         precondition(entry.active === entry.secure)
         entry.toggle()
         precondition(entry.active === entry.plain && entry.stringValue==sample && entry.secure.stringValue=="")
@@ -54,6 +63,6 @@ import AppKit
         precondition(entry.plain.stringValue.isEmpty && entry.secure.stringValue.isEmpty)
         print("Edits to saved fields survive hiding and loss of focus.")
         print("Password reveal, conceal and cleanup passed.")
-        print("Plain and secure field editors, paste controls and menu shortcuts passed.")
+        print("Plain and secure field editors, context menus and editing shortcuts passed.")
     }
 }

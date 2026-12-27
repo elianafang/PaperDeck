@@ -64,8 +64,31 @@ function renderSyncRows(container,items){
     container.firstElementChild.append(more);
   }
 }
+// Profile filters affect the dashboard only. Exports and widgets use all submissions.
+const profileFilters=new Map();
+function accountFilters(groups){
+  let box=$('profile-filters');
+  if(!box){
+    box=E('div','','profile-filters');box.id='profile-filters';
+    $('search').parentElement.before(box);
+  }
+  box.replaceChildren();
+  for(const [site,options] of Object.entries(groups)){
+    if(!options.some(o=>o.key!==site)){profileFilters.delete(site);continue;}
+    const list=E('select');
+    list.setAttribute('aria-label',site+' 账号筛选');
+    list.add(new Option(site+' · 全部账号',''));
+    for(const o of options)list.add(new Option(site+' · '+o.label,o.key));
+    if(!options.some(o=>o.key===profileFilters.get(site)))profileFilters.delete(site);
+    list.value=profileFilters.get(site)||'';
+    list.onchange=()=>{profileFilters.set(site,list.value);render()};
+    box.append(list);
+  }
+  box.hidden=!box.children.length;
+  render();
+}
 function render(){
-  const papers=Deck.describe(records,author).reverse(), active=papers.filter(p=>p.active);
+  const papers=Deck.describe(records,author).filter(p=>!profileFilters.get(p.source)||(p.profiles||[p.source]).includes(profileFilters.get(p.source))).reverse(), active=papers.filter(p=>p.active);
   const scoped=roleFilter?active.filter(p=>p.authorRoles.includes(roleFilter)):active;
   const sets=[scoped,scoped.filter(p=>p.status==='pending'),scoped.filter(p=>p.status==='accepted'),papers.filter(p=>!p.active)];
   $('counts').replaceChildren(...['在投与录用','待定','录用','历史'].map((label,i)=>{
@@ -338,7 +361,7 @@ $('more').onclick=()=>{
   });
   $('export').onclick=()=>{
     const t=$('transfer');
-    const papers=records.map(({ieeeBoard,...paper})=>paper);
+    const papers=records.map(({ieeeBoard,profiles,...paper})=>paper);
     t.value=JSON.stringify({version:1,author,conferenceZone,papers});t.focus();t.select();
   };
   $('import').onclick=attempt(()=>{
@@ -355,7 +378,7 @@ $('more').onclick=()=>{
     window.dispatchEvent(new Event('paperdeck-cleared'));
     done('本机论文记录已清空');
   });
-  $('about').textContent='PaperDeck 1.2.23 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.24 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>{if(!modal.open){draftIDs.clear();$('view').replaceChildren()}};
@@ -409,14 +432,14 @@ Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
   info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿'][i]));
   row.append(info,button(web?'官网 ↗':i===2?'查询投稿':'连接',()=>connect(i)));$('sources').append(row);
 });
-window.receivePapers=payload=>{
+window.receivePapers=(payload,profile)=>{
   try{
     const data=JSON.parse(payload);
     if(data.error){notice(data.error);return;}
     const form=$('form'),editedId=form?.dataset.paperId;
     const keepScroll=document.querySelector('.scroll-summary.is-pinned');
     const assigned=new Map();
-    const next=Deck.merge(records,data.rows,true,assigned);
+    const next=Deck.merge(records,data.rows,true,assigned,profile);
     save(next);
     if(modal.open){
       for(const [oldID,newID] of assigned)draftIDs.set(oldID,newID);

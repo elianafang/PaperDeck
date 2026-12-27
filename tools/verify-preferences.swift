@@ -158,6 +158,10 @@ import AppKit
             let buttons=children.compactMap{$0 as? NSButton}
             let fields=children.compactMap{$0 as? NSTextField}.filter{$0.isEditable && !$0.isHidden}
             func field(_ label:String)->NSTextField?{fields.first{$0.accessibilityLabel()==label}}
+            guard !buttons.contains(where:{$0.title=="粘贴"}),
+                  let name=field("跟踪的作者姓名"), name.menu?.items.first?.title=="粘贴" else {
+                finish(2,"Unexpected paste button or missing author context menu");return
+            }
             let locked=buttons.first{$0.title=="查看或修改账号…" && !$0.isHidden}
             if let entry=locked {
                 guard field("OpenReview 账号")==nil,field("IEEE 密码")==nil,field("Springer Nature 密码")==nil else{finish(2,"Rendered protected fields");return}
@@ -175,6 +179,9 @@ import AppKit
                       let eye=buttons.first(where:{$0.toolTip=="显示密码"}) else {finish(2,"masked list leaked or hid an account");return}
                 guard mask.isEnabled else{return}
                 if phase==4 {
+                    let badges=children.compactMap{$0 as? NSTextField}.filter{$0.stringValue=="已保存"}
+                    guard badges.count==3, badges.allSatisfy({ $0.textColor != .labelColor }),
+                          mask.menu?.items.first?.title=="粘贴" else {finish(2,"Missing account badges or protected paste menu");return}
                     guard prompts==1,!Preferences.blocksUpdate else {finish(2,"opening account list prompted or blocked updates");return}
                     phase=41;eye.performClick(nil);return
                 }
@@ -206,6 +213,8 @@ import AppKit
             if phase==18 {
                 guard alerts.state == .on, hourly.state == .off, install.state == .off, !Preferences.blocksUpdate else {finish(2,"settings blocked updater");return}
                 guard locked != nil,zone=="Asia/Shanghai",a.requests==1,b.requests==1,prompts==1,a.reassignments==1,b.reassignments==1 else {finish(2,"timezone did not persist independently");return}
+                guard children.compactMap({$0 as? NSSlider}).contains(where:{$0.accessibilityLabel()=="全局字号" && $0.integerValue==150}) else {finish(2,"font setting not saved");return}
+                print("PASS global scale range and persistence")
                 print("PASS no prompt on restart, notification toggle, timezone save and no extra account requests")
                 phase=56;return
             }
@@ -223,6 +232,9 @@ import AppKit
                       else {finish(2,"Name change affected accounts or did not persist");return}
                 guard zone=="AoE" else {finish(2,"unexpected initial zone");return}
                 guard alerts.state == .off, hourly.state == .on, install.state == .on, !Preferences.blocksUpdate else {finish(2,"automatic defaults");return}
+                guard let scale=children.compactMap({$0 as? NSSlider}).first(where:{$0.accessibilityLabel()=="全局字号"}),scale.minValue==80,scale.maxValue==150 else {finish(2,"scale slider range");return}
+                scale.integerValue=150
+                _=scale.sendAction(scale.action,to:scale.target)
                 alerts.performClick(nil)
                 guard Preferences.blocksUpdate && !alerts.frame.intersects(hourly.frame) else {finish(2,"notification checkbox layout or state");return}
                 hourly.performClick(nil);install.performClick(nil)
@@ -266,6 +278,26 @@ import AppKit
             if phase==57 {
                 guard su.stringValue==third.account,sp.stringValue==third.password,prompts==2,u.stringValue==updated.account,p.stringValue==updated.password,
                       x.stringValue==second.account,y.stringValue==second.password else{finish(2,"New password did not reopen saved accounts");return}
+                phase=30
+                for (tag,site) in ["OpenReview","IEEE","Springer Nature"].enumerated(){
+                    guard let menu=children.compactMap({$0 as? NSPopUpButton}).first(where:{$0.accessibilityLabel()==site+" 切换或添加账号"}) else {finish(2,"missing profile menu");return}
+                    func select(_ index:Int){
+                        menu.selectItem(withTag:index)
+                        _=menu.sendAction(menu.action,to:menu.target)
+                    }
+                    select(-1)
+                    let fields=descendants(panel.contentView!).compactMap{$0 as? NSTextField}.filter{$0.accessibilityLabel()==site+" 账号"}
+                    let point=NSPoint(x:menu.frame.midX,y:menu.frame.midY)
+                    let area=menu.superview!
+                    guard fields.count==2,fields[0].superview!.isHidden,fields[1].stringValue.isEmpty,
+                        area.hitTest(area.convert(point,to:area.superview))===menu else {finish(2,"account selection obscured or reused primary");return}
+                    fields[1].stringValue="draft"
+                    select(tag)
+                    guard !fields[0].superview!.isHidden && fields[1].superview!.isHidden else {finish(2,"primary hidden");return}
+                    select(3+tag)
+                    guard !fields[1].superview!.isHidden && fields[1].stringValue=="draft" else {finish(2,"lost extra draft");return}
+                }
+                print("PASS profile switcher hit testing, isolated drafts, all three platforms")
                 done=true;finish(0,"PASS reopened three saved accounts using the new App password");return
             }
             if phase==11 || phase==13 {phase+=1;rule.performClick(nil);return}
@@ -274,6 +306,13 @@ import AppKit
                 phase=9;save.performClick(nil);return
             }
             if phase==0 {
+                for (account,secret) in [(u,p),(x,y),(su,sp)] {
+                    let userRect=account.convert(account.bounds,to:nil), passwordRect=secret.convert(secret.bounds,to:nil)
+                    guard userRect.minY==passwordRect.minY, userRect.maxX<passwordRect.minX,
+                          account.menu?.items.first?.title=="粘贴",secret.menu?.items.first?.title=="粘贴" else {
+                        finish(2,"Unaligned credentials or missing context menu");return
+                    }
+                }
                 guard let device=buttons.first(where:{$0.title=="钥匙串自动登录"}),
                       device.isEnabled,device.state == .on,!MacAutoLogin.configured
                 else {finish(2,"Missing default or premature keychain use");return}
@@ -293,6 +332,13 @@ import AppKit
                 guard buttons.first(where:{$0.title=="钥匙串自动登录"})?.state == .off, !MacAutoLogin.configured else {finish(2,"Automatic login opt-out lost");return}
                 print("PASS automatic login preselected for new accounts, opt-out survives reopening")
                 guard su.stringValue==third.account,sp.stringValue==third.password,author.stringValue=="Example Name",u.stringValue==first.account && p.stringValue==first.password && x.stringValue==second.account && y.stringValue==second.password else{finish(2,"lost edits");return}
+                guard let remove=buttons.first(where:{$0.accessibilityLabel()=="删除 IEEE 登录信息"}),
+                      remove.image != nil,remove.imagePosition == .imageOnly else{finish(2,"Missing delete icon");return}
+                _=remove.sendAction(remove.action,to:remove.target)
+                guard !x.isEnabled, !y.isEnabled,remove.accessibilityLabel()=="撤销删除 IEEE 登录信息" else{finish(2,"Missing undo");return}
+                _=remove.sendAction(remove.action,to:remove.target)
+                guard x.isEnabled,y.isEnabled,x.stringValue==second.account,y.stringValue==second.password else {finish(2,"Undo lost account");return}
+                print("PASS two-column account layout, status badges, context menus and delete/undo")
                 p.stringValue=updated.password
                 phase=5
                 save.performClick(nil)

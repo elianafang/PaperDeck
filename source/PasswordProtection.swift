@@ -11,16 +11,33 @@ struct AccountVault: Sendable {
         text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumPasswordLength
     }
 
+    struct Profile: Codable, Sendable, Equatable {
+        let id: UUID
+        let portal: Portal
+        let name: String
+        var alias: String
+        var enabled: Bool
+    }
+    struct Extra: Codable, Sendable, Equatable {
+        let profile: Profile
+        let secret: AccountSecret
+    }
     struct Accounts: Codable, Sendable, Equatable {
         var review: AccountSecret?
         var ieee: AccountSecret?
         var springer: AccountSecret?
-        var empty: Bool { review == nil && ieee == nil && springer == nil }
+        var extras:[Extra]?
+        var aliases:[String:String]?
+        var empty: Bool { review == nil && ieee == nil && springer == nil && (extras ?? []).isEmpty }
     }
     // Display metadata only. It is never a source of credentials for website sign-in.
     struct Names: Codable, Sendable {
         var review:String?, ieee:String?, springer:String?
+        var extras:[Profile]?
+        var aliases:[String:String]?
         init(_ accounts:Accounts) {
+            extras=accounts.extras?.map(\.profile)
+            aliases=accounts.aliases
             review=accounts.review?.account
             ieee=accounts.ieee?.account
             springer=accounts.springer?.account

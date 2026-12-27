@@ -15,12 +15,12 @@ python3 - "$build/assets/ui/automation.js" <<'PYTEST'
 import sys
 from pathlib import Path
 p=Path(sys.argv[1])
-p.write_text(p.read_text().replace("period:30,install:true","period:30,install:false"))
+p.write_text(p.read_text().replace("period:60,install:true","period:60,install:false"))
 PYTEST
 cp dist/android.txt "$build/assets/"
-cp dist/PaperDeck-1.2.23-android.apk "$build/assets/test-release.apk"
+cp dist/PaperDeck-1.2.24-android.apk "$build/assets/test-release.apk"
 cp android/*.java tests/Fixture.java "$build/"
-sed 's/package="app.paperdeck.mobile"/package="app.paperdeck.lab"/;s/android:versionCode="22"/android:versionCode="1"/;s/android:name="\.MainActivity"/android:name="app.paperdeck.mobile.MainActivity"/; /android.permission.INTERNET/d; /receiver android/d' android/AndroidManifest.xml > "$build/AndroidManifest.xml"
+sed 's/package="app.paperdeck.mobile"/package="app.paperdeck.lab"/;s/android:versionCode="23"/android:versionCode="1"/;s/android:name="\.MainActivity"/android:name="app.paperdeck.mobile.MainActivity"/; /android.permission.INTERNET/d; /receiver android/d' android/AndroidManifest.xml > "$build/AndroidManifest.xml"
 python3 - "$build" <<'PY'
 import sys
 from pathlib import Path
@@ -40,9 +40,9 @@ s=s[:s.index('        HttpsURLConnection c=')]+'''        Fixture.checks++;
 '''+s[s.index('    void resume()'):]
 a.write_text(s.replace('}).show();','}).show();Fixture.permissionRequested=true;'))
 PY
-javac --release 8 -encoding UTF-8 -classpath "$sdk" -d "$build/classes" "$build"/*.java
+javac --release 8 -encoding UTF-8 -classpath "$sdk:$stage/tools/webkit/classes.jar:$stage/tools/annotation/annotation.jar" -d "$build/classes" "$build"/*.java
 jar cf "$build/main.jar" -C "$build/classes" .
-d8 --lib "$sdk" --min-api 26 --output "$build/dex" "$build/main.jar"
+d8 --lib "$sdk" --min-api 26 --output "$build/dex" "$build/main.jar" "$stage/tools/webkit/classes.jar"
 aapt2 compile --dir "$build/res" -o "$build/resources.zip"
 aapt2 link -I "$sdk" --manifest "$build/AndroidManifest.xml" -A "$build/assets" -o "$build/base.apk" "$build/resources.zip"
 (cd "$build/dex" && zip -q "$build/base.apk" classes.dex)

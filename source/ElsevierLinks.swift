@@ -8,7 +8,6 @@ enum ElsevierLinks {
     static let manager = "www.editorialmanager.com"
     static let query = URL(string:"https://webapps.elsevier.cn/st-wechat/manuscript-query")!
     static let statusPath = "/st-wechat/manuscript-status"
-    static let help = "可粘贴邮件中的 Track your submission 链接、追踪码、爱思唯尔中国的投稿状态链接或 Editorial Manager 期刊网址。没有链接可按稿号查询。"
 
     static func hubURL(_ id: UUID) -> URL {
         URL(string:"https://\(hub)/?uuid=\(id.uuidString.lowercased())")!

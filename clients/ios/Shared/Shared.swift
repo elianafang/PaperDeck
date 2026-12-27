@@ -21,9 +21,9 @@ struct Digest: Codable, Equatable {
     var updated = [String:Double]()
     var health = [String:String]()
     var fontPercent:Int?
-    var textScale:CGFloat { CGFloat(min(130,max(85,fontPercent ?? 100))) / 100 }
+    var textScale:CGFloat { CGFloat(min(150,max(80,fontPercent ?? 100))) / 100 }
     static let kind = "PaperDeckOverview"
-    static let sources = ["OpenReview","IEEE","Elsevier"]
+    static let sources = ["OpenReview","IEEE","Elsevier","Springer Nature"]
 }
 enum Shared {
     enum InboxError:Error {case full}

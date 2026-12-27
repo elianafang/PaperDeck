@@ -14,12 +14,27 @@
    document.documentElement.style.setProperty('--sync-height',status.offsetHeight+'px');
  }).observe(status);
  // A damaged status cache must never disable the dashboard or its native bridge.
- const sources=['OpenReview','IEEE','Elsevier'];
+ const sources=['OpenReview','IEEE','Elsevier','Springer Nature'];
+ const aliases={};
+ const provider=k=>k.split('~')[0];
+ window.profileChoices=groups=>{
+   sources.splice(4);
+   for(const [site,items] of Object.entries(groups)){
+     for(const item of items){
+       aliases[item.key]=items.length>1?site+' · '+item.label:site;
+       if(item.key!==site)sources.push(item.key);
+     }
+   }
+   localStorage.setItem('paperdeck.groups',JSON.stringify(groups));
+   accountFilters(groups);
+   report();
+ };
  const sync={};
  try{
    const saved=JSON.parse(localStorage.getItem('paperdeck.sync')||'{}');
-   for(const name of sources){
-     const row=saved?.[name];
+   for(const name of Object.keys(saved)){
+     if(!sources.includes(name)&&!/^(OpenReview|IEEE|Springer Nature)~[a-f0-9]{32}$/.test(name))continue;
+     const row=saved[name];
      if(typeof row?.msg!=='string'||typeof row.ok!=='boolean')continue;
      const time=Number.isFinite(row.time)&&row.time>0&&row.time<=8640000000000000?row.time:undefined;
      sync[name]={msg:row.msg,ok:row.ok,time};
@@ -39,17 +54,19 @@
    const withPapers=new Set(papers.map(p=>p.source)),rows=[];
    for(const name of sources){
      const row=sync[name];
-     if(!withPapers.has(name) && (!row || row.ok))continue;
-     if(row?.time)updated[name]=row.time;
-     if(row)health[name]=row.ok?'ok':'warning';
+     if(!withPapers.has(provider(name)) && (!row || row.ok))continue;
+     // WidgetKit only receives platform summaries, never profile keys or labels.
+     const site=provider(name);
+     if(row?.time)updated[site]=Math.max(updated[site]||0,row.time);
+     if(row&&health[site]!=='warning')health[site]=row.ok?'ok':'warning';
      const stamp=row?.time?new Date(row.time).toLocaleTimeString('zh-CN',{hour12:false}):'';
      const line=E('div','',row&&!row.ok?'warning':'');
-     line.append(E('b',name),E('span',row?.msg||'未刷新'));
+     line.append(E('b',aliases[name]||name),E('span',row?.msg||'未刷新'));
      if(stamp)line.append(E('time','· '+stamp));
      if(row && !row.ok && name!=='Elsevier' && !/限流|访问受限/.test(row.msg)){
        const denied=/密码|账号设置/.test(row.msg);
-       const action=button(denied?'检查账号':'打开官网',denied?accounts:()=>connect(sources.indexOf(name)),'sync-link');
-       action.setAttribute('aria-label',name+' '+action.textContent);
+       const action=button(denied?'检查账号':'打开官网',denied?accounts:()=>name.includes('~')?post('openProfile',{profile:name}):connect(sources.indexOf(name)),'sync-link');
+       action.setAttribute('aria-label',(aliases[name]||name)+' '+action.textContent);
        action.disabled=refresh.disabled;
        line.append(action);
      }
@@ -71,12 +88,12 @@
     try{localStorage.setItem('paperdeck.sync',JSON.stringify(sync))}catch{}
     report();
  };
- window.mergeDelivery=(source,payload,time,origin)=>{
+ window.mergeDelivery=(source,payload,time,origin,profile=source)=>{
    const body=JSON.parse(payload);
    if(!sources.includes(source)||!Array.isArray(body.rows)||body.rows.some(r=>r.source!==source))return false;
    // An older Safari import may be queued while the app is refreshing.
    // Preserve its new papers, but never revert existing statuses or the clock.
-   if(origin==='Safari 导入'&&sync[source]?.time>time){
+   if(origin==='Safari 导入'&&sources.some(k=>provider(k)===source&&sync[k]?.time>time)){
      const ids=new Set(records.map(p=>p.id));
      const boards=new Set(records.filter(p=>p.source==='IEEE').map(p=>p.ieeeBoard||p.id.match(/\|pending:([A-Za-z0-9_-]+)$/)?.[1]).filter(Boolean));
      const missing=body.rows.filter(row=>{
@@ -87,10 +104,11 @@
      });
      return !missing.length||window.receivePapers(JSON.stringify({rows:missing}));
    }
-   if(!window.receivePapers(payload))return false;
-   window.updateSource(source,origin+' · '+body.rows.length+' 篇',true,time);
+   if(!window.receivePapers(payload,profile))return false;
+   window.updateSource(profile,origin+' · '+body.rows.length+' 篇',true,time);
    return true;
  };
+ try{window.profileChoices(JSON.parse(localStorage.getItem('paperdeck.groups')||'{}'));}catch{}
  function settingsBusy(){
    const action=document.querySelector('#settings .account-link');
    if(!action)return;

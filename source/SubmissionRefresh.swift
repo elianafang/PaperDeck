@@ -139,6 +139,63 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
 
 import UserNotifications
 import AppKit
+import CryptoKit
+
+// Keep counts as reported. In particular, "2+" is not an exact count of two.
+struct ReviewCounts {
+    var reports: Int?
+    var invited, accepted, completed: String?
+
+    private static func count(_ raw:String?) -> String? {
+        guard let raw else { return nil }
+        let text=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        let plus=text.hasSuffix("+")
+        let digits=plus ? String(text.dropLast()).trimmingCharacters(in:.whitespaces) : text
+        guard !digits.isEmpty, digits.allSatisfy({$0.isASCII && $0.isNumber}), let n=Int(digits) else {return nil}
+        return String(n) + (plus ? "+" : "")
+    }
+
+    func changes(since old:Self) -> [String] {
+        var parts=[String]()
+        if let a=old.reports, let b=reports, a>=0, b>=0, a != b {
+            parts.append("已提交评审 \(a) → \(b) 份")
+        }
+        for (label,from,to) in [("邀请审稿",old.invited,invited),("接受审稿",old.accepted,accepted),
+                               ("完成审稿",old.completed,completed)] {
+            if let a=Self.count(from), let b=Self.count(to), a != b {
+                parts.append("\(label) \(a) → \(b)")
+            }
+        }
+        return parts
+    }
+}
+
+struct SubmissionNotice {
+    let message:String
+    var added=false
+    var reviewCountChanged=false
+    var statusOrScoreChanged=false
+    var attemptID:String?
+
+    static func content(_ platform:String, changes:[Self]) -> UNMutableNotificationContent? {
+        guard !changes.isEmpty else {return nil}
+        let content=UNMutableNotificationContent()
+        content.title=platform + (changes.count==1 ? " · 投稿进展" : " · \(changes.count) 篇稿件有更新")
+        if changes.count<=2 {
+            content.body=changes.map(\.message).joined(separator:"\n")
+        } else {
+            var parts=[String]()
+            let counts=[("新增投稿", changes.filter(\.added).count),
+                        ("审稿进度变化", changes.filter(\.reviewCountChanged).count),
+                        ("状态或评分变化", changes.filter(\.statusOrScoreChanged).count)]
+            for (kind,n) in counts where n>0 { parts.append("\(kind) \(n) 篇") }
+            content.body=parts.joined(separator:" · ")
+        }
+        content.sound = .default
+        content.threadIdentifier="paperdeck-submission"
+        return content
+    }
+}
 
 // Compare committed snapshots only. Never put titles, accounts or links on the lock screen.
 struct SubmissionChange {
@@ -146,25 +203,90 @@ struct SubmissionChange {
     let status: String
     var scores: [String] = []
     var attemptID: String? = nil
+    var reviews = ReviewCounts()
+    var announceNew = true
+    var restoreID: String? = nil
     private var identity: String { attemptID ?? number }
+    fileprivate var recoveryKey: String { restoreID ?? identity }
     private var normalized: String {
         status.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
-    static func differences(_ before:[Self], _ after:[Self]) -> [String] {
+
+    static func differences(_ before:[Self], _ after:[Self], hasBaseline:Bool? = nil,
+                            returning:(Self)->Bool = {_ in false}) -> [SubmissionNotice] {
         let previous = Dictionary(before.map{($0.identity,$0)},uniquingKeysWith:{a,_ in a})
         var seen = Set<String>()
         return after.compactMap { item in
-            guard !item.number.isEmpty, let old = previous[item.identity],
-                  seen.insert(item.identity).inserted, !item.normalized.isEmpty else {return nil}
+            guard !item.number.isEmpty, !item.normalized.isEmpty,
+                  seen.insert(item.identity).inserted else {return nil}
             let id = item.number.hasPrefix("pending:") ? "待分配稿号" : String(item.number.prefix(36))
-            if item.normalized != old.normalized {
-                return id + " · " + String(old.status.prefix(50)) + " → " + String(item.status.prefix(50))
+            guard let old=previous[item.identity] else {
+                guard hasBaseline ?? !before.isEmpty, item.announceNew, !returning(item) else {return nil}
+                return SubmissionNotice(message:"新增投稿 · " + id + " · " + String(item.status.prefix(50)), added:true,attemptID:item.identity)
             }
-            if item.scores.enumerated().contains(where: { i,score in
-                !score.isEmpty && score != "—" && (i >= old.scores.count || score != old.scores[i])
-            }) { return id + " · 评审分数已更新" }
-            return nil
+            var parts=[String]()
+            if item.normalized != old.normalized {
+                parts.append(String(old.status.prefix(50)) + " → " + String(item.status.prefix(50)))
+            }
+            var reviewChanges=[String]()
+            // A new revision starts its own review round.
+            if item.number.caseInsensitiveCompare(old.number) == .orderedSame {
+                reviewChanges=item.reviews.changes(since:old.reviews)
+                if item.scores.enumerated().contains(where: { i,score in
+                    !score.isEmpty && score != "—" && (i >= old.scores.count || score != old.scores[i])
+                }) { parts.append("评审分数已更新") }
+            }
+            guard !parts.isEmpty || !reviewChanges.isEmpty else {return nil}
+            return SubmissionNotice(message:([id]+reviewChanges+parts).joined(separator:" · "),
+                                    reviewCountChanged:!reviewChanges.isEmpty, statusOrScoreChanged:!parts.isEmpty,attemptID:item.identity)
         }
+    }
+}
+
+// Record only missing IDs, never names, titles or tracking links. A missing row
+// can return after a temporary removal or partial dashboard response, even after restart.
+final class SubmissionAlertHistory {
+    // Only share this in-memory set for the life of a single refresh round.
+    @MainActor final class Round {
+        private var seen=[String:Set<String>]()
+        func unique(_ changes:[SubmissionNotice])->[SubmissionNotice] {
+            changes.filter { notice in
+                guard let id=notice.attemptID else {return true}
+                return seen[id,default:[]].insert(notice.message).inserted
+            }
+        }
+    }
+    @MainActor var round:Round?
+
+    private let defaults:UserDefaults
+    private static let key="missingSubmissionFingerprints.v1"
+    init(_ defaults:UserDefaults) { self.defaults=defaults }
+
+    private func fingerprint(_ value:String) -> String {
+        Data(SHA256.hash(data:Data(value.utf8))).base64EncodedString()
+    }
+
+    func changes(before:[SubmissionChange], after:[SubmissionChange], hasBaseline:Bool,
+                 notify:Bool=true) -> [SubmissionNotice] {
+        let current=Set(after.map(\.recoveryKey))
+        let missing=Set(before.map(\.recoveryKey)).subtracting(current)
+        let prior=Set(defaults.stringArray(forKey:Self.key) ?? [])
+        var pending=prior
+        if !prior.isEmpty { pending.subtract(current.map(fingerprint)) }
+        pending.formUnion(missing.map(fingerprint))
+        if pending != prior { defaults.set(Array(pending),forKey:Self.key) }
+        guard notify else { return [] }
+        return SubmissionChange.differences(before,after,hasBaseline:hasBaseline) {
+            !prior.isEmpty && prior.contains(fingerprint($0.recoveryKey))
+        }
+    }
+
+    @MainActor func report(_ platform:String, before:[SubmissionChange], after:[SubmissionChange],
+                           hasBaseline:Bool, notify:Bool=true) {
+        let messages=changes(before:before,after:after,hasBaseline:hasBaseline,
+                            notify:notify && defaults.bool(forKey:SubmissionAlerts.key))
+        let fresh=round?.unique(messages) ?? messages
+        if !fresh.isEmpty { SubmissionAlerts.shared.report(platform,changes:fresh) }
     }
 }
 
@@ -199,15 +321,8 @@ struct SubmissionChange {
         withCompletionHandler completionHandler:@escaping (UNNotificationPresentationOptions)->Void) {
         completionHandler([.banner,.sound,.list])
     }
-    func report(_ platform:String, before:[SubmissionChange], after:[SubmissionChange]) {
-        guard Self.enabled else {return}
-        let changes=SubmissionChange.differences(before,after)
-        guard let first=changes.first else {return}
-        let content=UNMutableNotificationContent()
-        content.title=platform+" · 投稿进展"
-        content.body=changes.count==1 ? first : "\(changes.count) 篇稿件有更新，请在 PaperDeck 查看。"
-        content.sound = .default
-        content.threadIdentifier="paperdeck-submission"
+    fileprivate func report(_ platform:String, changes:[SubmissionNotice]) {
+        guard Self.enabled, let content=SubmissionNotice.content(platform,changes:changes) else {return}
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,content:content,trigger:nil)) { error in
             if error != nil { NSLog("PaperDeck: notification unavailable") }
         }

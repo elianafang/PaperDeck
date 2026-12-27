@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-enum Portal: String, Sendable {
+enum Portal: String, Codable, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
     case taylor = "Taylor & Francis", wiley = "Wiley"
 
@@ -70,9 +70,14 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private let clock: () -> Date
     private var submissionInFlight = false
     let portal: Portal
-    private var enabledKey:String { portal.key + (portal.sessionOnly ? "DashboardConnected" : "LocalAutoLogin") }
-    private var pausedKey:String { portal.key + "AutoLoginPaused" }
-    init(_ portal: Portal, defaults: UserDefaults = .standard, clock: @escaping () -> Date = Date.init) {
+    var profileCaption=""
+    private var windowName:String {portal.rawValue+(profileCaption.isEmpty ? "" : " · "+profileCaption)}
+    let accountID:UUID?
+    private var accountKey:String { portal.key + (accountID.map { "."+$0.uuidString+"." } ?? "") }
+    private var enabledKey:String { accountKey + (portal.sessionOnly ? "DashboardConnected" : "LocalAutoLogin") }
+    private var pausedKey:String { accountKey + "AutoLoginPaused" }
+    init(_ portal: Portal, defaults: UserDefaults = .standard, accountID:UUID?=nil, clock: @escaping () -> Date = Date.init) {
+        self.accountID=accountID
         self.portal = portal
         self.defaults = defaults
         self.clock = clock
@@ -87,7 +92,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private var openedSignIn = false
     private var identified = false
     private var loginPageSince: TimeInterval?
-    private lazy var dataStore = WKWebsiteDataStore(forIdentifier: portal.storeID)
+    private lazy var dataStore = WKWebsiteDataStore(forIdentifier: accountID ?? portal.storeID)
     var enabled: Bool { defaults.bool(forKey: enabledKey) }
     var paused: Bool { defaults.bool(forKey: pausedKey) }
     var attempted: Bool { attemptedAt != nil }
@@ -150,7 +155,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
                              backing:.buffered, defer:false)
             w.isReleasedWhenClosed = false
             w.contentView = web
-            let name = portal.rawValue
+            let name = windowName
             hostObservation = web.observe(\.url,options:[.initial,.new]) { [weak w] view, _ in
                 let host = view.url?.host ?? "投稿登录"
                 DispatchQueue.main.async { w?.title = name + " · " + host }
@@ -158,7 +163,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             w.center()
             window = w
         }
-        window?.title = portal.rawValue + " · " + (web.url?.host ?? "投稿登录")
+        window?.title = windowName + " · " + (web.url?.host ?? "投稿登录")
         NSApp.activate(ignoringOtherApps:true)
         window?.makeKeyAndOrderFront(nil)
     }
@@ -461,13 +466,13 @@ final class PortalLogin: NSObject, WKUIDelegate {
         if let sessionAccount {
             credential=sessionAccount
         } else {
-            let provider=portal
+            let provider=portal, profileID=accountID
             guard canSignIn, MacAutoLogin.unlocked else {
                 throw SubmissionReadError(site+" 请解锁 Mac 后刷新")
             }
             do {
                 credential=try await Task.detached(priority:.userInitiated) {
-                    try MacAutoLogin.read(provider,at:AccountVault.location)
+                    try MacAutoLogin.read(provider,at:AccountVault.location,accountID:profileID)
                 }.value
             } catch {
                 guard MacAutoLogin.unlocked else {throw SubmissionReadError(site+" 请解锁 Mac 后刷新")}

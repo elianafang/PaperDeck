@@ -9,7 +9,7 @@ for(const platform of ['android','windows']) for(const opt of [undefined,false,t
   const emit=data=>requests.push(JSON.parse(data).cmd);
   const window={addEventListener(){},PaperDeck:{post:emit},chrome:{webview:{postMessage:emit}}};
   const modal={...node(),open:false};
-  const env={window,Deck:{describe:()=>[]},records:[],author:"",renderSyncRows(){},modal,platform,E:node,button:node,$,notice(){},hasDraft:()=>false,Date:{now:()=>now},
+  const env={window,Deck:require('../shared/model.js'),accountFilters(){},phoneTextSize:()=>({}),records:[],author:"",renderSyncRows(){},modal,platform,E:node,button:node,$,notice(){},hasDraft:()=>false,Date:{now:()=>now},
     ResizeObserver:class{observe(){}},document:{body:node(),hidden:false,addEventListener(){}},localStorage:{getItem:()=>JSON.stringify({install:opt}),setItem(){}},
     setInterval:callback=>{tick=callback;}};
   vm.runInNewContext(script,env);

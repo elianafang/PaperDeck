@@ -9,7 +9,7 @@ import WidgetKit
 @MainActor enum WidgetLayout {
     static func verify() throws {
         let screens=[(141,292,311),(158,338,354),(170,364,382),(128,264,280)]
-        let scales:[(Int,DynamicTypeSize)]=[(85,.medium),(100,.large),(115,.xxLarge),(130,.large),(130,.accessibility5)]
+        let scales:[(Int,DynamicTypeSize)]=[(80,.medium),(150,.large),(85,.medium),(100,.large),(115,.xxLarge),(130,.large),(130,.accessibility5)]
         var samples=0
         let overview=Overview.example
         let many=Digest(active:5000,pending:4513,accepted:487,roles:[2584,1479,3298,521],

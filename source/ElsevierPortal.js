@@ -17,7 +17,8 @@
         const publication = field('journalname',/^期刊\s*[:：]?/);
         const status = field('manuscript-status',/^当前进度\s*[:：]?/);
         if (!title || !number || !publication || !status) {
-            if (/暂无记录|未找到您的论文/.test(document.body?.innerText || '')) return error('官网未找到稿件，请确认初投稿号和通讯作者姓名');
+            const reason = (document.body?.innerText || '').split('\n').find(line=>/暂无记录|未找到您的论文/.test(line));
+            if (reason) return error(reason.trim());
             return '';
         }
         const count = key => {

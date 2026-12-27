@@ -63,7 +63,7 @@ struct WidgetLinks {
             if(!modal.open||$('settings')!==settings)failures.push('account lost draft');
             if(!modal.open)$('more').click();
             $('elsevier-once').click();
-            const input=document.querySelector('#view input[type=url]');
+            const input=document.querySelector('#tracker-once input');
             if(!input)failures.push('Elsevier entry');
             if(!modal.open||$('settings')!==settings||settings.elements.author.value!=='Unsaved Name'||zone.selectedIndex!==1)
                 failures.push('Elsevier lost draft');
@@ -388,9 +388,9 @@ struct WidgetLinks {
                 const selectors=['.paper strong','#counts b','#roles button','.score-value','.sync-status',
                     '.summary-stats b','.text-size-heading label','.paper-state'];
                 const sizes=()=>selectors.map(q=>parseFloat(getComputedStyle(document.querySelector(q)).fontSize));
-                set(85);
+                set(80);
                 const small=sizes();
-                for(const percent of [100,110,115,130]){
+                for(const percent of [100,110,115,130,150]){
                     set(percent);
                     const now=sizes();
                     for(const label of document.querySelectorAll('.sync-status b')){
@@ -406,7 +406,7 @@ struct WidgetLinks {
                     window.busySync(false);
                     if(overflow.length)return percent+'% overflow '+overflow.slice(0,5);
                 }
-                if(localStorage.getItem('paperdeck.fontPercent')!=='130'||draft.value!=='Keep draft')return 'save or draft';
+                if(localStorage.getItem('paperdeck.fontPercent')!=='150'||draft.value!=='Keep draft')return 'save or draft';
                 $('font-reset').click();
                 if(slider.value!=='100'||!$('font-reset').disabled)return 'reset';
                 const closed=new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));

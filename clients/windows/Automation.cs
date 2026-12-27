@@ -14,6 +14,18 @@ sealed partial class PaperDeck {
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
+    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature)~[0-9a-f]{32}\z");
+    static string Provider(string key)=>key.Split('~')[0];
+    static IEnumerable<string> Logins(){
+        return Sites.Concat(Directory.Exists(DataRoot)?Directory.GetFiles(DataRoot,"*.protected")
+            .Select(path=>Path.GetFileNameWithoutExtension(path)).Where(Extra):Enumerable.Empty<string>());
+    }
+    async Task InitProfile(WebView2 view,string key){
+        if(!Extra(key)){await view.EnsureCoreWebView2Async(env);return;}
+        var options=env.CreateCoreWebView2ControllerOptions();
+        options.ProfileName="pd_"+key.Split('~')[1];
+        await view.EnsureCoreWebView2Async(env,options);
+    }
     static string Pending(string name)=>Path.Combine(DataRoot,name+".pending");
     static byte[] Scope(string name)=>Encoding.UTF8.GetBytes("PaperDeck-v1-"+name);
     static string ReadSecret(string name){
@@ -115,7 +127,7 @@ sealed partial class PaperDeck {
             var req=json.Deserialize<Dictionary<string,string>>(raw);
             var cmd=req["cmd"];
             if(cmd=="init"){
-                LockEditor();await Emit(new{kind="init",hasPin=File.Exists(FileFor(Gate)),accounts=Sites.ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;
+                LockEditor();await Emit(new{kind="init",hasPin=File.Exists(FileFor(Gate)),accounts=Logins().ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;
             }
             if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
@@ -124,7 +136,12 @@ sealed partial class PaperDeck {
                 if(cmd=="sync")await Sync(name);
                 return;
             }
-            if(!Sites.Contains(name))return;
+            if(!Sites.Contains(name)&&!Extra(name))return;
+            if(cmd=="openProfile" && Extra(name) && File.Exists(FileFor(name)) && popup==null && !syncing){
+                string site=Provider(name);
+                Portal(Target("https://paperdeck.local/connect/"+(site=="Springer Nature"?"springer":site.ToLowerInvariant())),name);
+                return;
+            }
             switch(cmd){
                 case "authorize":await Authorize(name,req);break;
                 case "verified":File.Delete(Pending(name));break;
@@ -133,6 +150,12 @@ sealed partial class PaperDeck {
                     if(String.IsNullOrWhiteSpace(req["username"]) ||
                        (name=="Elsevier"?!Guid.TryParseExact(req["username"],"D",out _):String.IsNullOrEmpty(req["password"])))
                         throw new ArgumentException();
+                    foreach(string other in Logins().Where(k=>k!=name && Provider(k)==Provider(name) && File.Exists(FileFor(k)))){
+                        var existing=json.Deserialize<Dictionary<string,string>>(ReadSecret(other));
+                        if(String.Equals(existing["username"].Trim(),req["username"].Trim(),StringComparison.OrdinalIgnoreCase)){
+                            await Emit(new{kind="duplicate",name});return;
+                        }
+                    }
                     StoreSecret(name,json.Serialize(new {username=req["username"],password=req["password"],editor=owner}));
                     File.Delete(Pending(name));await Emit(new{kind="saved",name});break;
                 case "forget":
@@ -156,8 +179,9 @@ sealed partial class PaperDeck {
         if(DateTimeOffset.TryParse(v,out until))return Math.Max(30000L,(long)(until-DateTimeOffset.UtcNow).TotalMilliseconds);
         return 300000L;
     }
-    async Task Sync(string name){
-        if(syncing||popup!=null){await Emit(new{kind="result",name,reason="offline"});return;}
+    async Task Sync(string profile){
+        string name=Provider(profile);
+        if(syncing||popup!=null){await Emit(new{kind="result",name=profile,reason="offline"});return;}
         syncing=true;
         bool attempted=false,identified=false;
         long retry=300000;
@@ -165,13 +189,13 @@ sealed partial class PaperDeck {
         WebView2 remote=null;
         try{
             var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant())+(name=="Elsevier"?
-                "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(name))["username"]:""));
+                "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(profile))["username"]:""));
             var host=new Uri(baseUrl).Host;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);
             string reader=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
             remote=new WebView2{Dock=DockStyle.Fill,TabStop=false};
             Controls.Add(remote);remote.SendToBack();home.BringToFront();
-            await remote.EnsureCoreWebView2Async(env);Configure(remote);
+            await InitProfile(remote,profile);Configure(remote);
             var c=remote.CoreWebView2;
             bool loaded=false,limited=false,blocked=false,failed=false,recovered=false,opened=false,unavailable=false;
             int generation=0;
@@ -233,14 +257,14 @@ sealed partial class PaperDeck {
                         if(timer.Elapsed.TotalSeconds-submitted>12){reason="manual";break;}
                         continue;
                     }
-                    if(!PasswordPage(name,page)||File.Exists(Pending(name))||name=="Springer Nature"&&!File.Exists(FileFor(name))){reason="manual";break;}
-                    var login=json.Deserialize<Dictionary<string,string>>(ReadSecret(name));
+                    if(!PasswordPage(name,page)||File.Exists(Pending(profile))||name=="Springer Nature"&&!File.Exists(FileFor(profile))){reason="manual";break;}
+                    var login=json.Deserialize<Dictionary<string,string>>(ReadSecret(profile));
                     var fields=json.Serialize(new {username=login["username"],password=identifying?"":login["password"]});
                     var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",fields);
                     if(c.Source!=page.AbsoluteUri||!loaded)continue;
                     if(identifying)identified=true;
                     else {
-                        File.WriteAllText(Pending(name),"pending");
+                        File.WriteAllText(Pending(profile),"pending");
                         attempted=true;submitted=timer.Elapsed.TotalSeconds;
                     }
                     var sent=json.Deserialize<string>(await c.ExecuteScriptAsync(fill));
@@ -253,7 +277,7 @@ sealed partial class PaperDeck {
                     recovered=true;c.Navigate(baseUrl);
                 }
             }
-            if(reason=="ok"||reason=="limit"||(attempted&&reason=="unavailable"))File.Delete(Pending(name));
+            if(reason=="ok"||reason=="limit"||(attempted&&reason=="unavailable"))File.Delete(Pending(profile));
             if(attempted&&reason=="timeout")reason="manual";
         }catch(CryptographicException){reason="locked";}
         catch{reason="error";}
@@ -261,6 +285,6 @@ sealed partial class PaperDeck {
             if(remote!=null){Controls.Remove(remote);remote.Dispose();}
             syncing=false;
         }
-        await Emit(new{kind="result",name,reason,data,retry,login=attempted});
+        await Emit(new{kind="result",name=profile,reason,data,retry,login=attempted});
     }
 }

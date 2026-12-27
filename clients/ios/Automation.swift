@@ -53,6 +53,7 @@ enum CookieChoice {
 @MainActor
 final class PortalRun: NSObject, WKNavigationDelegate {
     let source:Portal
+    let profileKey:String
     let root:URL
     var presentPage:((String,String)->Void)?
     var presentLoginFailure:((String,String)->Void)?
@@ -65,7 +66,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     var retryAfterUnlock=false
     #endif
     func dismiss(){closed=true}
-    private var deniedKey:String {"denied."+source.rawValue}
+    private var deniedKey:String {"denied."+profileKey}
     private var currentHost=""
     private var note=""
     private func show(_ message:String) throws {
@@ -79,11 +80,11 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     private var page=0, loaded=false
     private var failure:String?
     private(set) var attempted=false
-    private var pauseKey:String {"paused."+source.rawValue}
+    private var pauseKey:String {"paused."+profileKey}
     private var retryKey:String {"retry."+source.rawValue}
-    init(_ source:Portal, assets:URL, defaults:UserDefaults = .standard) {
-        self.source=source;self.resources=assets;self.defaults=defaults
-        root=URL(string:source == .openReview ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
+    init(_ source:Portal, assets:URL, profile:String?=nil, defaults:UserDefaults = .standard) {
+        self.source=source;profileKey=profile ?? source.rawValue;self.resources=assets;self.defaults=defaults
+        root=URL(string:source == .springer ? "https://link.springernature.com/home/" : source == .openReview ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
     }
     func webView(_ webView:WKWebView, decidePolicyFor action:WKNavigationAction, decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
         guard let frame=action.targetFrame,let url=action.request.url,url.scheme=="https" else {decisionHandler(.cancel);return}
@@ -148,7 +149,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
             // Keep navigation restrictions active while the challenge is parked.
             if !pendingVerification {web.stopLoading();web.navigationDelegate=nil}
         }
-        var login=false,recovered=false,submitted=Date.distantFuture
+        var login=false,identified=false,recovered=false,submitted=Date.distantFuture
         var deadline=Date().addingTimeInterval(95)
         var waitSince=Date(), previous="", previousPage=0
         var extended=false
@@ -221,6 +222,16 @@ final class PortalRun: NSObject, WKNavigationDelegate {
                 login=true;web.load(URLRequest(url:root.appendingPathComponent("login")))
             case "home":
                 if !recovered {recovered=true; web.load(URLRequest(url:root))}
+            case "identify":
+                guard source == .springer, !identified,!attempted,maySubmit,let account,source.passwordPage(url),web.url==url else {
+                    if elapsed>8 {try show("请在官网确认 Springer Nature 账号")}
+                    continue
+                }
+                identified=true
+                defaults.set(true,forKey:pauseKey)
+                _=try? await web.callAsyncJavaScript("return "+fill,
+                    arguments:["credential":["username":account.account,"password":""]],
+                    in:nil,contentWorld:.defaultClient)
             case "credentials":
                 if attempted {
                     if Date().timeIntervalSince(submitted)>10 {try show("请在官网确认登录，未重复提交")}

@@ -7,13 +7,14 @@ export PATH="$JAVA_HOME/bin:$stage/tools/android/android-16:$PATH"
 sdk="$stage/tools/platform/android-36/android.jar"
 build="$stage/apk"
 mkdir -p "$PWD/dist"
-out="$PWD/dist/PaperDeck-1.2.23-android-debug.apk"
+out="$PWD/dist/PaperDeck-1.2.24-android.apk"
 mkdir -p "$build"/{classes,res/drawable-xxxhdpi,dex}
 cp shared/icon.png "$build/res/drawable-xxxhdpi/icon.png"
 python3 -B tools/prepare.py android "$build/assets"
-javac --release 8 -encoding UTF-8 -classpath "$sdk" -d "$build/classes" android/*.java
+webkit="$stage/tools/webkit/classes.jar"
+javac --release 8 -encoding UTF-8 -classpath "$sdk:$webkit:$stage/tools/annotation/annotation.jar" -d "$build/classes" android/*.java
 jar cf "$build/main.jar" -C "$build/classes" .
-d8 --lib "$sdk" --min-api 26 --output "$build/dex" "$build/main.jar"
+d8 --lib "$sdk" --min-api 26 --output "$build/dex" "$build/main.jar" "$webkit"
 aapt2 compile --dir "$build/res" -o "$build/resources.zip"
 aapt2 link -I "$sdk" --manifest android/AndroidManifest.xml -A "$build/assets" -o "$build/base.apk" "$build/resources.zip"
 (cd "$build/dex" && zip -q "$build/base.apk" classes.dex)

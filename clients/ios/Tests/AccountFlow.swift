@@ -13,9 +13,18 @@ import UIKit
     static func run(_ phase:String) async throws {
         precondition(Bundle.main.bundleIdentifier=="app.paperdeck.test.fixture")
         let store=Credentials()
+        let sites:[Portal]=[.openReview,.ieee,.springer]
+        let profiles=sites.enumerated().map { index,portal -> AccountVault.Extra in
+            let name="secondary-\(index)@example.invalid"
+            let uuid=UUID(uuidString:"C1B5C93E-8AFB-43A6-B8BC-12345678900\(index)")!
+            let profile=AccountVault.Profile(id:uuid,portal:portal,name:name,alias:"Fixture \(index)",enabled:true)
+            precondition(AccountVault.Profile.identifier(profile.key)==uuid)
+            return .init(profile:profile,secret:.init(account:name,password:"synthetic-extra"))
+        }
         let dummy=AccountVault.Accounts(
             review:AccountSecret(account:"demo-a@example.invalid",password:"synthetic-a"),
-            ieee:AccountSecret(account:"demo-b@example.invalid",password:"synthetic-b"),trackers:[UUID(uuidString:"F18D9711-45E1-4C67-92A9-45245DABBD12")!])
+            ieee:AccountSecret(account:"demo-b@example.invalid",password:"synthetic-b"),
+            springer:.init(account:"demo-c@example.invalid",password:"synthetic-c"),extras:profiles,trackers:[UUID(uuidString:"F18D9711-45E1-4C67-92A9-45245DABBD12")!])
         let pin="fixture-only"
         if phase=="--account-seed" {
             try DeviceLogin.remove()
@@ -32,7 +41,15 @@ import UIKit
         defer {try? DeviceLogin.remove()}
         let restart=await store.refreshAccounts()
         guard store.locked,store.list.empty,restart==dummy else {throw SubmissionReadError("Failed cold start")}
-        print("PASS locked editor with automatic login after process restart")
+        print("PASS locked editor with six accounts across three providers after process restart")
+        var optOut=restart
+        let disabled=profiles.map{ item in
+            var profile=item.profile
+            profile.enabled=false
+            return AccountVault.Extra(profile:profile,secret:item.secret)
+        }
+        optOut.extras=disabled
+        guard optOut.forRefresh(true,true,true).extras?.isEmpty==true else {throw SubmissionReadError("Disabled account scheduled")}
         let defaults=UserDefaults.standard
         func ensure(_ condition:Bool,_ reason:String) throws {
             if !condition {throw SubmissionReadError(reason)}

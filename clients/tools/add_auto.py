@@ -15,12 +15,12 @@ def phone_assets(root,ui,target):
 
 def add(root,ui,out,system):
     auto=root/'auto'
-    version=os.environ.get('PD_VERSION','1.2.23')
+    version=os.environ.get('PD_VERSION','1.2.24')
     page=ui/'index.html'
     page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script></head>'))
     app=ui/'deck.js'
-    js=app.read_text().replace("window.receivePapers=payload=>", """window.applySyncedRows=rows=>save(Deck.merge(records,rows,true));
-window.receivePapers=(payload,name)=>""").replace("notice('已读取 '","window.manualSaved?.(name||data.rows[0]?.source,data.rows.length);notice('已读取 '")
+    js=app.read_text().replace("window.receivePapers=(payload,profile)=>", """window.applySyncedRows=(rows,profile)=>save(Deck.merge(records,rows,true,new Map(),profile));
+window.receivePapers=(payload,profile)=>""").replace("notice('已读取 '","window.manualSaved?.(profile||data.rows[0]?.source,data.rows.length);notice('已读取 '")
     app.write_text(js)
     for filename in ('automation.js','automation.css'):
         (ui/filename).write_text((auto/filename).read_text().replace('__VERSION__',version))
@@ -29,6 +29,14 @@ window.receivePapers=(payload,name)=>""").replace("notice('已读取 '","window.
         file.write_text(file.read_text()+'\n'+(root/system/('layout.'+ext)).read_text())
     if system=='android':
         phone_assets(root,ui,'automation')
+    else:
+        script=ui/'automation.js'
+        css=ui/'automation.css'
+        script.write_text((root/'shared/phone.js').read_text().split('// Keep the original controls')[0]+'\n'+script.read_text())
+        styles=(root/'shared/phone.css').read_text().splitlines()
+        css.write_text(css.read_text()+'\n'+'\n'.join(x for x in styles if x.startswith('.text-size-')))
+        for style in [ui/'deck.css',css]:
+            style.write_text(re.sub(r'(font(?:-size)?:)\s*([0-9.]+)px',lambda m:m[1]+'calc('+m[2]+'px * var(--text-scale, 1))',style.read_text()))
     login_scripts(root,out)
     (out/'update-public.pem').write_bytes((root/'tools/update-public.pem').read_bytes())
 

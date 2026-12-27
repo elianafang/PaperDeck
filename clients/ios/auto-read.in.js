@@ -27,6 +27,9 @@
   } else if (host === 'ieee.submission.researchexchange.com') {
     if (!/^\/submission\/dashboard\/?$/.test(location.pathname) ||
       ![...document.querySelectorAll('h1,h2,h3,[role=heading]')].some(n => /^My Submissions$/i.test(n.innerText.trim()))) return 'wait';
+  } else if (['link.springernature.com','my-profile.springernature.com'].includes(host)) {
+    // The reader also follows the official sign-in link on a signed-out home page.
+    if (!text.trim()) return 'wait';
   } else if (host === 'track.authorhub.elsevier.com') {
     if (!/Track your submission|submission not found|has not been found/i.test(text)) return 'wait';
   } else return 'stop';

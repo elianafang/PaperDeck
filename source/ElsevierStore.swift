@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import WebKit
 
@@ -6,6 +7,12 @@ struct ElsevierPaper: Codable {
     let title, status, number, publication: String
     let firstAuthor, correspondingAuthor, submittedOn: String?
     let reviewsCompleted, reviewsAccepted, reviewsInvited, lastReviewActivity: String?
+
+    var alertRow: SubmissionChange {
+        SubmissionChange(number:number,status:status,attemptID:removalID,
+                         reviews:ReviewCounts(invited:reviewsInvited,accepted:reviewsAccepted,completed:reviewsCompleted),
+                         announceNew:category == .pending || category == .accepted)
+    }
 
     var category: PaperStatus {
         let label = status.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -53,23 +60,27 @@ struct ElsevierEntry: Codable, Identifiable {
     var paper: ElsevierPaper?
     var updatedAt: Date?
     var error: String?
+    var temporarilyRemoved: Bool? = nil
     var automatic: Bool { trackingURL.host == ElsevierLinks.hub }
     var id: String { automatic ? trackingURL.absoluteString : trackingURL.absoluteString + "#" + (paper?.attemptID ?? "") }
 }
 
-private struct ElsevierReadResult: Decodable {
+struct ElsevierReadResult: Decodable {
     let paper: ElsevierPaper?
     let error: String?
     let papers: [ElsevierPaper]?
 }
 
 @MainActor
-final class ElsevierStore: NSObject, ObservableObject {
-    @Published private(set) var entries: [ElsevierEntry] = []
+final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
+    @Published private var savedEntries: [ElsevierEntry] = []
+    private var hasBaseline = false
+    var entries: [ElsevierEntry] { savedEntries.filter { $0.temporarilyRemoved != true } }
+    private let blocks: SubmissionBlocks
+    private let alerts: SubmissionAlertHistory
     @Published private(set) var refreshing = false
     @Published private(set) var status = SubmissionRefreshStatus.idle
-    private let cache = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("PaperDeck/elsevier.json")
+    private let cache: URL
     private lazy var browser: WKWebView = {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -79,7 +90,11 @@ final class ElsevierStore: NSObject, ObservableObject {
     }()
     private let navigation = SubmissionNavigation()
 
-    override init() {
+    init(cache: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("PaperDeck/elsevier.json"), defaults: UserDefaults = .standard) {
+        self.cache = cache
+        blocks = SubmissionBlocks(defaults)
+        alerts = SubmissionAlertHistory(defaults)
         super.init()
         navigation.allowedMainURL = { ElsevierLinks.hubID($0.absoluteString) != nil }
         navigation.onLimit = { [weak self] retry in
@@ -87,7 +102,10 @@ final class ElsevierStore: NSObject, ObservableObject {
         }
         if let data = try? Data(contentsOf: cache),
            let saved = try? JSONDecoder().decode([ElsevierEntry].self, from: data) {
-            entries = saved.filter {
+            // An intentionally emptied list already completed its first import.
+            hasBaseline = saved.isEmpty || saved.contains { $0.paper != nil }
+            savedEntries = saved.filter {
+                if let paper = $0.paper, blocks.contains(paper.removalID) { return false }
                 let url=$0.trackingURL
                 return ElsevierLinks.destination(url.absoluteString)==url && ($0.automatic || $0.paper != nil)
             }
@@ -109,60 +127,67 @@ final class ElsevierStore: NSObject, ObservableObject {
     private func limited(until seconds:Double?) {
         retryAt = Date().addingTimeInterval(max(60,seconds ?? 900))
     }
-    func addTrackingLink() {
-        guard !refreshing else {lookup?.show();return}
-        let alert = NSAlert()
-        alert.messageText = "添加 Elsevier 投稿"
-        alert.informativeText = "有追踪链接可直接粘贴。没有链接？点「按稿号查询」，在 Elsevier 官网填写初投稿号和通讯作者的英文姓、名。"
-        let field = NSTextField(frame: NSRect(x:0,y:0,width:440,height:26))
-        field.placeholderString = "追踪链接、追踪码或 Editorial Manager 期刊网址"
-        alert.accessoryView = field
-        alert.addButton(withTitle:"打开链接")
-        alert.addButton(withTitle:"按稿号查询")
-        alert.addButton(withTitle:"取消").keyEquivalent="\u{1b}"
-        NSApp.activate(ignoringOtherApps:true)
-        alert.window.initialFirstResponder=field
-        while true {
-            let action=alert.runModal()
-            if action == .alertSecondButtonReturn {open(ElsevierLinks.query);return}
-            guard action == .alertFirstButtonReturn else {return}
-            if let url=ElsevierLinks.destination(field.stringValue) {open(url);return}
-            alert.informativeText="无法识别这个地址。"+ElsevierLinks.help
+    private var form: ElsevierQueryWindow?
+    var busy: Bool { refreshing || form != nil }
+    let didImport = PassthroughSubject<ElsevierEntry, Never>()
+
+    func addSubmission() { showQuery() }
+
+    private func showQuery(_ entry: ElsevierEntry? = nil) {
+        if let form { form.show(); return }
+        guard !refreshing else { lookup?.show(); return }
+        let panel = ElsevierQueryWindow()
+        if let entry, let paper = entry.paper {
+            panel.draft.number = paper.number
+            if entry.trackingURL.path == ElsevierLinks.statusPath { panel.savedStatus = entry.trackingURL }
+        }
+        panel.canRequest = { [weak self] in Date() >= (self?.retryAt ?? .distantFuture) }
+        panel.onLimit = { [weak self] in self?.limited(until: $0) }
+        panel.receive = { [weak self] url, paper in
+            guard let self else { throw SubmissionReadError("窗口已关闭") }
+            try importPapers([paper], from: url)
+        }
+        panel.closed = { [weak self] in self?.form = nil }
+        form = panel
+        panel.show()
+    }
+
+    func importPapers(_ incoming: [ElsevierPaper], from address: URL) throws {
+        let rows = incoming.filter { !blocks.contains($0.removalID) }
+        guard !rows.isEmpty else { throw SubmissionReadError("这些稿件已在本机永久删除，不再添加。") }
+        let merged = Self.combining(savedEntries, rows: rows, from: address)
+        try save(merged)
+        status = .succeeded("已读取 \(rows.count) 篇")
+        if let first = rows.first, let match = merged.first(where: {
+            guard let paper = $0.paper else { return false }
+            return paper.seriesID == first.seriesID ||
+                (paper.number.caseInsensitiveCompare(first.number) == .orderedSame &&
+                 SubmissionIndex.titleKey(paper.title) == SubmissionIndex.titleKey(first.title))
+        }) {
+            didImport.send(match)
         }
     }
 
-    func open(_ url:URL) {
-        guard !refreshing, ElsevierLinks.destination(url.absoluteString)==url else {lookup?.show();return}
-        if url.host != ElsevierLinks.hub {
-            refreshing=true
-            let previous=status
-            status = .running("请在官网完成查询后点「读取投稿」")
-            lookup=ElsevierLookup(entry:url, receive:{ [weak self] address, rows in
-                guard let self else {throw SubmissionReadError("窗口已关闭")}
-                let merged=Self.combining(entries,rows:rows,from:address)
-                let old=entries.compactMap(\.paper)
-                try save(merged)
-                status = .succeeded("官网读取 \(rows.count) 篇")
-                let existing=Set(old.map(\.seriesID))
-                let updates=merged.compactMap(\.paper).filter {existing.contains($0.seriesID)}
-                SubmissionAlerts.shared.report("Elsevier",before:old.map{.init(number:$0.number,status:$0.status)},
-                    after:updates.map{.init(number:$0.number,status:$0.status)})
-            },closed:{ [weak self] imported in
-                self?.lookup=nil
-                self?.refreshing=false
-                if !imported {self?.status=previous}
-            })
-            lookup?.show()
-            return
-        }
-        do {
-            if !entries.contains(where: { $0.trackingURL == url }) {
-                try save(entries + [ElsevierEntry(trackingURL: url)])
-            }
-            refresh(urls: [url])
-        } catch {
-            status = .failed(error.localizedDescription)
-        }
+    // Retain the old author-list workflow only for already saved journal records.
+    func recheck(_ entry: ElsevierEntry) {
+        if let form { form.show(); return }
+        guard !refreshing, !entry.automatic else { lookup?.show(); return }
+        let url = entry.trackingURL
+        guard ElsevierLinks.destination(url.absoluteString) == url else { return }
+        if url.host == ElsevierLinks.china { showQuery(entry); return }
+        guard url.host == ElsevierLinks.manager else { return }
+        refreshing = true
+        let previous = status
+        status = .running("请在期刊作者列表中点「读取投稿」")
+        lookup = ElsevierLookup(entry:url, receive:{ [weak self] address, rows in
+            guard let self else { throw SubmissionReadError("窗口已关闭") }
+            try importPapers(rows, from: address)
+        }, closed:{ [weak self] imported in
+            self?.lookup = nil
+            self?.refreshing = false
+            if !imported { self?.status = previous }
+        })
+        lookup?.show()
     }
 
     // Only replace a matching revision. A manual read must not disable a working email tracker.
@@ -196,8 +221,25 @@ final class ElsevierStore: NSObject, ObservableObject {
         return next
     }
 
+    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
+        guard let i = savedEntries.firstIndex(where: { $0.temporarilyRemoved != true && $0.paper?.attemptID == id }),
+              let paper = savedEntries[i].paper else { return false }
+        guard !busy else { throw SubmissionReadError("Elsevier 正在查询，请完成或取消后重试。") }
+        var next = savedEntries
+        if mode == .temporary && next[i].automatic {
+            // Keep the link eligible for refresh. Failed reads must not unhide it.
+            next[i].temporarilyRemoved = true
+        } else {
+            next.remove(at: i)
+        }
+        try save(next)
+        if mode == .permanent { blocks.block(paper.removalID) }
+        if case .succeeded = status { status = .succeeded() }
+        return true
+    }
+
     func remove(_ entry: ElsevierEntry) {
-        guard !refreshing else { return }
+        guard !busy else { return }
         let alert = NSAlert()
         alert.messageText = "从组件移除这篇稿件？"
         alert.informativeText = entry.paper?.title ?? "尚未读取的 Elsevier 追踪链接"
@@ -206,7 +248,7 @@ final class ElsevierStore: NSObject, ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
-            try save(entries.filter { $0.id != entry.id })
+            try save(savedEntries.filter { $0.id != entry.id })
             status = .idle
         } catch {
             status = .failed(error.localizedDescription)
@@ -214,10 +256,11 @@ final class ElsevierStore: NSObject, ObservableObject {
     }
 
     private(set) var clock=SubmissionClock()
-    var hasAutomatic:Bool {entries.contains(where:\.automatic)}
+    var hasAutomatic:Bool {savedEntries.contains(where:\.automatic)}
     func refresh(manual:Bool=false) {
-        let urls=entries.filter(\.automatic).map(\.trackingURL)
-        if manual && urls.isEmpty, let first=sortedEntries.first {open(first.trackingURL);return}
+        guard !busy else { return }
+        let urls=savedEntries.filter(\.automatic).map(\.trackingURL)
+        if manual && urls.isEmpty, let first=sortedEntries.first {recheck(first);return}
         refresh(urls:urls)
     }
 
@@ -238,25 +281,24 @@ final class ElsevierStore: NSObject, ObservableObject {
                 var completed = 0
                 for (index, url) in urls.enumerated() {
                     if Date()<retryAt {break}
-                    guard let current = entries.first(where: { $0.trackingURL == url }) else { continue }
+                    guard let current = savedEntries.first(where: { $0.trackingURL == url }) else { continue }
                     status = .running("正在读取 \(index + 1)/\(urls.count)…")
                     do {
                         let paper = try await read(url, script: script)
                         if let old=current.paper, old.seriesID != paper.seriesID || old.revision > paper.revision {
                             throw SubmissionReadError("官网稿件与上次记录不一致，已保留原记录")
                         }
-                        let next=Self.combining(entries.filter{$0.trackingURL != url},rows:[paper],from:url)
-                        try save(next)
-                        if let previous=current.paper, previous.seriesID==paper.seriesID,
-                           next.contains(where:{$0.trackingURL==url}) {
-                            SubmissionAlerts.shared.report("Elsevier",before:[.init(number:previous.number,status:previous.status)],
-                                after:[.init(number:paper.number,status:paper.status)])
+                        guard !blocks.contains(paper.removalID) else {
+                            try save(savedEntries.filter { $0.trackingURL != url })
+                            continue
                         }
+                        let next=Self.combining(savedEntries.filter{$0.trackingURL != url},rows:[paper],from:url)
+                        try save(next)
                         completed += 1
                     } catch {
                         let message = error.localizedDescription
                         if message.contains("限流") {limited(until:nil)}
-                        var next = entries
+                        var next = savedEntries
                         if let row = next.firstIndex(where: { $0.id == current.id }) {
                             next[row].error = message
                             try save(next)
@@ -298,7 +340,11 @@ final class ElsevierStore: NSObject, ObservableObject {
         } catch {
             throw SubmissionReadError("写入本机 Elsevier 投稿记录失败 · " + error.localizedDescription)
         }
-        entries = next
+        // Manual lookups and automatic trackers share one committed, visible list.
+        let before=papers.map(\.alertRow)
+        savedEntries = next
+        alerts.report("Elsevier", before:before, after:papers.map(\.alertRow), hasBaseline:hasBaseline)
+        if next.contains(where:{ $0.paper != nil }) { hasBaseline=true }
     }
 }
 
@@ -315,7 +361,6 @@ private final class ElsevierLookup: NSObject, NSWindowDelegate, WKNavigationDele
     private let read=NSButton(title:"读取投稿",target:nil,action:nil)
     private var imported=false
     private var generation=0
-    private var isChina:Bool {entry.host==ElsevierLinks.china}
     init(entry:URL,receive:@escaping (URL,[ElsevierPaper]) throws -> Void,closed:@escaping (Bool)->Void){
         self.entry=entry; self.receive=receive; self.closed=closed
         let config=WKWebViewConfiguration()
@@ -328,11 +373,10 @@ private final class ElsevierLookup: NSObject, NSWindowDelegate, WKNavigationDele
         window.minSize=NSSize(width:620,height:460)
         web.navigationDelegate=self
         web.allowsBackForwardNavigationGestures=true
-        let reset=NSButton(title:isChina ? "按稿号查询" : "期刊首页",target:self,action:#selector(startOver))
+        let reset=NSButton(title:"期刊首页",target:self,action:#selector(startOver))
         read.target=self;read.action=#selector(importResult)
         read.bezelColor = .systemPink
-        note.stringValue = isChina ? "填写初投稿号（去掉末尾 R1 等修订号）及通讯作者英文姓、名。完成验证后读取，之后可在稿件旁点「官网复查」。" :
-            "在期刊官网选择 Author，打开 Submissions Being Processed 等作者列表。仅读取当前页，之后可点「官网复查」。"
+        note.stringValue = "在期刊官网选择 Author，打开 Submissions Being Processed 等作者列表。仅读取当前页，之后可点「官网复查」。"
         note.font = .systemFont(ofSize:12)
         note.setContentHuggingPriority(.defaultLow,for:.horizontal)
         note.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
@@ -349,7 +393,7 @@ private final class ElsevierLookup: NSObject, NSWindowDelegate, WKNavigationDele
         web.load(URLRequest(url:entry))
     }
     func show(){ NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil) }
-    @objc private func startOver(){web.load(URLRequest(url:isChina ? ElsevierLinks.query : entry))}
+    @objc private func startOver(){web.load(URLRequest(url:entry))}
     func windowWillClose(_ notification:Notification){
         generation+=1;web.stopLoading();web.navigationDelegate=nil;closed(imported)
     }
@@ -359,7 +403,6 @@ private final class ElsevierLookup: NSObject, NSWindowDelegate, WKNavigationDele
         if action.targetFrame?.isMainFrame == true {
             guard let url=action.request.url,let parts=URLComponents(url:url,resolvingAgainstBaseURL:false),
                   ElsevierLinks.secure(parts),let host=parts.host?.lowercased(),
-                  isChina ? (host==ElsevierLinks.china && parts.path.hasPrefix("/st-wechat/")) :
                     [ElsevierLinks.manager,"id.elsevier.com","auth.elsevier.com"].contains(host)
             else {note.stringValue="未打开非投稿站点，请在官方页面查询。";decisionHandler(.cancel);return}
             generation+=1;read.isEnabled=true;window.title="PaperDeck · "+host
@@ -371,13 +414,11 @@ private final class ElsevierLookup: NSObject, NSWindowDelegate, WKNavigationDele
     }
     @objc private func importResult(){
         guard let page=web.url,let parts=URLComponents(url:page,resolvingAgainstBaseURL:false),ElsevierLinks.secure(parts),
-              isChina ? page.host==ElsevierLinks.china && page.path==ElsevierLinks.statusPath :
                 ElsevierLinks.destination(page.absoluteString)==entry,
               let file=Bundle.main.url(forResource:"ElsevierPortal",withExtension:"js"),
               let script=try? String(contentsOf:file,encoding:.utf8)
         else {note.stringValue="请先完成官网验证并打开投稿详情或作者列表。";return}
-        // An opaque or missing status ID is never reused. Reopen the official form instead.
-        let target=ElsevierLinks.destination(page.absoluteString) ?? ElsevierLinks.query
+        let target=entry
         let ticket=generation
         read.isEnabled=false
         Task { [weak self] in

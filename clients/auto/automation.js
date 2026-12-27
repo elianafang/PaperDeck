@@ -3,7 +3,7 @@
 (() => {
  const names=Deck.sources.slice(0,-1), id='paperdeck.auto.1';
  const dashboard=n=>n==='Taylor & Francis'||n==='Wiley';
- let state={sessions:{},period:60,install:true,accounts:{},pause:{},until:{},last:{},messages:{},failed:{}};
+ let state={profiles:{},sessions:{},period:60,install:true,accounts:{},pause:{},until:{},last:{},messages:{},failed:{}};
  try{Object.assign(state,JSON.parse(localStorage.getItem(id)||'{}'));}catch{}
  // Presence comes from native secure storage. No credentials in web storage.
  let ready=false, active='', waiting=[], updating=false, available='', updateText='检查更新',lastCheck=0;
@@ -12,6 +12,31 @@
    if(platform==='android')window.PaperDeck.post(JSON.stringify(data));
    else window.chrome.webview.postMessage(JSON.stringify(data));
  };
+ const scalable=platform==='windows'?phoneTextSize():null;
+ const sites=['OpenReview','IEEE','Springer Nature'];
+ const provider=key=>key.split('~')[0];
+ const extra=key=>/^(OpenReview|IEEE|Springer Nature)~[0-9a-f]{32}$/.test(key);
+ const keys=site=>[site,...Object.keys(state.accounts).filter(k=>extra(k)&&state.accounts[k]&&provider(k)===site)];
+ const caption=k=>state.profiles[k]?.alias||(extra(k)?'账号 '+Math.max(2,keys(provider(k)).indexOf(k)+1):'主账号');
+ const title=k=>provider(k)+(extra(k)||keys(k).length>1?' · '+caption(k):'');
+ let supportsProfiles=true;
+ const drafts=new Map();
+ function filters(){
+   const groups={};
+   for(const site of sites)groups[site]=keys(site).map(k=>({key:k,label:caption(k)}));
+   accountFilters(groups);
+ }
+ function openKey(k){
+   if(!extra(k))return openPortal(names.indexOf(k));
+   if(modal.open)modal.close();
+   if(!supportsProfiles){notice('请先升级 Android System WebView');return}
+   post({cmd:'openProfile',name:k});
+ }
+ function addProfile(site){
+   if(!supportsProfiles){notice('请先升级 Android System WebView 以支持独立账号');return}
+   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   editLogin(site+'~'+id);
+ }
  const refresh=button('↻ 刷新',()=>queue(names,true),'subtle');
  refresh.id='refresh-now'; $('more').before(refresh);
  const card=E('div','','auto-card');
@@ -44,20 +69,20 @@
    refresh.disabled=!!active||!ready;
    refresh.textContent=active?'刷新中…':'↻ 刷新';
    const rows=[];
-   for(const name of names){
+   for(const name of names.flatMap(keys)){
      const until=state.until[name]||0;
      const warning=!!(state.failed[name]||state.pause[name]||until>Date.now());
-     if(!withPapers.has(name) && !warning && active!==name && !(dashboard(name)&&state.sessions[name]))continue;
+     if(!withPapers.has(provider(name)) && !warning && active!==name && !(dashboard(name)&&state.sessions[name]))continue;
      const msg=active===name?'正在刷新…':until>Date.now()?'访问受限，'+new Date(until).toLocaleString()+' 后可刷新':
        state.pause[name]||state.messages[name]||(state.accounts[name]?'已连接':'本机记录');
      const cell=button('',()=>{
-       show(name+' · 刷新状态');
-       const i=names.indexOf(name);
-       $('view').append(E('p',msg),button(i===2?'单次读取':'打开官网 ↗',()=>openPortal(i),'wide'),
+       show(title(name)+' · 刷新状态');
+       const i=names.indexOf(provider(name));
+       $('view').append(E('p',msg),button(i===2?'单次读取':'打开官网 ↗',()=>openKey(name),'wide'),
          dashboard(name)?E('p','通过官网登录并读取投稿，刷新时复用登录状态。'):button('账号与自动登录',()=>editLogin(name),'wide'));
      },'sync-cell');
-     cell.title=name+' · '+msg;
-     cell.append(E('b',name),E('span',msg,active!==name && warning?'warn':''));
+     cell.title=title(name)+' · '+msg;
+     cell.append(E('b',title(name)),E('span',msg,active!==name && warning?'warn':''));
      const row=E('div','','sync-row');
      row.append(cell);
      rows.push({node:row,priority:active===name?1:warning?0:2});
@@ -69,6 +94,7 @@
  }
  function pref(){
    const area=E('section','','auto-settings');
+   if(scalable)area.append(scalable.control());
    area.append(E('h3','自动登录与刷新'));
    for(const n of names){
      const pair=E('div','','provider-actions');
@@ -83,6 +109,15 @@
        label.prepend(enabled);
        pair.append(label,button('官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
        area.append(pair);continue;
+     }
+     if(sites.includes(n)){
+       for(const k of keys(n)){
+         const strip=E('div','','provider-actions');
+         const row=button(title(k)+'　'+(state.accounts[k]?'已保存 · 管理':'设置'),()=>editLogin(k),'wide');
+         strip.append(row,button('官网 ↗',()=>openKey(k),'subtle'));area.append(strip);
+       }
+       area.append(button('＋ 添加 '+n+' 账号',()=>addProfile(n),'subtle add-login'));
+       continue;
      }
      const row=button(n+'　'+(state.accounts[n]?'已保存 · 管理':'设置'),()=>editLogin(n),'wide');
      pair.append(row,button(n==='Elsevier'?'单次读取':'官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
@@ -126,7 +161,7 @@
    lockEditor();
    const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    editorID=ticket;
-   editor(change?'修改 App 密码':hasPin?'查看或修改 '+name:'设置 PaperDeck 的 App 密码');
+   editor(change?'修改 App 密码':hasPin?'查看或修改 '+title(name):'设置 PaperDeck 的 App 密码');
    const view=$('view'),form=E('form');
    form.id='account-lock';
    view.append(E('p','仅在查看或修改已保存的账号时验证。启动、刷新和普通设置无需 App 密码。'),form);
@@ -159,7 +194,7 @@
    editorTimer=setTimeout(()=>{
      if(ticket===editorID){lockEditor();modal.close();notice('账号已重新锁定');}
    },300000);
-   editor(name+(name==='Elsevier'?' 追踪链接':' 自动登录'));
+   editor(title(name)+(name==='Elsevier'?' 追踪链接':' 自动登录'));
    const view=$('view'), form=E('form'), account=E('input'), password=E('input');
    const tracker=name==='Elsevier';
    view.append(E('p',tracker?'保存邮件追踪链接或追踪码可自动刷新。没有邮件链接可选择下方「按稿号查询」单次读取。':'只在此设备保存。会话过期后最多自动提交一次，验证失败时请手动处理。'));
@@ -177,6 +212,17 @@
      line.append(password,eye);pass.append(line);form.append(pass);
    }
    const submit=E('button',tracker?'保存并刷新':'保存并登录','primary wide');submit.type='submit';
+   const alias=E('input'),automatic=E('input');
+   if(sites.includes(provider(name))){
+     const note=E('label','账号备注（可选）'),auto=E('label','参与自动刷新','switch');
+     alias.placeholder='例如 学校、实验室';alias.maxLength=32;alias.value=state.profiles[name]?.alias||'';
+     automatic.type='checkbox';automatic.checked=state.profiles[name]?.enabled!==false;
+     note.append(alias);auto.prepend(automatic);form.append(note,auto);
+     if(username){
+       account.readOnly=true;
+       form.append(E('p','如需登录另一个账号，请在设置中选择「添加账号」。'));
+     }
+   }
    form.append(submit);view.append(form);
    if(tracker)view.append(button('按稿号查询 · 单次读取',()=>{account.value='';modal.close();location.href=bridge+'elsevier-cn'},'wide'));
    form.onsubmit=e=>{
@@ -190,16 +236,17 @@
        }username=path.slice(9);
      }
      if(!username)return;
+     if(sites.includes(provider(name)))drafts.set(name,{alias:alias.value.trim(),enabled:automatic.checked});
      submit.disabled=true;post({cmd:'save',name,ticket,username,password:password.value});
      password.value='';account.value='';modal.close();
    };
    if(state.accounts[name])view.append(button('移除本机自动登录信息',()=>{
      if(active){$('error').textContent='请在刷新完成后移除。';return;}
-     if(confirm('移除 '+name+' 自动登录信息？已打开的官网会话需在官网退出。')){
+     if(confirm('移除 '+title(name)+' 自动登录信息？已打开的官网会话需在官网退出。')){
        post({cmd:'forget',name,ticket});modal.close();
      }
    },'danger wide'));
-   if(!tracker)view.append(button('改用官网手动登录',()=>{modal.close();connect(names.indexOf(name));},'wide'));
+   if(!tracker)view.append(button('改用官网手动登录',()=>{openKey(name);},'wide'));
  }
  [...$('sources').children].forEach((node,i)=>{
    node.querySelector('button').textContent=i===2?'单次读取':'官网';
@@ -209,10 +256,11 @@
  function queue(list,manual=false){
    if(!ready)return;
    let any=false;
-   for(const name of list){
+   for(const name of (list===names?list.flatMap(keys):list)){
+     if(!manual&&state.profiles[name]?.enabled===false)continue;
      if(dashboard(name) ? !state.sessions[name] : !state.accounts[name] && !(name==='Springer Nature' && state.springerSession))continue;
      any=true;
-     if(state.until[name]>Date.now()||state.pause[name]||name===active||waiting.includes(name))continue;
+     if(state.until[provider(name)]>Date.now()||state.until[name]>Date.now()||state.pause[name]||name===active||waiting.includes(name))continue;
      if(manual||Date.now()-(state.last[name]||0)>=state.period*60000)waiting.push(name);
    }
    if(manual && !waiting.length&&!active){
@@ -223,6 +271,8 @@
  }
  function pump(){
    if(active || !waiting.length || (platform==='android' && document.hidden))return;
+   waiting=waiting.filter(k=>!(state.until[provider(k)]>Date.now()));
+   if(!waiting.length)return;
    active=waiting.shift();state.last[active]=Date.now();save();draw();
    post({cmd:'sync',name:active});
  }
@@ -258,14 +308,14 @@
    const {kind,name}=event;
    if(kind==='init'){
      hasPin=!!event.hasPin;state.accounts=event.accounts;
-     ready=true;draw();tick();return;
+     supportsProfiles=event.multiProfile!==false;ready=true;filters();draw();tick();return;
    }
    if(kind==='update'){
      updating=false;available=event.version||'';updateText=event.message||'检查更新';draw();
      if(available&&state.install&&!document.hidden)check(false);
      return;
    }
-   if(!names.includes(name))return;
+   if(!names.includes(name)&&!extra(name))return;
    if(kind==='editor'||kind==='pinChanged'||kind==='pinError'){
      hasPin=!!event.hasPin;
      if(event.ticket!==editorID||!modal.open)return;
@@ -280,33 +330,37 @@
    if(kind==='saved'||kind==='forgotten'){
      const saved=kind==='saved';
      if(name==='Springer Nature')delete state.springerSession;
+     if(saved&&drafts.has(name))state.profiles[name]=drafts.get(name);
+     if(!saved)delete state.profiles[name];
+     drafts.delete(name);
      state.accounts[name]=saved;delete state.failed[name];delete state.until[name];delete state.pause[name];delete state.messages[name];delete state.last[name];
-     save();draw();notice(name+(saved?' 已在本机加密保存':' 自动登录信息已移除'));
+     save();filters();draw();notice(title(name)+(saved?' 已在本机加密保存':' 自动登录信息已移除'));
      if(saved)queue([name],true);
      return;
    }
-   if(kind==='vaultError'){notice(name+' 保存失败，请检查设备的安全存储。');return;}
+   if(kind==='duplicate'){drafts.delete(name);notice('该平台已保存此账号，请直接管理原账号');return;}
+   if(kind==='vaultError'){drafts.delete(name);notice(title(name)+' 保存失败，请检查设备的安全存储。');return;}
    if(kind==='result'){
      if(event.reason==='ok'){
        try{
          const rows=JSON.parse(event.data).rows;
-         if(!Array.isArray(rows)||rows.some(p=>p.source!==name))throw Error();
-         savePapers(rows);
+         if(!Array.isArray(rows)||rows.some(p=>p.source!==provider(name)))throw Error();
+         savePapers(rows,name);
          delete state.pause[name];delete state.until[name];
          finish(name,(event.login?'自动登录':'已刷新')+' · '+rows.length+' 篇 · '+clock(Date.now()));
        }catch{finish(name,'写入失败，已保留原数据',true);}
        return;
      }
-     const messages={unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
+     const messages={unsupported:'请升级 Android System WebView 以使用多账号',unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
      const msg=messages[event.reason]||messages.error;
-     if(event.reason==='limit')state.until[name]=Date.now()+Math.max(30000,Number(event.retry)||300000);
+     if(event.reason==='limit')state.until[provider(name)]=state.until[name]=Date.now()+Math.max(30000,Number(event.retry)||300000);
      if(['verify','denied','manual','locked'].includes(event.reason))state.pause[name]=msg;
      finish(name,msg,true);
    }
  };
  const savePapers=window.applySyncedRows;
  window.manualSaved=(name,n)=>{
-    if(!names.includes(name))return;
+    if(!names.includes(name)&&!extra(name))return;
     // A one-time lookup may belong to a different paper. Preserve the saved
     // tracker's schedule, backoff, and pending credential state.
     if(name==='Elsevier'){

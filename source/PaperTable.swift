@@ -58,6 +58,7 @@ private struct AuthoredTitle: View {
         ].joined()
         let labels = roles.map(\.label).joined(separator: "、")
         Text(marks.isEmpty ? title : marks + " " + title)
+            .fontWeight(.medium)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(labels.isEmpty ? title : title + "，" + labels)
             .help(labels.isEmpty ? title : labels)
@@ -75,8 +76,8 @@ private struct AuthorRoleLegend: View {
         let active = role == selected
         return Button { choose(active ? nil : role) } label: {
             Text("\(role.marker) \(label) \(count)")
-                .font(.caption.monospacedDigit().weight(active ? .semibold : .regular))
-                .foregroundStyle(active ? accent : Color.white.opacity(0.78))
+                .font(.caption.monospacedDigit().weight(active ? .semibold : .medium))
+                .foregroundStyle(active ? accent : Color.white.opacity(0.88))
                 .lineLimit(1).minimumScaleFactor(0.74)
                 .padding(.horizontal, compact ? 2 : 5).frame(minHeight: 24)
                 .background(RoundedRectangle(cornerRadius: 6).fill(active ? accent.opacity(0.16) : Color.clear))
@@ -308,13 +309,13 @@ struct PanelFeed: Identifiable {
     @MainActor static func list(_ index:SubmissionIndex, _ review:PaperStore, _ ieee:IEEEStore,
                                 _ springer:IEEEStore, _ tracker:ElsevierStore, _ publishers:PublisherStores) -> [Self] {
         func journal(_ id:String, _ store:IEEEStore, _ count:Int) -> Self {
-            Self(id:id,name:store.login.portal.rawValue,total:count,records:store.snapshot?.manuscripts.count ?? 0,
-                 timestamp:store.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.status)
+            Self(id:id,name:store.login.portal.rawValue,total:count,records:store.displaySnapshot?.manuscripts.count ?? 0,
+                 timestamp:store.displaySnapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.displayStatus)
         }
         return [
             Self(id:"conference",name:"OpenReview",total:index.conferenceTotals.total,
-                 records:review.snapshot.venues.reduce(0){$0+$1.count},
-                 timestamp:SubmissionUpdateTime.recorded(review.snapshot.date),status:review.status),
+                 records:review.displaySnapshot.venues.reduce(0){$0+$1.count},
+                 timestamp:SubmissionUpdateTime.recorded(review.displaySnapshot.date),status:review.displayStatus),
             journal("ieee",ieee,index.ieeeTotals.total),
             journal("springer",springer,index.springerTotals.total),
             Self(id:"elsevier",name:"Elsevier",total:index.elsevierTotals.total,records:tracker.papers.count,
@@ -333,20 +334,18 @@ struct PanelConnections {
     let springer:IEEEStore
     let tracker:ElsevierStore
     let publishers:PublisherStores
-    var canRefresh:Bool { publishers.stores.contains(where:\.active) || review.connected || ieee.active || springer.active || !tracker.entries.isEmpty }
+    var canRefresh:Bool { AccountDeck.current?.extras.isEmpty == false || publishers.stores.contains(where:\.active) || review.connected || ieee.active || springer.active || tracker.hasAutomatic || !tracker.entries.isEmpty }
     func refresh() {
-        if review.connected { review.refresh() }
-        if ieee.active { ieee.refresh() }
-        if springer.active { springer.refresh() }
+        AccountDeck.current?.refresh(.manual)
         publishers.refresh()
         tracker.refresh(manual:true)
     }
     func open(_ id:String) {
         switch id {
-        case "conference":review.connect()
-        case "ieee":ieee.connect()
-        case "springer":springer.connect()
-        case "elsevier":tracker.addTrackingLink()
+        case "conference":AccountDeck.current?.open(.openReview)
+        case "ieee":AccountDeck.current?.open(.ieee)
+        case "springer":AccountDeck.current?.open(.springer)
+        case "elsevier":tracker.addSubmission()
         default:publishers.open(id)
         }
     }
@@ -445,7 +444,10 @@ private struct PaperDetails: View {
                               overall: overallText(paper.overallAssessments), roles: index.resolved(venue.attemptID(paper),paper.authorRoles))
                         .font(.caption)
                         .submissionStyle(index, venue.attemptID(paper))
-                        .contextMenu { TransferCommands(index: index, id: venue.attemptID(paper)) }
+                        .contextMenu {
+                            TransferCommands(index: index, id: venue.attemptID(paper))
+                            SubmissionRemovalMenu(id: venue.attemptID(paper), reference: venue.displayName + " #" + paper.number)
+                        }
                 }
             } else {
                 Text("点击刷新以载入逐篇明细").font(.caption).padding(.vertical, 8)
@@ -524,7 +526,7 @@ private struct JournalReference: View {
         let id = number.isEmpty ? "待分配稿号" : number
         let full = publication.isEmpty ? id : publication + " · " + id
         Text(compact ? id : full)
-            .font(.caption2).foregroundStyle(.secondary)
+            .font(.caption2.weight(.medium)).foregroundStyle(PaperInk.muted)
             .fixedSize(horizontal: false, vertical: true)
             .help(full)
             .accessibilityLabel(full)
@@ -542,10 +544,10 @@ private struct JournalSection: View {
         let count = index.journalTotals(store.login.portal.rawValue).total
         HStack(spacing: 4) {
             SourceDisclosure(title: "期刊投稿", source: store.login.portal.rawValue,
-                             summary: count > 0 ? "\(count) 篇" : "历史 \(store.snapshot?.manuscripts.count ?? 0) 篇",
+                             summary: count > 0 ? "\(count) 篇" : "历史 \(store.displaySnapshot?.manuscripts.count ?? 0) 篇",
                              expanded: expanded, toggle: toggle)
-            Button(action: store.connect) {
-                Image(systemName: store.snapshot == nil ? "person.crop.circle.badge.plus" : "arrow.up.right")
+            Button(action: { if store.login.portal.sessionOnly {store.connect()} else {AccountDeck.current?.open(store.login.portal)} }) {
+                Image(systemName: store.displaySnapshot == nil ? "person.crop.circle.badge.plus" : "arrow.up.right")
                     .frame(width: 22, height: 26)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundStyle(accent)
@@ -555,7 +557,7 @@ private struct JournalSection: View {
 
         if expanded {
             VStack(alignment: .leading, spacing: 0) {
-                if let snapshot = store.snapshot {
+                if let snapshot = store.displaySnapshot {
                     if snapshot.manuscripts.isEmpty {
                         Text("\(store.login.portal.rawValue) 暂无投稿").font(.caption).padding(.vertical, 6)
                     } else {
@@ -579,11 +581,16 @@ private struct JournalSection: View {
                                     .fixedSize(horizontal: false, vertical: true).frame(width: 98, alignment: .trailing)
                             }.font(.caption).padding(.vertical, 5)
                                 .submissionStyle(index, paper.attemptID)
-                                .contextMenu { TransferCommands(index: index, id: paper.attemptID) }
+                                .contextMenu {
+                                    TransferCommands(index: index, id: paper.attemptID)
+                                    SubmissionRemovalMenu(id: paper.attemptID, reference: paper.source + " · " + paper.displayNumber)
+                                }
                         }
                     }
                 } else {
-                    Button("登录 \(store.login.portal.rawValue) 以读取作者投稿", action: store.connect)
+                    Button("登录 \(store.login.portal.rawValue) 以读取作者投稿") {
+                        if store.login.portal.sessionOnly {store.connect()} else {AccountDeck.current?.open(store.login.portal)}
+                    }
                         .buttonStyle(.link).font(.caption).padding(.vertical, 6)
                 }
             }.padding(.horizontal, 8)
@@ -611,16 +618,16 @@ private struct ElsevierSection: View {
             SourceDisclosure(title: "期刊投稿", source: "Elsevier",
                              summary: summary.isEmpty ? "历史 \(store.papers.count) 篇" : summary,
                              expanded: expanded, toggle: toggle)
-            Button(action: store.addTrackingLink) {
+            Button(action: store.addSubmission) {
                 Image(systemName: "plus").frame(width: 22, height: 26).contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundStyle(accent).disabled(store.refreshing)
-                .help("通过邮件、稿号或期刊后台添加 Elsevier 投稿").accessibilityLabel("添加 Elsevier 投稿")
+                .help("按稿号和通讯作者姓名查询").accessibilityLabel("添加 Elsevier 投稿")
         }.font(.subheadline)
 
         if expanded {
             VStack(alignment: .leading, spacing: 0) {
                 if store.entries.isEmpty {
-                    Button("添加链接或按稿号查询", action: store.addTrackingLink)
+                    Button("按稿号查询", action: store.addSubmission)
                         .buttonStyle(.link).font(.caption).padding(.vertical, 6)
                 } else {
                     HStack {
@@ -659,14 +666,19 @@ private struct ElsevierSection: View {
                                     Image(systemName: "arrow.up.right").frame(width: 16)
                                 }.foregroundStyle(accent).accessibilityLabel("打开 Elsevier 追踪页面")
                             } else {
-                                Button("官网复查"){store.open(entry.trackingURL)}
-                                    .buttonStyle(.link).disabled(store.refreshing).help("官网验证后读取，不参与定时刷新")
+                                Button("复查"){store.recheck(entry)}
+                                    .buttonStyle(.link).disabled(store.refreshing).help("重新查询这篇稿件")
                             }
                         }.font(.caption).padding(.vertical, 5)
+                            .id(entry.id)
                             .submissionStyle(index, entry.paper?.attemptID ?? "")
                             .contextMenu {
-                                if let paper = entry.paper { TransferCommands(index: index, id: paper.attemptID) }
-                                Button("从组件移除") { store.remove(entry) }.disabled(store.refreshing)
+                                if let paper = entry.paper {
+                                    TransferCommands(index: index, id: paper.attemptID)
+                                    SubmissionRemovalMenu(id: paper.attemptID, reference: "Elsevier · " + paper.number, manual: !entry.automatic)
+                                } else {
+                                    Button("移除追踪链接") { store.remove(entry) }.disabled(store.refreshing)
+                                }
                             }
                     }
                 }
@@ -925,7 +937,7 @@ private struct MiniOverview: View {
             }
         }
         .buttonStyle(.plain).foregroundStyle(.white).monospacedDigit()
-        .shadow(color: .black.opacity(0.65), radius: 1.3, y: 1)
+        .shadow(color: .black.opacity(0.4), radius: 0.5, y: 0.5)
         .padding(.horizontal, 12).frame(width: MiniPaperPanel.width)
         .padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous)
@@ -956,7 +968,7 @@ struct MiniPaperPanel: View {
 
     private func sources(_ index: SubmissionIndex) -> [MiniSource] {
         func included(_ id: String) -> Bool { index.visible(id) && !index.excluded(id) }
-        let venues = store.snapshot.venues
+        let venues = store.displaySnapshot.venues
         let rated = venues.reduce(0) { count, venue in
             count + (venue.papers ?? []).filter { paper in
                 guard included(venue.attemptID(paper)) else { return false }
@@ -964,21 +976,21 @@ struct MiniPaperPanel: View {
                 return ratings.contains { $0.contains(where: \.isNumber) }
             }.count
         }
-        let journals = (ieee.snapshot?.manuscripts ?? []).filter { included($0.attemptID) }
+        let journals = (ieee.displaySnapshot?.manuscripts ?? []).filter { included($0.attemptID) }
         let reviewing = journals.filter { $0.status.localizedCaseInsensitiveContains("under review") }.count
-        let conference = SyncBadge("会议", store.status, SubmissionUpdateTime.recorded(store.snapshot.date),
+        let conference = SyncBadge("会议", store.displayStatus, SubmissionUpdateTime.recorded(store.displaySnapshot.date),
                                    limited: store.login.limited, paused: store.login.paused)
-        let journal = SyncBadge("IEEE", ieee.status, ieee.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "",
+        let journal = SyncBadge("IEEE", ieee.displayStatus, ieee.displaySnapshot.map { SubmissionUpdateTime.format($0.date) } ?? "",
                                 limited: ieee.login.limited, paused: ieee.login.paused)
         var rows = [
             MiniSource(conference, index.conferenceTotals, "有评分 \(rated)", venues.map { ($0.displayName, index.statistics($0).total) }),
             MiniSource(journal, index.ieeeTotals, "审稿中 \(reviewing)", journals.map { ($0.publication, 1) })
         ]
-        for journal in [springer] + publishers.stores where journal.active {
-            let papers=(journal.snapshot?.manuscripts ?? []).filter { included($0.attemptID) }
+        for journal in [springer] + publishers.stores where journal.active || journal.displaySnapshot != nil {
+            let papers=(journal.displaySnapshot?.manuscripts ?? []).filter { included($0.attemptID) }
             let name=journal.login.portal.rawValue
             let counts=index.journalTotals(name)
-            let badge=SyncBadge(name,journal.status,journal.snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "",
+            let badge=SyncBadge(name,journal.displayStatus,journal.displaySnapshot.map { SubmissionUpdateTime.format($0.date) } ?? "",
                                 limited:journal.login.limited,paused:journal.login.paused)
             rows.append(MiniSource(badge,counts,"在投 \(counts.pending)",papers.map { ($0.publication,1) }))
         }
@@ -992,7 +1004,7 @@ struct MiniPaperPanel: View {
     }
 
     private var submissionIndex: SubmissionIndex {
-        SubmissionIndex(venues: store.snapshot.venues, ieee: (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []) + publishers.papers,
+        SubmissionIndex(venues: store.displaySnapshot.venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
                                     elsevier: elsevier.papers, choices: choices.values, role: sizing.selectedRole)
     }
 
@@ -1006,7 +1018,7 @@ struct MiniPaperPanel: View {
         let connections=PanelConnections(review:store,ieee:ieee,springer:springer,tracker:elsevier,publishers:publishers)
         let panel = MiniOverview(totals: index.totals, sources: Array(rows.prefix(2)), extra:max(0,rows.count-2), attention:alerts, roles: index.roles,
                                  selected: sizing.selectedRole, select: { sizing.selectedRole = $0 },
-                                 busy: store.refreshing || ieee.refreshing || springer.refreshing || publishers.busy || elsevier.refreshing,
+                                 busy: AccountDeck.current?.busy == true || store.refreshing || ieee.refreshing || springer.refreshing || publishers.busy || elsevier.refreshing,
                                  restore: restore) {
             if connections.canRefresh { connections.refresh() } else { restore() }
         }.onChange(of: rows.count, initial:true) { _, count in
@@ -1036,6 +1048,7 @@ struct PaperPanel: View {
     private let tableHeight = State<CGFloat>(initialValue: 128)
     let minimize: () -> Void
     private let historyState=State(initialValue:false)
+    private let importedID = State<String?>(initialValue: nil)
     private let platformState=State(initialValue:false)
     @AppStorage(ConferenceClock.key) private var conferenceZone = ConferenceClock.defaultID
     @Environment(\.timeZone) private var systemTimeZone
@@ -1071,8 +1084,8 @@ struct PaperPanel: View {
     }
 
     var body: some View {
-        let venues = store.snapshot.venues
-        let index = SubmissionIndex(venues: venues, ieee: (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []) + publishers.papers,
+        let venues = store.displaySnapshot.venues
+        let index = SubmissionIndex(venues: venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
                                     elsevier: elsevier.papers, choices: choices.values, role: selectedRole)
         let totals = index.totals
         let showHistory=historyState.wrappedValue
@@ -1082,7 +1095,7 @@ struct PaperPanel: View {
         let history = !index.filtering && feeds.contains(where:\.historyOnly)
         // Filtering papers must not dismiss another account’s last update.
         let unfiltered = index.filtering ? SubmissionIndex(venues:venues,
-            ieee:(ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []) + publishers.papers,
+            ieee:(ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
             elsevier:elsevier.papers,choices:choices.values) : index
         let updatesToShow = PanelFeed.updates(index.filtering ? PanelFeed.list(unfiltered,store,ieee,springer,elsevier,publishers) : feeds)
         let venueIDs = Set(venues.filter { index.filtering ? index.statistics($0).total > 0 : $0.count > 0 }.map(\.console))
@@ -1134,14 +1147,14 @@ struct PaperPanel: View {
                                             }.contentShape(Rectangle())
                                         }.buttonStyle(.plain)
                                         if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }),
-                                           journal.snapshot == nil && feed.priority == 2 {
+                                           journal.displaySnapshot == nil && feed.priority == 2 {
                                             Text("首次在官网登录，后续刷新复用登录状态").font(.caption).foregroundStyle(.secondary)
                                         } else {
                                             Text(SyncBadge(feed.name,feed.status,feed.timestamp).tooltip)
                                                 .font(.caption).foregroundStyle(feed.priority==0 ? Color.orange : .secondary)
                                                 .fixedSize(horizontal:false,vertical:true).textSelection(.enabled)
                                         }
-                                        if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }), journal.snapshot != nil {
+                                        if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }), journal.displaySnapshot != nil {
                                             Toggle("启动和定时刷新",isOn:Binding(get:{journal.automaticRefresh},set:{journal.automaticRefresh=$0}))
                                                 .font(.caption).toggleStyle(.checkbox)
                                                 .help("关闭后仅手动刷新，定时刷新仍遵循首选项中的总开关")
@@ -1180,9 +1193,10 @@ struct PaperPanel: View {
                 } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold))
                         .frame(width: 28, height: 26)
-                }.buttonStyle(.plain).disabled(store.refreshing || ieee.refreshing || springer.refreshing || publishers.busy || elsevier.refreshing || updates.installing)
+                }.buttonStyle(.plain).disabled(AccountDeck.current?.busy == true || store.refreshing || ieee.refreshing || springer.refreshing || publishers.busy || elsevier.refreshing || updates.installing)
                     .help("刷新已连接的投稿来源").accessibilityLabel("刷新投稿状态")
             }
+            AccountDeck.current?.picker
             HStack(spacing: 12) {
                 PaperTotalBadge(total: totals.total)
                 Text("\(totals.pending) 在投")
@@ -1198,66 +1212,81 @@ struct PaperPanel: View {
                 }
             }.font(.subheadline.monospacedDigit()).foregroundStyle(accent)
             AuthorRoleLegend(rolesByPaper: index.roles, selected: selectedRole, choose: select)
-            ScrollView {
-                VStack(spacing: 0) {
-                    Divider()
-                    if visible.isEmpty && selectedRole == nil {
-                        Button { platformState.wrappedValue=true } label: {
-                            Label(connections.canRefresh ? "暂无在投或录用稿件 · 管理平台" : "连接投稿平台",
-                                  systemImage: PanelConnections.symbol)
-                        }
-                            .buttonStyle(.plain).foregroundStyle(accent).padding(.vertical,10)
-                    }
-                    if let selectedRole, totals.total == 0 {
-                        Text("暂无标记为\(selectedRole.label)的在投或录用论文")
-                            .font(.caption).foregroundStyle(.secondary).padding(.vertical, 12)
-                    }
-                    if visible.contains("conference") {
-                        HStack(spacing: 4) {
-                            SourceDisclosure(title: "会议投稿", source: "OpenReview",
-                                             summary: index.conferenceTotals.total > 0 ? "\(index.conferenceTotals.total) 篇" : "历史 \(venues.reduce(0){$0+$1.count}) 篇",
-                                             expanded: expanded("conference", conferencesExpanded)) { toggle("conference") { conferencesExpanded.toggle() } }
-                            Button { store.connect() } label: {
-                                Image(systemName: "arrow.up.right").frame(width: 22, height: 26)
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(.plain).foregroundStyle(accent)
-                                .help("打开 OpenReview 官网")
-                                .accessibilityLabel("打开 OpenReview 官网")
-                        }.font(.subheadline)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
                         Divider()
-                        if expanded("conference", conferencesExpanded) {
-                            conferenceTable(index)
+                        if visible.isEmpty && selectedRole == nil {
+                            Button { platformState.wrappedValue=true } label: {
+                                Label(connections.canRefresh ? "暂无在投或录用稿件 · 管理平台" : "连接投稿平台",
+                                      systemImage: PanelConnections.symbol)
+                            }
+                                .buttonStyle(.plain).foregroundStyle(accent).padding(.vertical,10)
                         }
-                    }
-                    if visible.contains("ieee") {
-                        JournalSection(compact: compactJournals.wrappedValue, index: index, store: ieee, expanded: expanded("ieee", journalsExpanded)) {
-                            toggle("ieee") { journalsExpanded.toggle() }
+                        if let selectedRole, totals.total == 0 {
+                            Text("暂无标记为\(selectedRole.label)的在投或录用论文")
+                                .font(.caption).foregroundStyle(.secondary).padding(.vertical, 12)
                         }
-                    }
-                    if visible.contains("springer") {
-                        JournalSection(compact: compactJournals.wrappedValue, index: index, store: springer, expanded: expanded("springer", springerExpanded)) {
-                            toggle("springer") { springerExpanded.toggle() }
-                        }
-                    }
-                    ForEach(publishers.stores, id:\.login.portal) { journal in
-                        let key = journal.login.portal.key
-                        if visible.contains(key) {
-                            JournalSection(compact:compactJournals.wrappedValue,index:index,store:journal,
-                                           expanded:expanded(key,openPublishers.contains(key))) {
-                                toggle(key) { openPublishers.formSymmetricDifference([key]) }
+                        if visible.contains("conference") {
+                            HStack(spacing: 4) {
+                                SourceDisclosure(title: "会议投稿", source: "OpenReview",
+                                                 summary: index.conferenceTotals.total > 0 ? "\(index.conferenceTotals.total) 篇" : "历史 \(venues.reduce(0){$0+$1.count}) 篇",
+                                                 expanded: expanded("conference", conferencesExpanded)) { toggle("conference") { conferencesExpanded.toggle() } }
+                                Button { AccountDeck.current?.open(.openReview) } label: {
+                                    Image(systemName: "arrow.up.right").frame(width: 22, height: 26)
+                                        .contentShape(Rectangle())
+                                }.buttonStyle(.plain).foregroundStyle(accent)
+                                    .help("打开 OpenReview 官网")
+                                    .accessibilityLabel("打开 OpenReview 官网")
+                            }.font(.subheadline)
+                            Divider()
+                            if expanded("conference", conferencesExpanded) {
+                                conferenceTable(index)
                             }
                         }
-                    }
-                    if visible.contains("elsevier") {
-                        ElsevierSection(compact: compactJournals.wrappedValue, index: index, store: elsevier, expanded: expanded("elsevier", elsevierExpanded)) {
-                            toggle("elsevier") { elsevierExpanded.toggle() }
+                        if visible.contains("ieee") {
+                            JournalSection(compact: compactJournals.wrappedValue, index: index, store: ieee, expanded: expanded("ieee", journalsExpanded)) {
+                                toggle("ieee") { journalsExpanded.toggle() }
+                            }
                         }
+                        if visible.contains("springer") {
+                            JournalSection(compact: compactJournals.wrappedValue, index: index, store: springer, expanded: expanded("springer", springerExpanded)) {
+                                toggle("springer") { springerExpanded.toggle() }
+                            }
+                        }
+                        ForEach(publishers.stores, id:\.login.portal) { journal in
+                            let key = journal.login.portal.key
+                            if visible.contains(key) {
+                                JournalSection(compact:compactJournals.wrappedValue,index:index,store:journal,
+                                               expanded:expanded(key,openPublishers.contains(key))) {
+                                    toggle(key) { openPublishers.formSymmetricDifference([key]) }
+                                }
+                            }
+                        }
+                        if visible.contains("elsevier") {
+                            ElsevierSection(compact: compactJournals.wrappedValue, index: index, store: elsevier, expanded: expanded("elsevier", elsevierExpanded)) {
+                                toggle("elsevier") { elsevierExpanded.toggle() }
+                            }
+                        }
+                    }.padding(.horizontal, 2)
+                        .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { tableHeight.wrappedValue = $0 }
+                }
+                .onChange(of: selectedRole) { _, _ in collapsed.removeAll() }
+                .id(selectedRole).frame(height: sizing.manual ? nil : min(tableHeight.wrappedValue, 268))
+                .onReceive(elsevier.didImport) { entry in
+                    select(nil)
+                    elsevierExpanded = true
+                    importedID.wrappedValue = entry.id
+                }
+                .onChange(of: importedID.wrappedValue) { _, id in
+                    guard let id else { return }
+                    if unfiltered.elsevierTotals.total == 0 { historyState.wrappedValue = true }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(id, anchor: .center)
+                        importedID.wrappedValue = nil
                     }
-                }.padding(.horizontal, 2)
-                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { tableHeight.wrappedValue = $0 }
+                }
             }
-            .onChange(of: selectedRole) { _, _ in collapsed.removeAll() }
-            .id(selectedRole).frame(height: sizing.manual ? nil : min(tableHeight.wrappedValue, 268))
             HStack(alignment: .bottom, spacing: 4) {
                 VStack(alignment:.leading,spacing:3) {
                     ForEach(updatesToShow.prefix(2)) { feed in
@@ -1265,8 +1294,8 @@ struct PaperPanel: View {
                                          timestamp:feed.timestamp,status:feed.status)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
-                if [store.login,ieee.login,springer.login].contains(where: { $0.enabled && $0.needsLoginRepair }) {
-                    Button("恢复自动登录") { Preferences.repairLogin(store,ieee,springer) }
+                if ([store.login,ieee.login,springer.login]+(AccountDeck.current?.extraLogins ?? [])).contains(where: { $0.enabled && $0.needsLoginRepair }) {
+                    Button("恢复自动登录") { Preferences.repairLogin(store,ieee,springer,additional:AccountDeck.current?.extraLogins ?? []) }
                         .buttonStyle(.plain).foregroundStyle(accent).font(.caption.bold())
                         .help("用 PaperDeck 的 App 密码重新绑定钥匙串，并重试失败的平台")
                 }
@@ -1297,7 +1326,7 @@ struct PaperPanel: View {
                 Color.clear.frame(width: 22, height: 1)
             }.font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.vertical, 3)
-            ForEach(store.snapshot.venues.filter { selectedRole == nil ? $0.count > 0 : index.statistics($0).total > 0 }, id: \.console) { venue in
+            ForEach(store.displaySnapshot.venues.filter { selectedRole == nil ? $0.count > 0 : index.statistics($0).total > 0 }, id: \.console) { venue in
                 let open = expanded(venue.console, store.expanded.contains(venue.console))
                 let schedule = clock.forConsole(venue.console)
                 let headingHeight: CGFloat = schedule == nil ? 26 : 22

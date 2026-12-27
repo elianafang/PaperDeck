@@ -1,3 +1,4 @@
+import WebKit
 import SwiftUI
 import Security
 import LocalAuthentication
@@ -79,9 +80,18 @@ enum DeviceLogin {
         return entry.accounts
     }
 }
+extension AccountVault.Profile {
+    var key:String {portal.rawValue+"~"+id.uuidString.lowercased().replacingOccurrences(of:"-",with:"")}
+    static func identifier(_ key:String)->UUID? {
+        guard let raw=key.split(separator:"~").last,raw.count==32,key.contains("~") else {return nil}
+        var str=String(raw)
+        for at in [20,16,12,8] {str.insert("-",at:str.index(str.startIndex,offsetBy:at))}
+        return UUID(uuidString:str)
+    }
+}
 extension AccountVault.Accounts {
-    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ trackersOn:Bool)->Self {
-        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,trackers:trackersOn ? trackers:nil)
+    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ trackersOn:Bool,_ springerOn:Bool=true)->Self {
+        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,springer:springerOn ? springer:nil,extras:extras?.filter(\.profile.enabled),aliases:aliases,trackers:trackersOn ? trackers:nil)
     }
 }
 
@@ -90,8 +100,9 @@ extension AccountVault.Accounts {
 struct RefreshSettings {
     var review=true, ieee=true, trackers=true, cookies=false
     var interval=30
+    var springer=true
     func commit(_ previous:AccountVault.Accounts,_ next:AccountVault.Accounts,to defaults:UserDefaults) {
-        for (name,old,new) in [("OpenReview",previous.review,next.review),("IEEE",previous.ieee,next.ieee)] {
+        for (name,old,new) in [("OpenReview",previous.review,next.review),("IEEE",previous.ieee,next.ieee),("Springer Nature",previous.springer,next.springer)] {
             if old?.account != new?.account {
                 defaults.set(true,forKey:"reset."+name)
                 defaults.removeObject(forKey:"connected."+name)
@@ -103,6 +114,29 @@ struct RefreshSettings {
             }
         }
         if previous.trackers != next.trackers {RefreshSchedule(defaults:defaults).reset("Elsevier")}
+        let oldKeys=defaults.stringArray(forKey:"additionalProfiles") ?? []
+        let keys=(next.extras ?? []).map{$0.profile.key}
+        for key in oldKeys where !keys.contains(key) {
+            for prefix in ["paused.","auto.","denied.","connected.","alias."] {defaults.removeObject(forKey:prefix+key)}
+            RefreshSchedule(defaults:defaults).reset(key)
+            if let id=AccountVault.Profile.identifier(key) {Task { @MainActor in
+                    let data=WKWebsiteDataStore(forIdentifier:id)
+                    await data.removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(),modifiedSince:.distantPast)
+                }}
+        }
+        defaults.set(keys,forKey:"additionalProfiles")
+        for item in next.extras ?? [] {
+            let key=item.profile.key
+            defaults.set(item.profile.enabled,forKey:"auto."+key)
+            defaults.set(item.profile.alias,forKey:"alias."+key)
+            if !((previous.extras ?? []).contains(item)) {
+                RefreshSchedule(defaults:defaults).reset(key)
+                defaults.removeObject(forKey:"denied."+key)
+                defaults.removeObject(forKey:"paused."+key)
+            }
+        }
+        defaults.set(next.aliases ?? [:],forKey:"profileAliases")
+        defaults.set(springer,forKey:"auto.Springer Nature")
         defaults.set(review,forKey:"auto.OpenReview")
         defaults.set(ieee,forKey:"auto.IEEE")
         defaults.set(trackers,forKey:"auto.Elsevier")
@@ -133,7 +167,7 @@ final class Credentials: ObservableObject {
         }
         return active.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
             defaults.object(forKey:"auto.IEEE") as? Bool ?? true,
-            manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true))
+            manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true),defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true)
     }
     @Published var busy=false
     @Published var status=""
@@ -156,7 +190,7 @@ final class Credentials: ObservableObject {
                 }.value
                 guard generation==lockGeneration else {return}
                 let automatic=loaded.1.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
-                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Elsevier") as? Bool ?? true)
+                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Elsevier") as? Bool ?? true, defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true)
                 var warning=""
                 if defaults.bool(forKey:DeviceLogin.option) {
                     do {try await Task.detached {try writeLogin(automatic)}.value}
@@ -174,7 +208,7 @@ final class Credentials: ObservableObject {
         guard !busy,!locked else {return}
         let generation=lockGeneration,writeLogin=self.writeLogin
         let old=vault,previous=list,biometricsEnabled=biometrics
-        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.trackers)
+        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.trackers,settings.springer)
         busy=true
         let hadDeviceLogin=defaults.bool(forKey:DeviceLogin.option)
         let enableDevice=remember && !accounts.empty && deviceLogin
@@ -244,9 +278,11 @@ struct LoginFields:View {
     @Binding var login:String
     @Binding var password:String
     @Binding var automatic:Bool
+    @Binding var alias:String
     @State private var reveal=false
     var body:some View {
         Section(name){
+            TextField("备注（可选）",text:$alias)
             TextField("账号或邮箱",text:$login).textContentType(.username).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             HStack{
@@ -256,11 +292,24 @@ struct LoginFields:View {
                     .accessibilityLabel(reveal ? "隐藏密码":"显示密码")
             }
             Toggle("自动登录",isOn:$automatic)
-            if !login.isEmpty || !password.isEmpty {Button("删除本机账号",role:.destructive){login="";password="";reveal=false}}
+            if !login.isEmpty || !password.isEmpty {Button("删除本机账号",role:.destructive){login="";password="";alias="";reveal=false}}
         }
     }
 }
+private struct AdditionalLogin:Identifiable {
+    var id=UUID()
+    var portal:Portal
+    var user="", password="", alias=""
+    var enabled=true
+}
 struct AccountSheet: View {
+    @State private var extra=[AdditionalLogin]()
+    @State private var snName=""
+    @State private var snPass=""
+    @State private var orAlias=""
+    @State private var ieeeAlias=""
+    @State private var snAlias=""
+    @State private var snAuto=true
     @ObservedObject var store:Credentials
     let resume:Bool
     let textScale:CGFloat
@@ -296,6 +345,12 @@ struct AccountSheet: View {
     private func load(){
         orName=store.list.review?.account ?? "";orPass=store.list.review?.password ?? ""
         ieeeName=store.list.ieee?.account ?? "";ieeePass=store.list.ieee?.password ?? ""
+        snName=store.list.springer?.account ?? "";snPass=store.list.springer?.password ?? ""
+        snAuto=defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true
+        orAlias=store.list.aliases?["openReview"] ?? ""
+        ieeeAlias=store.list.aliases?["ieee"] ?? ""
+        snAlias=store.list.aliases?["springer"] ?? ""
+        extra=(store.list.extras ?? []).map{AdditionalLogin(id:$0.profile.id,portal:$0.profile.portal,user:$0.secret.account,password:$0.secret.password,alias:$0.profile.alias,enabled:$0.profile.enabled)}
         orAuto=defaults.object(forKey:"auto.OpenReview") as? Bool ?? true
         ieeeAuto=defaults.object(forKey:"auto.IEEE") as? Bool ?? true
         interval=RefreshSchedule(defaults:defaults).minutes
@@ -311,14 +366,31 @@ struct AccountSheet: View {
         let a=orName.trimmingCharacters(in:.whitespacesAndNewlines),b=ieeeName.trimmingCharacters(in:.whitespacesAndNewlines)
         guard a.isEmpty==orPass.isEmpty,b.isEmpty==ieeePass.isEmpty else {store.status="请完整填写账号和密码，或清空该平台的两栏。";return}
         if !trackingLink.isEmpty && !addTracker(){return}
+        let c=snName.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard c.isEmpty==snPass.isEmpty else {store.status="请补全 Springer Nature 账号或密码";return}
+        var seen=Set(["openReview|"+a.lowercased(),"ieee|"+b.lowercased(),"springer|"+c.lowercased()])
+        var profiles=[AccountVault.Extra]()
+        for draft in extra {
+            let user=draft.user.trimmingCharacters(in:.whitespacesAndNewlines)
+            if user.isEmpty && draft.password.isEmpty { continue }
+            guard !user.isEmpty,!draft.password.isEmpty else {store.status="请补全 "+draft.portal.rawValue+" 账号和密码";return}
+            guard seen.insert(draft.portal.key+"|"+user.lowercased()).inserted else {store.status=draft.portal.rawValue+" 账号重复";return}
+            let prior=store.list.extras?.first{$0.profile.id==draft.id}
+            let id=prior != nil && prior?.secret.account != user ? UUID():draft.id
+            let p=AccountVault.Profile(id:id,portal:draft.portal,name:user,alias:String(draft.alias.prefix(32)),enabled:draft.enabled)
+            profiles.append(.init(profile:p,secret:.init(account:user,password:draft.password)))
+        }
+        let aliases=["openReview":orAlias,"ieee":ieeeAlias,"springer":snAlias].filter{!$0.value.isEmpty}.mapValues{String($0.prefix(32))}
         let accounts=AccountVault.Accounts(review:a.isEmpty ? nil:AccountSecret(account:a,password:orPass),
                                            ieee:b.isEmpty ? nil:AccountSecret(account:b,password:ieeePass),
+                                           springer:c.isEmpty ? nil:.init(account:c,password:snPass),
+                                           extras:profiles.isEmpty ? nil:profiles,aliases:aliases.isEmpty ? nil:aliases,
                                            trackers:trackers.isEmpty ? nil:trackers)
         if remember && !accounts.empty {
             if pin != again {store.status="两次输入的 App 密码不同";return}
             if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
         }
-        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,trackers:trackAutomatically,cookies:acceptCookies,interval:interval)
+        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,trackers:trackAutomatically,cookies:acceptCookies,interval:interval,springer:snAuto)
         store.save(accounts,remember:remember,pass:pin,face:face,settings:settings,deviceLogin:deviceLogin){
             close(sync)
         }
@@ -333,8 +405,17 @@ struct AccountSheet: View {
                         if store.biometrics {Button("使用 Face ID 或 Touch ID"){store.unlock(nil){if resume{close(true)}else{load()}}}}
                     }
                 }else{
-                    LoginFields(name:"OpenReview",login:$orName,password:$orPass,automatic:$orAuto)
-                    LoginFields(name:"IEEE",login:$ieeeName,password:$ieeePass,automatic:$ieeeAuto)
+                    LoginFields(name:"OpenReview",login:$orName,password:$orPass,automatic:$orAuto,alias:$orAlias)
+                    LoginFields(name:"IEEE",login:$ieeeName,password:$ieeePass,automatic:$ieeeAuto,alias:$ieeeAlias)
+                    LoginFields(name:"Springer Nature",login:$snName,password:$snPass,automatic:$snAuto,alias:$snAlias)
+                    ForEach($extra){ $row in
+                        LoginFields(name:row.portal.rawValue+" · "+(row.alias.isEmpty ? "附加账号":row.alias),login:$row.user,password:$row.password,automatic:$row.enabled,alias:$row.alias)
+                    }.onDelete {extra.remove(atOffsets:$0)}
+                    Menu("＋ 添加账号"){
+                        ForEach([Portal.openReview,.ieee,.springer],id:\.self){ p in
+                            Button(p.rawValue){extra.append(AdditionalLogin(portal:p))}
+                        }
+                    }
                     Section("Elsevier 追踪链接"){
                         SecureField("粘贴邮件中的追踪链接或追踪码",text:$trackingLink)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()

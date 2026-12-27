@@ -4,12 +4,13 @@ function phoneTextSize(report=()=>{}){
  let fontPercent=100;
  try{
    const saved=Number(localStorage.getItem(fontKey));
-   if(saved>=85&&saved<=130&&saved%5===0)fontPercent=saved;
+   if(saved>=80&&saved<=150&&saved%5===0)fontPercent=saved;
  }catch{}
  function applySize(){
    const root=document.documentElement;
    root.style.setProperty('--text-scale',fontPercent/100);
    root.classList.toggle('large-text',fontPercent>110);
+   root.classList.toggle('largest-text',fontPercent>130);
  }
  applySize();
  function textSizeControl(){
@@ -21,7 +22,7 @@ function phoneTextSize(report=()=>{}){
    reset.id='font-reset';
    heading.append(title,value,reset);
    const slider=E('input');slider.id='font-size';slider.type='range';
-   slider.min='85';slider.max='130';slider.step='5';
+   slider.min='80';slider.max='150';slider.step='5';
    const smaller=button('A',()=>setSize(fontPercent-5,true),'smaller');
    const larger=button('A',()=>setSize(fontPercent+5,true),'larger');
    smaller.setAttribute('aria-label','缩小字号');
@@ -33,11 +34,11 @@ function phoneTextSize(report=()=>{}){
      slider.value=String(fontPercent);
      value.value=fontPercent+'%';
      slider.setAttribute('aria-valuetext',value.value);
-     smaller.disabled=fontPercent<=85;larger.disabled=fontPercent>=130;
+     smaller.disabled=fontPercent<=80;larger.disabled=fontPercent>=150;
      reset.disabled=fontPercent===100;
    }
    function setSize(percent,commit){
-     fontPercent=Math.min(130,Math.max(85,percent));
+     fontPercent=Math.min(150,Math.max(80,percent));
      applySize();display();
      try{localStorage.setItem(fontKey,String(fontPercent))}
      catch{help.textContent='当前字号仅本次有效，无法保存到本机'}

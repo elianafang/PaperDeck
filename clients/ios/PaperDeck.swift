@@ -46,10 +46,10 @@ struct RefreshSchedule {
     func due(at now:Date=Date())->Set<String> {
         let interval=TimeInterval(minutes)*60
         guard interval>0 else {return []}
-        return Set(Digest.sources.filter { name in
+        return Set((Digest.sources+(defaults.stringArray(forKey:"additionalProfiles") ?? [])).filter { name in
             guard defaults.object(forKey:"auto."+name) as? Bool != false,
                   !defaults.bool(forKey:"denied."+name),
-                  (defaults.object(forKey:"retry."+name) as? Date ?? .distantPast)<=now else {return false}
+                  (defaults.object(forKey:"retry."+String(name.prefix{$0 != "~"})) as? Date ?? .distantPast)<=now else {return false}
             if let started=defaults.object(forKey:"refresh.started."+name) as? Date {
                 // An interrupted submit leaves the pause flag in place. PortalRun
                 // may read an existing session, but must not resubmit the form.
@@ -94,18 +94,18 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let web:WKWebView
         let expires:Date
     }
-    private var challenges=[Portal:Challenge]()
+    private var challenges=[String:Challenge]()
     private func retainChallenge(_ run:PortalRun,_ web:WKWebView){
-        let source=run.source
+        let source=run.profileKey
         challenges[source]=Challenge(run:run,web:web,expires:Date().addingTimeInterval(300))
         DispatchQueue.main.asyncAfter(deadline:.now()+300){ [weak self,weak run] in
             guard let self,let run,self.challenges[source]?.run===run else {return}
             self.challenges.removeValue(forKey:source)
         }
     }
-    private func takeChallenge(_ source:Portal)->Challenge? {
+    private func takeChallenge(_ source:String)->Challenge? {
         guard let saved=challenges.removeValue(forKey:source),saved.expires>Date(),
-              defaults.bool(forKey:"paused."+source.rawValue) else {return nil}
+              defaults.bool(forKey:"paused."+source) else {return nil}
         return saved
     }
     override func didReceiveMemoryWarning(){
@@ -200,7 +200,10 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                         if self.request == .refresh && only == nil {self.request=nil}
                         self.start(true,only:only)
                     }
-                    else {_ = try? await self.home.evaluateJavaScript("notice('账号设置已关闭')")}
+                    else {
+                        self.publishProfiles()
+                        _ = try? await self.home.evaluateJavaScript("notice('账号设置已关闭')")
+                    }
                     if self.request != nil {self.activate()}
                 }
             }
@@ -214,16 +217,16 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if request != nil {activate()}
     }
     private func clearSwitchedSessions() async {
-        for name in [Portal.openReview,.ieee] where defaults.bool(forKey:"reset."+name.rawValue) {
+        for name in [Portal.openReview,.ieee,.springer] where defaults.bool(forKey:"reset."+name.rawValue) {
             await resetSession(name)
             defaults.removeObject(forKey:"reset."+name.rawValue)
         }
     }
     private func resetSession(_ site:Portal) async {
-        challenges.removeValue(forKey:site)
+        challenges.removeValue(forKey:site.rawValue)
         let db=WKWebsiteDataStore.default()
         let types=WKWebsiteDataStore.allWebsiteDataTypes()
-        let hosts=site == .openReview ? ["openreview.net"]:["ieee.org","researchexchange.com","scienceconnect.io"]
+        let hosts=site == .openReview ? ["openreview.net"]:site == .springer ? ["springernature.com"]:["ieee.org","researchexchange.com","scienceconnect.io"]
         let records=await db.dataRecords(ofTypes:types).filter { record in
             hosts.contains {record.displayName==$0 || record.displayName.hasSuffix("."+$0)}
         }
@@ -234,6 +237,11 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
               let command=message.body as? [String:Any],let cmd=command["cmd"] as? String else {return}
         switch cmd{
         case "accounts":accounts()
+        case "openProfile":
+            guard let key=command["profile"] as? String,
+                  (defaults.stringArray(forKey:"additionalProfiles") ?? []).contains(key),
+                  let p=Portal(rawValue:String(key.prefix{$0 != "~"})) else {return}
+            start(true,only:p,profile:key)
         case "refresh":start(true)
         case "summary":
             guard let data=try? JSONSerialization.data(withJSONObject:command["value"] ?? [:]),
@@ -245,10 +253,10 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         default:break
         }
     }
-    private func deliver(_ source:String,_ payload:String,_ time:Double,_ origin:String) async->Bool {
+    private func deliver(_ source:String,_ payload:String,_ time:Double,_ origin:String,profile:String?=nil) async->Bool {
         guard (try? Shared.validate(Data(payload.utf8),source:source)) != nil else {return false}
-        let saved=try? await home.callAsyncJavaScript("return window.mergeDelivery(source,payload,time,origin)",
-            arguments:["source":source,"payload":payload,"time":time,"origin":origin],in:nil,contentWorld:.page)
+        let saved=try? await home.callAsyncJavaScript("return window.mergeDelivery(source,payload,time,origin,profile)",
+            arguments:["source":source,"payload":payload,"time":time,"origin":origin,"profile":profile ?? source],in:nil,contentWorld:.page)
         return (saved as? Bool)==true
     }
     private func consume() async {
@@ -271,7 +279,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         running?.cancel()
         background?.stopLoading()
     }
-    private func start(_ manual:Bool,only:Portal?=nil,scheduled:Set<String> = []){
+    private func start(_ manual:Bool,only:Portal?=nil,scheduled:Set<String> = [],profile:String?=nil){
         guard ready,!preparing,running==nil,portal==nil,presentedViewController==nil,!store.busy,
               view.window?.windowScene?.activationState == .foregroundActive else {return}
         preparing=true
@@ -285,20 +293,44 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
             guard ready,view.window?.windowScene?.activationState == .foregroundActive,
                   UIApplication.shared.isProtectedDataAvailable,
                   running==nil,portal==nil,presentedViewController==nil else {return}
-            begin(manual,only:only,saved:saved,scheduled:scheduled)
+            begin(manual,only:only,saved:saved,scheduled:scheduled,profile:profile)
         }
     }
-    private func begin(_ manual:Bool,only:Portal?,saved:AccountVault.Accounts,scheduled:Set<String>){
-        let targets:[(Portal,AccountSecret?)]=[(.openReview,saved.review),(.ieee,saved.ieee)]
-        let connected=targets.filter { source,secret in
-            secret != nil || defaults.bool(forKey:"connected."+source.rawValue)
+    // Rebuild the selector on cold start and Save Only, without accessing credentials.
+    @discardableResult private func publishProfiles()->[(Portal,String,UUID)] {
+        var profiles=[(Portal,String,UUID)]()
+        let keys=defaults.stringArray(forKey:"additionalProfiles") ?? []
+        let aliases=defaults.dictionary(forKey:"profileAliases") as? [String:String] ?? [:]
+        var groups=[String:[[String:String]]]()
+        for p in [Portal.openReview,.ieee,.springer] {
+            groups[p.rawValue]=[["key":p.rawValue,"label":aliases[p.key] ?? "主账号"]]
+        }
+        for key in keys {
+            guard let p=Portal(rawValue:String(key.prefix{$0 != "~"})),!p.sessionOnly,
+                  let id=AccountVault.Profile.identifier(key) else {continue}
+            profiles.append((p,key,id))
+            let alias=defaults.string(forKey:"alias."+key) ?? ""
+            let n=(groups[p.rawValue]?.count ?? 0)+1
+            groups[p.rawValue]?.append(["key":key,"label":alias.isEmpty ? "账号 "+String(n):alias])
+        }
+        home.callAsyncJavaScript("window.profileChoices(groups)",arguments:["groups":groups],in:nil,in:.page,completionHandler:nil)
+        return profiles
+    }
+    private func begin(_ manual:Bool,only:Portal?,saved:AccountVault.Accounts,scheduled:Set<String>,profile:String?){
+        var targets:[(Portal,AccountSecret?,String,UUID?)]=[(.openReview,saved.review,"OpenReview",nil),(.ieee,saved.ieee,"IEEE",nil),(.springer,saved.springer,"Springer Nature",nil)]
+        for (p,key,id) in publishProfiles() {
+            let secret=saved.extras?.first{$0.profile.key==key && $0.profile.portal==p}?.secret
+            targets.append((p,secret,key,id))
+        }
+        let connected=targets.filter { _,secret,key,_ in
+            secret != nil || defaults.bool(forKey:"connected."+key)
         }
         let links=saved.trackers ?? []
         if only==nil {
-            availableSources=Set(connected.map{$0.0.rawValue})
+            availableSources=Set(connected.map{$0.2})
             if !links.isEmpty {availableSources?.insert("Elsevier")}
         }
-        let selected=only != nil ? targets.filter{$0.0==only}:connected.filter{manual || scheduled.contains($0.0.rawValue)}
+        let selected=only != nil ? targets.filter{$0.0==only && $0.2==(profile ?? only?.rawValue)}:connected.filter{manual || scheduled.contains($0.2)}
         let trackers=only==nil && (manual || scheduled.contains("Elsevier")) ? links:[]
         guard !selected.isEmpty || !trackers.isEmpty else {
             if manual && !store.locked {accounts()}
@@ -312,18 +344,18 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 home.evaluateJavaScript("window.busySync(false)",completionHandler:nil)
                 if request != nil {activate()}
             }
-            for (source,secret) in selected {
+            for (source,secret,name,identifier) in selected {
                 guard !Task.isCancelled else {return}
-                let name=source.rawValue
                 let allow=defaults.object(forKey:"auto."+name) as? Bool ?? true
                 schedule.start(name)
-                let savedPage=manual ? takeChallenge(source):nil
+                let savedPage=manual ? takeChallenge(name):nil
                 let web:WKWebView
                 if let savedPage {web=savedPage.web}
                 else {
                     let configuration=WKWebViewConfiguration()
+                    if let identifier {configuration.websiteDataStore=WKWebsiteDataStore(forIdentifier:identifier)}
                     #if targetEnvironment(simulator)
-                    if source == .ieee,let isolatedIEEE {configuration.websiteDataStore=isolatedIEEE}
+                    if source == .ieee,identifier==nil,let isolatedIEEE {configuration.websiteDataStore=isolatedIEEE}
                     #endif
                     #if PAPERDECK_TEST_FIXTURE
                     guard let makeTestWeb else {preconditionFailure("A portal test must use synthetic HTML")}
@@ -334,7 +366,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 }
                 backdrop.placeBehind(web)
                 background=web
-                let run=savedPage?.run ?? PortalRun(source,assets:resources)
+                let run=savedPage?.run ?? PortalRun(source,assets:resources,profile:name)
                 defer {
                     if visibleRun===run {hideLogin()}
                     web.removeFromSuperview();background=nil
@@ -358,7 +390,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 do {
                     let raw=try await run.run(in:web,account:allow && savedPage==nil ? secret:nil,interactive:manual,visible:only != nil)
                     try Task.checkCancellation()
-                    guard await deliver(name,raw,Date().timeIntervalSince1970*1000,run.attempted ? "自动登录":"已刷新")
+                    guard await deliver(source.rawValue,raw,Date().timeIntervalSince1970*1000,run.attempted ? "自动登录":"已刷新",profile:name)
                     else {throw SubmissionReadError("保存失败，已保留原记录")}
                     schedule.finish(name)
                     defaults.set(true,forKey:"connected."+name)
@@ -575,6 +607,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard portal == nil,running == nil,command.scheme == "paperdeck", command.host == "connect" else { return }
         switch command.path {
         case "/openreview": start(true,only:.openReview);return
+        case "/springer": start(true,only:.springer);return
         case "/ieee": start(true,only:.ieee);return
         default:
             guard command.query==nil,command.fragment==nil else {return}
@@ -670,6 +703,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 guard let self,navigation === self.homeNavigation else {return}
                 guard value as? Bool==true else {self.dashboardFailed();return}
                 self.ready=true
+                self.publishProfiles()
                 if self.preparing || self.running != nil {self.home.evaluateJavaScript("window.busySync(true)",completionHandler:nil)}
                 self.activate()
             }

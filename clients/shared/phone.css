@@ -126,3 +126,12 @@ html:root .search input,html:root label :is(input,textarea,select){font-size:max
  .large-text .heading h1{font-size:18px}
  .large-text .summary-stats b{font-size:12px}
 }
+
+@media(max-width:420px){
+ html.largest-text header .brand{font-size:0;gap:0;min-width:28px}
+ html.largest-text header .brand img{display:block;width:28px;height:28px}
+ .largest-text .summary-stats button,.largest-text .summary-roles button{padding-inline:1px}
+ .largest-text .text-size-heading{flex-wrap:wrap}
+ .largest-text .profile-filters select{flex-basis:100%}
+}
+.sync-status div b,.sync-cell b{max-width:42%;overflow:hidden;text-overflow:ellipsis}

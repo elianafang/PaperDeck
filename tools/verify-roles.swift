@@ -2,6 +2,7 @@ import Foundation
 // Run with the same model structs as the app. Never contacts a portal.
 func verifyRoles() {
     #if !LOCAL_WIDGET
+    verifySubmissionNotices()
     do {
         let code=UUID().uuidString
         let url="https://track.authorhub.elsevier.com/?uuid="+code
@@ -199,7 +200,7 @@ func verifyRoles() {
         precondition((try? IEEEStore.publisherRows("[]",portal:.wiley,previous:w))==nil)
         let before=tay.map { SubmissionChange(number:$0.number,status:$0.status,attemptID:$0.attemptID) }
         let after=[before[0],SubmissionChange(number:"21",status:"Accepted",attemptID:tay[1].attemptID)]
-        precondition(SubmissionChange.differences(before,after)==["21 · Rejected → Accepted"])
+        precondition(SubmissionChange.differences(before,after).map(\.message)==["21 · Rejected → Accepted"])
         print("PASS Taylor & Francis / Wiley isolation, counts, widget, notifications, pending IDs and retention")
     }
     #endif
@@ -267,3 +268,63 @@ func verifyRoles() {
     precondition(make(.last).totals.accepted == 2 && make(.corresponding).totals.total == 1)
     print("PASS author roles, overlapping authorship, closed and superseded submissions")
 }
+
+#if !LOCAL_WIDGET
+private func verifySubmissionNotices() {
+    func conference(_ number:String, reviews:Int?, score:String?=nil, status:PaperStatus = .pending) -> SubmissionChange {
+        let paper=Paper(number:number,title:"Private title",status:status,reviews:reviews,averageRating:score)
+        return Venue(name:"Conference",detail:"",console:"demo/Authors",pending:1,withdrawn:0,rejected:0,papers:[paper]).alertRows[0]
+    }
+    let old=conference("1",reviews:0)
+    let added=conference("2",reviews:1)
+    let archived=conference("3",reviews:0,status:.withdrawn)
+    let rejected=conference("4",reviews:0,status:.rejected)
+    let addedRows=SubmissionChange.differences([old],[old,archived,added,rejected,added])
+    precondition(addedRows.map(\.message)==["新增投稿 · 2 · 待定"])
+    precondition(SubmissionChange.differences([], [old,added],hasBaseline:false).isEmpty)
+    precondition(SubmissionChange.differences([], [added],hasBaseline:true).count==1) // first paper in a new venue
+    precondition(SubmissionChange.differences([old], [conference("1",reviews:nil)]).isEmpty)
+    let reviewed=conference("1",reviews:2,score:"4/5",status:.accepted)
+    let updates=SubmissionChange.differences([old],[reviewed])
+    precondition(updates.map(\.message)==["1 · 已提交评审 0 → 2 份 · 待定 → 录用 · 评审分数已更新"])
+    let fewer=SubmissionChange.differences([reviewed],[conference("1",reviews:1,score:"4/5",status:.accepted)])
+    precondition(fewer.map(\.message)==["1 · 已提交评审 2 → 1 份"])
+    precondition(SubmissionNotice.content("OpenReview",changes:[])==nil)
+    let banner=SubmissionNotice.content("OpenReview",changes:updates)!
+    precondition(banner.body==updates.first?.message && banner.title.contains("OpenReview") && banner.sound != nil)
+    let batch=SubmissionNotice.content("Conference",changes:updates+addedRows+addedRows)!
+    precondition(batch.title.contains("3 篇") && batch.body.contains("新增投稿 2 篇") &&
+                 batch.body.contains("审稿进度变化 1 篇") && batch.body.contains("状态或评分变化 1 篇"))
+    print("PASS new venue, first import, new and archived papers, OpenReview review counts, combined and grouped notifications")
+
+    func tracker(_ number:String, _ invited:String?, _ accepted:String?, _ completed:String?) -> SubmissionChange {
+        ElsevierPaper(title:"Private title",status:"Under Review",number:number,publication:"Example",
+            firstAuthor:nil,correspondingAuthor:nil,submittedOn:nil,reviewsCompleted:completed,
+            reviewsAccepted:accepted,reviewsInvited:invited,lastReviewActivity:nil).alertRow
+    }
+    let first=tracker("J-1","2","0","0")
+    let next=tracker("J-1","2 +","2","1")
+    let messages=SubmissionChange.differences([first],[next,next])
+    precondition(messages.map(\.message)==["J-1 · 邀请审稿 2 → 2+ · 接受审稿 0 → 2 · 完成审稿 0 → 1"])
+    precondition(SubmissionChange.differences([next],[tracker("J-1","2+","02","1")]).isEmpty)
+    let absent=tracker("J-1",nil,"—","Last review activity")
+    precondition(SubmissionChange.differences([first],[absent]).isEmpty)
+    precondition(SubmissionChange.differences([absent],[next]).isEmpty)
+    precondition(SubmissionChange.differences([next],[tracker("J-1R1","0","0","0")]).isEmpty)
+    precondition(SubmissionChange.differences([next],[next,tracker("J-2",nil,nil,nil)]).first?.added==true)
+    for source in ["IEEE","Springer Nature","Taylor & Francis","Wiley"] {
+        let journal=IEEEManuscript(number:"pending:Private title",title:"Private title",status:"Submitted",
+                                   publication:"Test",overview:nil,springer:source=="Springer Nature",
+                                   publisher:["Taylor & Francis","Wiley"].contains(source) ? source:nil)
+        let newPaper=SubmissionChange.differences([first],[journal.alertRow])
+        precondition(newPaper.map(\.message)==["新增投稿 · 待分配稿号 · Submitted"])
+        var assigned=journal
+        assigned.originalNumber=journal.number
+        assigned.number="X-22"
+        precondition(SubmissionChange.differences([journal.alertRow],[assigned.alertRow]).isEmpty)
+        assigned.retained=true
+        precondition(SubmissionChange.differences([first],[assigned.alertRow]).isEmpty)
+    }
+    print("PASS reviewer invitation, acceptance, completion, thresholds, missing fields, revisions, provisional IDs and title privacy")
+}
+#endif

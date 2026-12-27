@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.23.0")]
+[assembly: AssemblyVersion("1.2.24.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -19,7 +19,10 @@ sealed partial class PaperDeck:Form {
     CoreWebView2Environment env;
     Form popup;
     readonly JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=8000000};
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [STAThread] static void Main(string[] args){
+        try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch(EntryPointNotFoundException) {}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var app=new PaperDeck();app.Shown+=async (sender,e)=>await Cleanup(args);Application.Run(app);
@@ -125,7 +128,7 @@ sealed partial class PaperDeck:Form {
         if(original=="link.springernature.com")return u.Host=="idp.springernature.com";
         return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
     }
-    async void Portal(string target){
+    async void Portal(string target,string profile=null){
         var host=new Uri(target).Host;
         var f=popup=new Form{Text="PaperDeck · "+host,Width=1120,Height=800,MinimumSize=new Size(490,410),StartPosition=FormStartPosition.CenterParent};
         var remote=new WebView2 { Dock=DockStyle.Fill };
@@ -138,7 +141,7 @@ sealed partial class PaperDeck:Form {
         f.FormClosed+=(s,e)=>popup=null;
         f.Show(this);
         try{
-            await remote.EnsureCoreWebView2Async(env);
+            await InitProfile(remote,profile);
             if(f.IsDisposed)return;
             Configure(remote);
             var c=remote.CoreWebView2;
@@ -162,7 +165,7 @@ sealed partial class PaperDeck:Form {
                         if(!String.IsNullOrEmpty(result)){
                             var data=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(result);
                             if(data.ContainsKey("error")){MessageBox.Show(f,Convert.ToString(data["error"]),"PaperDeck");return;}
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier")+")");
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);

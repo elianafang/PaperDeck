@@ -27,13 +27,7 @@ enum Editing {
         }
         return true
     }
-    static func addPaste(_ field:NSTextField, to area:NSView) {
-        let button=NSButton(title:"粘贴",target:field,action:#selector(NSTextField.pasteEntry(_:)))
-        button.frame=NSRect(x:345,y:field.frame.minY-1,width:66,height:28)
-        button.bezelStyle = .rounded
-        button.setAccessibilityLabel("粘贴"+(field.placeholderString ?? "内容"))
-        field.frame.size.width=339
-        area.addSubview(button)
+    static func installPasteMenu(_ field:NSTextField) {
         let menu=NSMenu()
         menu.addItem(withTitle:"粘贴",action:#selector(NSTextField.pasteEntry(_:)),keyEquivalent:"").target=field
         field.menu=menu
@@ -41,7 +35,7 @@ enum Editing {
 }
 extension NSTextField {
     @objc func pasteEntry(_ sender:Any?) {
-        guard let window,window.makeFirstResponder(self) else { return }
+        guard isEnabled, isEditable, let window,window.makeFirstResponder(self) else { return }
         currentEditor()?.paste(sender)
     }
 }
@@ -96,17 +90,18 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
         get { active.stringValue }
         set { active.stringValue = newValue }
     }
-    init(name:String, y:CGFloat, area:NSView) {
+    init(name:String, frame:NSRect, area:NSView) {
         super.init()
         for field:NSTextField in [secure,plain] {
             field.delegate = self
-            field.placeholderString = name+" 密码"
+            field.placeholderString = "密码"
             field.setAccessibilityLabel(name+" 密码")
-            field.frame = NSRect(x:0,y:y,width:302,height:26)
+            field.frame = NSRect(x:frame.minX,y:frame.minY,width:frame.width-32,height:frame.height)
+            field.bezelStyle = .roundedBezel
             area.addSubview(field)
         }
         mask.frame=secure.frame
-        mask.bezelStyle = .regularSquare
+        mask.bezelStyle = .rounded
         mask.alignment = .left
         mask.font = .systemFont(ofSize:13)
         mask.toolTip="修改密码"
@@ -118,24 +113,21 @@ final class PasswordEntry: NSObject, NSTextFieldDelegate {
         plain.isHidden = true
         plain.allowsEditingTextAttributes = false
         plain.isAutomaticTextCompletionEnabled = false
-        eye.frame = NSRect(x:305,y:y-1,width:34,height:28)
+        eye.frame = NSRect(x:frame.maxX-28,y:frame.minY,width:28,height:frame.height)
+        eye.contentTintColor = .secondaryLabelColor
         eye.isBordered=false
         eye.target=self
         eye.action=#selector(toggle)
         area.addSubview(eye)
         updateIcon()
-        let paste=NSButton(title:"粘贴",target:self,action:#selector(pastePassword))
-        paste.bezelStyle = .rounded
-        paste.setAccessibilityLabel("粘贴"+name+" 密码")
-        paste.frame=NSRect(x:345,y:y-1,width:66,height:28)
-        area.addSubview(paste)
-        for field:NSTextField in [secure,plain] {
+        for view:NSView in [secure,plain,mask] {
             let menu=NSMenu()
             menu.addItem(withTitle:"粘贴",action:#selector(pastePassword),keyEquivalent:"").target=self
-            field.menu=menu
+            view.menu=menu
         }
     }
     @objc private func pastePassword() {
+        guard eye.isEnabled else {return}
         if let request {request(.paste);return}
         active.pasteEntry(nil)
     }

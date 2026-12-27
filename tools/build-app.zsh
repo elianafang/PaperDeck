@@ -23,7 +23,7 @@ for arch in arm64 x86_64; do
     if [[ ${PAPERDECK_INBOX:-0} == 1 ]]; then flags+=(-D PAPERDECK_INBOX); fi
     # Start through AppKit's extension entry point so WidgetKit gets a host context.
     xcrun swiftc "${flags[@]}" -application-extension -Xlinker -e -Xlinker _NSExtensionMain -parse-as-library WidgetSnapshot.swift WidgetPaperViews.swift Widget/PaperDeckWidget.swift -o "$out/widget-$arch"
-    xcrun swiftc "${flags[@]}" "${deviceArgs[@]}" main.swift WidgetSnapshot.swift WidgetPaperViews.swift WidgetDetails.swift WidgetSelection.swift PortableExport.swift Correspondence.swift Feedback.swift Editing.swift PasswordProtection.swift Preferences.swift PaperRefresh.swift PaperTable.swift SubmissionIndex.swift ConferenceSchedule.swift IEEEStore.swift PortalLogin.swift MacAutoLogin.swift ElsevierLinks.swift ElsevierStore.swift SubmissionRefresh.swift Distribution.swift Updater.swift -o "$out/app-$arch"
+    xcrun swiftc "${flags[@]}" "${deviceArgs[@]}" main.swift AccountDeck.swift WidgetUpgrade.swift WidgetSnapshot.swift WidgetPaperViews.swift WidgetDetails.swift WidgetSelection.swift PortableExport.swift Correspondence.swift Feedback.swift Editing.swift PasswordProtection.swift Preferences.swift PaperRefresh.swift PaperTable.swift SubmissionRemoval.swift SubmissionIndex.swift ConferenceSchedule.swift IEEEStore.swift PortalLogin.swift MacAutoLogin.swift ElsevierLinks.swift ElsevierQuery.swift ElsevierStore.swift SubmissionRefresh.swift Distribution.swift Updater.swift -o "$out/app-$arch"
 done
 lipo -create "$out"/app-{arm64,x86_64} -output "$bin/PaperDeck"
 lipo -create "$out"/widget-{arm64,x86_64} -output "$widget/Contents/MacOS/PaperDeckWidget"

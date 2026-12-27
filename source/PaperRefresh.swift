@@ -32,22 +32,44 @@ private struct OpenReviewAPIResult: Decodable {
     let error: String?
 }
 
+extension Venue {
+    var alertRows: [SubmissionChange] {
+        (papers ?? []).map { paper in
+            SubmissionChange(number:paper.number, status:paper.status.label,
+                scores:[paper.averageRating ?? "", (paper.overallAssessments ?? []).sorted().joined(separator:",")],
+                attemptID:attemptID(paper), reviews:ReviewCounts(reports:paper.reviews),
+                announceNew:paper.status == .pending || paper.status == .accepted)
+        }
+    }
+}
+
 @MainActor
-final class PaperStore: NSObject, ObservableObject {
+final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     @Published var expanded: Set<String> = []
     @Published private(set) var snapshot: Snapshot
     @Published private(set) var refreshing = false
     @Published private(set) var status = SubmissionRefreshStatus.idle
-    private let cache = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("PaperDeck/snapshot.json")
-    let login = PortalLogin(.openReview)
-    private lazy var browser = login.makeBrowser()
+    private let cache: URL
+    private let blocks: SubmissionBlocks
+    let alerts: SubmissionAlertHistory
+    let login: PortalLogin
+    private lazy var browser: WKWebView = {
+        let view = login.makeBrowser()
+        view.navigationDelegate = navigation
+        return view
+    }()
     private let navigation = SubmissionNavigation()
     private var task: Task<Void, Never>?
 
-    init(seed: Snapshot) {
+    init(seed: Snapshot, cache: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("PaperDeck/snapshot.json"), defaults: UserDefaults = .standard, accountID:UUID?=nil) {
+        self.cache = cache
+        blocks = SubmissionBlocks(defaults)
+        alerts = SubmissionAlertHistory(defaults)
+        login = PortalLogin(.openReview, defaults: defaults, accountID:accountID)
         snapshot = (try? JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: cache))) ?? seed
         super.init()
+        snapshot.venues = snapshot.venues.map { filteredVenue($0) }
         reassignAuthors()
         if login.limited { status = .failed(login.limitMessage) }
         login.onRetryReady = { [weak self] in
@@ -56,7 +78,6 @@ final class PaperStore: NSObject, ObservableObject {
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
         navigation.allowedMainURL = Portal.openReview.permits
-        browser.navigationDelegate = navigation
     }
 
 
@@ -77,6 +98,7 @@ final class PaperStore: NSObject, ObservableObject {
         status = .running("正在清理旧会话…")
         Task {
             opened=false
+            needsBaseline=true
             await login.clear([browser])
             browser = login.makeBrowser()
             browser.navigationDelegate = navigation
@@ -86,6 +108,7 @@ final class PaperStore: NSObject, ObservableObject {
         }
     }
 
+    private var needsBaseline = false
     private var opened = false
     var connected:Bool { opened || login.enabled || login.visible || snapshot.date != "尚未同步" || !snapshot.venues.isEmpty }
     func connect() {
@@ -117,6 +140,9 @@ final class PaperStore: NSObject, ObservableObject {
                 login.signedIn()
                 let apiScript = Bundle.main.url(forResource: "OpenReviewPortal", withExtension: "js")
                     .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+                // Capture once, before the first console is saved. New conferences in
+                // later syncs can contain new papers even if their old list was empty.
+                let hasBaseline = snapshot.date != "尚未同步" && !needsBaseline
                 var targets = snapshot.venues
                 var failures: [String] = []
                 do {
@@ -138,7 +164,7 @@ final class PaperStore: NSObject, ObservableObject {
                     try Task.checkCancellation()
                     status = .running("正在读取 " + venue.displayName + "…")
                     do {
-                        let updated = try await refreshVenue(venue, apiScript: apiScript)
+                        let updated = filteredVenue(try await refreshVenue(venue, apiScript: apiScript))
                         try Task.checkCancellation()
                         var venues = snapshot.venues
                         if let index = venues.firstIndex(where: { $0.console == venue.console }) {
@@ -147,13 +173,9 @@ final class PaperStore: NSObject, ObservableObject {
                             venues.append(updated)
                         }
                         try save(venues: venues)
-                        func changes(_ v:Venue) -> [SubmissionChange] {
-                            (v.papers ?? []).map { paper in
-                                SubmissionChange(number:paper.number,status:paper.status.label,
-                                    scores:[paper.averageRating ?? "",(paper.overallAssessments ?? []).sorted().joined(separator:",")])
-                            }
-                        }
-                        SubmissionAlerts.shared.report(updated.displayName,before:changes(venue),after:changes(updated))
+                        alerts.report(updated.displayName, before:venue.alertRows, after:updated.alertRows,
+                                      hasBaseline:hasBaseline && (venue.papers != nil || venue.count == 0),
+                                      notify:!needsBaseline)
                         completed += 1
                     } catch is CancellationError {
                         throw CancellationError()
@@ -163,6 +185,7 @@ final class PaperStore: NSObject, ObservableObject {
                     }
                 }
                 try Task.checkCancellation()
+                if completed > 0 { needsBaseline=false }
                 if failures.isEmpty {
                     status = .succeeded(login.attempted ? "自动登录成功" : "已复用登录")
                 } else if completed > 0 {
@@ -178,8 +201,32 @@ final class PaperStore: NSObject, ObservableObject {
         }
     }
 
-    private func save(venues: [Venue]) throws {
-        let next = Snapshot(date: SubmissionUpdateTime.format(Date()), venues: venues)
+    func filteredVenue(_ venue: Venue) -> Venue {
+        guard let papers = venue.papers else { return venue }
+        let kept = blocks.keeping(papers, in: venue)
+        return kept.count == papers.count ? venue : updatedVenue(venue, papers: kept)
+    }
+
+    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
+        var venues = snapshot.venues
+        guard let i = venues.firstIndex(where: { venue in
+            venue.papers?.contains { venue.attemptID($0) == id } == true
+        }), let papers = venues[i].papers else { return false }
+        guard !refreshing else { throw SubmissionReadError("OpenReview 正在刷新，请稍后重试。") }
+        let venue = venues[i]
+        // Keep even an empty console as a sync target; deletion isn't a new refresh.
+        venues[i] = updatedVenue(venue, papers: papers.filter { venue.attemptID($0) != id })
+        try save(venues: venues, date: snapshot.date)
+        if mode == .permanent { blocks.block(id) }
+        else {
+            alerts.report(venue.displayName, before:venue.alertRows, after:venues[i].alertRows,
+                          hasBaseline:true, notify:false)
+        }
+        return true
+    }
+
+    private func save(venues: [Venue], date: String = SubmissionUpdateTime.format(Date())) throws {
+        let next = Snapshot(date: date, venues: venues)
         do {
             try FileManager.default.createDirectory(at: cache.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true,

@@ -27,6 +27,12 @@ struct IEEEManuscript: Codable, TrackedSubmission {
         return overview.pathComponents[3]
     }
 
+    var alertRow: SubmissionChange {
+        let active = category == .pending || category == .accepted
+        return SubmissionChange(number:number,status:status,attemptID:attemptID,
+                                announceNew:active && retained != true,restoreID:removalID)
+    }
+
     var category: PaperStatus? {
         let value = status.lowercased().replacingOccurrences(of:"^(article|manuscript|submission) ",with:"",options:.regularExpression)
         if value.hasPrefix("已录用") { return .accepted }
@@ -70,7 +76,7 @@ final class PublisherStores: ObservableObject {
 }
 
 @MainActor
-final class IEEEStore: NSObject, ObservableObject {
+final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     static let dashboard = URL(string: "https://publishingportal.ieee.org/app/dashboard")!
 
     @Published private(set) var snapshot: IEEESnapshot?
@@ -89,6 +95,8 @@ final class IEEEStore: NSObject, ObservableObject {
     }
     private var connecting = false
     private let cache: URL
+    private let blocks: SubmissionBlocks
+    let alerts: SubmissionAlertHistory
     let login: PortalLogin
     private static func cacheURL(_ portal: Portal) -> URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -102,12 +110,15 @@ final class IEEEStore: NSObject, ObservableObject {
     private let navigation = SubmissionNavigation()
     private var task: Task<Void, Never>?
 
-    init(portal: Portal = .ieee) {
+    init(portal: Portal = .ieee, cache: URL? = nil, defaults: UserDefaults = .standard, accountID:UUID?=nil) {
         precondition(portal != .openReview)
-        login = PortalLogin(portal)
-        cache = Self.cacheURL(portal)
-        snapshot = (try? Data(contentsOf: cache)).flatMap { try? JSONDecoder().decode(IEEESnapshot.self, from: $0) }
+        login = PortalLogin(portal, defaults: defaults, accountID:accountID)
+        blocks = SubmissionBlocks(defaults)
+        alerts = SubmissionAlertHistory(defaults)
+        self.cache = cache ?? Self.cacheURL(portal)
+        snapshot = (try? Data(contentsOf: self.cache)).flatMap { try? JSONDecoder().decode(IEEESnapshot.self, from: $0) }
         super.init()
+        if let rows = snapshot?.manuscripts { snapshot?.manuscripts = blocks.keeping(rows) }
         reassignAuthors()
         if login.limited { status = .failed(login.limitMessage) }
         login.onRetryReady = { [weak self] in
@@ -215,7 +226,7 @@ final class IEEEStore: NSObject, ObservableObject {
                     rows = try await readPage(Self.dashboard, script: script, in: browser, navigation: navigation,
                                               seconds: 90, timeoutMessage: "未读到 Publishing Portal 作者列表，已保留本机记录，请点 ↗ 查看")
                 }
-                let merged = try Self.mergedPublishingRows(rows, previous:snapshot?.manuscripts ?? [])
+                let merged = blocks.keeping(try Self.mergedPublishingRows(rows, previous:snapshot?.manuscripts ?? []))
                 try Task.checkCancellation()
                 try save(IEEESnapshot(date:Date(),manuscripts:merged))
                 UserDefaults.standard.removeObject(forKey:"IEEE.lastReadError")
@@ -332,7 +343,8 @@ final class IEEEStore: NSObject, ObservableObject {
             // Wait for two identical reads before trusting a dynamically rendered list.
             guard last==result else { last=result;continue }
             if result=="incomplete" { throw SubmissionReadError("列表有筛选、分页或缺失字段，已保留原记录") }
-            let rows=try Self.publisherRows(result,portal:portal,previous:snapshot?.manuscripts ?? [])
+            let previous = snapshot?.manuscripts ?? []
+            let rows = blocks.keeping(try Self.publisherRows(result,portal:portal,previous:previous), replacing: previous)
             try Task.checkCancellation()
             try save(IEEESnapshot(date:Date(),manuscripts:rows))
             login.signedIn()
@@ -377,7 +389,8 @@ final class IEEEStore: NSObject, ObservableObject {
             guard browser.url==page, !browser.isLoading, let result, !result.isEmpty else {continue}
             if result=="rate-limited" { login.limit(); throw SubmissionReadError(login.limitMessage) }
             if result=="incomplete" { throw SubmissionReadError("投稿列表未完整加载，已保留原记录") }
-            let rows=try Self.springerRows(result,previous:snapshot?.manuscripts ?? [])
+            let previous = snapshot?.manuscripts ?? []
+            let rows = blocks.keeping(try Self.springerRows(result,previous:previous), replacing: previous)
             try save(IEEESnapshot(date:Date(),manuscripts:rows))
             login.signedIn()
             status = .succeeded(login.attempted ? "自动登录成功" : "已复用登录")
@@ -392,7 +405,17 @@ final class IEEEStore: NSObject, ObservableObject {
         snapshot = updated
     }
 
-    private func save(_ latest: IEEESnapshot) throws {
+    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
+        guard var next = snapshot, let i = next.manuscripts.firstIndex(where: { $0.attemptID == id }) else { return false }
+        guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
+        let paper = next.manuscripts.remove(at: i)
+        try save(next, notify: false)
+        if mode == .permanent { blocks.block(paper.removalID) }
+        if case .succeeded = status { status = .succeeded() }
+        return true
+    }
+
+    private func save(_ latest: IEEESnapshot, notify: Bool = true) throws {
         do {
             try FileManager.default.createDirectory(at: cache.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true,
@@ -401,12 +424,10 @@ final class IEEEStore: NSObject, ObservableObject {
         } catch {
             throw SubmissionReadError("写入本机投稿记录失败 · " + error.localizedDescription)
         }
-        let previous = snapshot?.manuscripts ?? []
+        let previous = snapshot
         snapshot = latest
-        func changes(_ entries:[IEEEManuscript]) -> [SubmissionChange] {
-            entries.map { .init(number:$0.number,status:$0.status,attemptID:$0.attemptID) }
-        }
-        SubmissionAlerts.shared.report(login.portal.rawValue,before:changes(previous),after:changes(latest.manuscripts))
+        alerts.report(login.portal.rawValue, before:previous?.manuscripts.map(\.alertRow) ?? [],
+                      after:latest.manuscripts.map(\.alertRow), hasBaseline:previous != nil, notify:notify)
     }
 
     // A dashboard omission cannot establish a withdrawal or a rejection.

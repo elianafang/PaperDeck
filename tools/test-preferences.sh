@@ -13,6 +13,7 @@ s=s[:s.index("        let id = Bundle.main")]+'''        return URL(fileURLWithP
 '''+s[s.index("    }\n    let file: URL"):]
 (d/'offline.swift').write_text(s)
 s=(Path("Preferences.swift").read_text()+"\n"+Path("Correspondence.swift").read_text()).replace("UserDefaults.standard", 'UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!').replace('NSApp.activate(ignoringOtherApps:true)','').replace('panel.makeKeyAndOrderFront(nil)\n    }','panel.alphaValue=0;panel.makeKeyAndOrderFront(nil)\n    }')
+s=s.replace("PortalLogin(p.portal,accountID:p.id)", 'PortalLogin(p.portal,defaults:UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!,accountID:p.id)')
 main=Path('main.swift').read_text()
 profile=main[main.index("enum AuthorRole:"):main.index("// Previous snapshots")].replace("UserDefaults.standard", 'UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!')
 # Scope the notification toggle to the same test domain. Never prompt the tester.

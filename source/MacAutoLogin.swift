@@ -122,12 +122,12 @@ enum MacAutoLogin {
     // Re-enroll only previously enabled portals. Do not change the editor vault,
     // copy its password to Keychain, or expose any credentials to the UI.
     static func restore(password:String, enabled:Set<Portal>, at location:URL) throws {
-        guard unlocked, !enabled.isEmpty, FileManager.default.fileExists(atPath:file(location).path)
+        guard unlocked, FileManager.default.fileExists(atPath:file(location).path)
         else { throw unavailable }
         let (vault, stored)=try AccountVault.unlock(password,at:location)
         let selected=AccountVault.Accounts(review:enabled.contains(.openReview) ? stored.review:nil,
                                            ieee:enabled.contains(.ieee) ? stored.ieee:nil,
-                                           springer:enabled.contains(.springer) ? stored.springer:nil)
+                                           springer:enabled.contains(.springer) ? stored.springer:nil, extras:stored.extras?.filter(\.profile.enabled))
         guard !selected.empty, unlocked else {throw unavailable}
         try replace(selected,vault:vault,at:location)
     }
@@ -151,10 +151,16 @@ enum MacAutoLogin {
         guard unlocked else {throw unavailable}
         return accounts
     }
-    static func read(_ portal:Portal, at location:URL) throws -> AccountSecret {
+    static func read(_ portal:Portal, at location:URL, accountID:UUID?=nil) throws -> AccountSecret {
         guard !portal.sessionOnly else { throw unavailable }
         return try silent {
             let accounts=try loadAccounts(at:location)
+            if let accountID {
+                guard unlocked, let item=accounts.extras?.first(where:{
+                    $0.profile.id == accountID && $0.profile.portal == portal && $0.profile.enabled
+                }) else {throw unavailable}
+                return item.secret
+            }
             guard let record=(portal == .springer ? accounts.springer : portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
             return record
         }

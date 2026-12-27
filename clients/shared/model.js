@@ -41,7 +41,7 @@ const Deck = (() => {
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
-    return {...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
+    return {...(Array.isArray(p.profiles)?{profiles:p.profiles.filter(k=>typeof k==='string' && k.split('~')[0]===p.source && /^(OpenReview|IEEE|Springer Nature)(~[0-9a-f]{32})?$/.test(k))}:{}),...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
       ...(Number.isSafeInteger(p.portalOrder)&&p.portalOrder>=0?{portalOrder:p.portalOrder}:{}),...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
       rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
       date:typeof p.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
@@ -102,7 +102,7 @@ const Deck = (() => {
     for(let i=0;i<batch.length;i+=5000)next=merge(next,batch.slice(i,i+5000));
     return {papers:next,skipped};
   }
-  function merge(records,rows,online=false,assigned=new Map()) {
+  function merge(records,rows,online=false,assigned=new Map(),profile="") {
     if(!Array.isArray(rows)||rows.length>5000) throw Error('备份格式无效或稿件数量超过上限。');
     const db = new Map(records.map(p=>[p.id,p]));
     const numbered=new Set(),pending=new Map();
@@ -155,6 +155,12 @@ const Deck = (() => {
         }
       }
       const old=db.get(p.id);
+      // Keep a union of owner IDs even when one account temporarily omits the paper.
+      if(online && ['OpenReview','IEEE','Springer Nature'].includes(p.source)){
+        const owner=profile||p.source;
+        if(owner.split('~')[0]!==p.source || !/^(OpenReview|IEEE|Springer Nature)(~[0-9a-f]{32})?$/.test(owner))throw Error('账号来源不匹配');
+        p.profiles=[...new Set([...(old?.profiles||(old?[old.source]:[])),owner])];
+      }else if(old?.profiles && !p.profiles && old.source===p.source)p.profiles=old.profiles;
       if(old && online) Object.assign(p,{role:old.role,note:old.note,rating:p.rating||old.rating,assessment:p.assessment||old.assessment,score:p.score||old.score,date:p.date||old.date});
       if(old?.ieeeBoard && !p.ieeeBoard && p.source==='IEEE')p.ieeeBoard=old.ieeeBoard;
       if(old && online){

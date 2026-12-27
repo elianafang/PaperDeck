@@ -14,11 +14,12 @@ final class TestWeb:WKWebView {
     var loaded=[String]()
     override func load(_ request:URLRequest)->WKNavigation? {
         let or=provider == .openReview
-        let dashboard=or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all"
-        let signin=or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
+        let sn=provider == .springer
+        let dashboard=sn ? "https://link.springernature.com/home/" : or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all"
+        let signin=sn ? "https://idp.springernature.com/auth/personal/springernature" : or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
         let url=mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
         loaded.append(url)
-        let login=or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
+        let login=sn ? #"<h1>Log in</h1><form method="post" action="/auth/personal" onsubmit="accept();return false"><input type="email"><input type="password"><button>Log in</button></form>"# : or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
         #"<form method="post" action="/idp/SSO.saml2" onsubmit="return false"><input name="pf.username"><input type="password" name="pf.pass"><button type="submit" onclick="accept()">Sign in</button></form><a href="/help">Unable to sign in?</a><a href="/recovery">Unable to sign in</a>"#
         let review = #"""
         <nav><a href="/tasks">Tasks</a></nav><a href="/group?id=Example.org/Conference/Authors">Demo Authors</a>
@@ -37,7 +38,7 @@ final class TestWeb:WKWebView {
         let content:String
         switch mode {
         case "signup":content = #"<div>Registration CAPTCHA</div><a href="/signin" onclick="window.visits=(window.visits||0)+1;return false">Sign in</a>"#
-        case "reuse":content=or ? review:journal
+        case "reuse":content=sn ? #"<main><h2>Your research</h2><button aria-controls="submitted" role="tab" aria-selected="true">Submitted (1)</button><section id="submitted"><article><h3>Example Springer paper</h3><div>Journal: Sample journal</div><p>Manuscript ID: X-01</p><p>Submission status: Under review</p></article></section></main>"# : or ? review:journal
         case "limit":content="429 Too many requests"
         case "verify":content="Verification code"+login
         default:content=(mode=="prompt" ? #"<div role="dialog" id="cookie-banner">We use cookies<button id="accept" onclick="this.parentNode.remove()">Accept all cookies</button></div><div role="dialog">User agreement<button onclick="window.bad=true">Accept</button></div>"# : "")+login+"""
@@ -47,7 +48,7 @@ final class TestWeb:WKWebView {
           window.attempts++;
           window.cookieAccepted=!document.getElementById('cookie-banner');
           const [a,p]=document.querySelectorAll('input');
-          if(a.value==='demo'&&p.value==='demo-pass') document.body.textContent='signed in';
+          if((a.value==='demo'||a.value==='demo@example.invalid')&&p.value==='demo-pass') document.body.textContent='signed in';
           else document.body.innerHTML='<div role="alert">Invalid credentials</div><a href="/help">Unable to sign in?</a>';
         }
         </script>
@@ -163,9 +164,9 @@ struct Flow {
         let (_,accounts)=try AccountVault.unlock("test-only",at:tmp)
         precondition(accounts.review==test && accounts.ieee==test)
         print("PASS vault save, denial and unlock")
-        for source in [Portal.openReview,.ieee] {
+        for source in [Portal.openReview,.ieee,.springer] {
             web.provider=source
-            for mode in (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
+            for mode in source == .springer ? ["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
                 defaults.set(mode=="prompt",forKey:CookieChoice.key)
                 print("START",source,mode)
                 let run=PortalRun(source,assets:assets,defaults:defaults)
@@ -184,7 +185,7 @@ struct Flow {
                         if message.contains("完成验证"){sawChallenge=true}
                     }
                 }
-                let login=mode=="denied" ? AccountSecret(account:"demo",password:"wrong") : test
+                let login=source == .springer ? AccountSecret(account:"demo@example.invalid",password:"demo-pass") : mode=="denied" ? AccountSecret(account:"demo",password:"wrong") : test
                 let drive=Task { @MainActor in
                     var firstVisit:Int?
                     for cycle in 0..<130 {
