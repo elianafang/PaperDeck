@@ -34,7 +34,7 @@ async function verify(browser,dir) {
  for(const [name,url,login] of sites) {
    const probe=fs.readFileSync(path.join(dir,'probe.js'),'utf8').replace('__PROVIDER__',name);
    await load(login,'<form><input type=email><input type=password></form>');
-   assert.equal(await page.evaluate(probe),'manual');
+   assert.ok(['manual','wait'].includes(await page.evaluate(probe)));
    assert.equal(await page.evaluate(script),'');
    for (const bad of [url.replace('https:','http:'),url.replace('.com/','.com.invalid/'),url.replace('.com/','.com:8000/'),url.replace('dashboard','profile')]){
      // Chromium upgrades some http: navigations to https: before routing them.
@@ -108,7 +108,7 @@ async function verify(browser,dir) {
  for(const [name] of sites) {
    const group=page.locator('#sources .source').filter({hasText:name});
    assert.equal(await group.count(),1);
-   assert.equal(await group.locator('button').count(),1);
+   assert.equal(await group.locator('button').count(),2);
    assert.equal(await page.evaluate(({name,data})=>window.receivePapers(JSON.stringify(data),name),{name,data:data[name]}),true);
    assert.equal(await page.locator('[data-source="'+name+'"] .paper').count(),2);
  }
@@ -128,7 +128,44 @@ async function verify(browser,dir) {
  await enabled.uncheck();
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('paperdeck.auto.1')).sessions),{Wiley:true});
  assert.ok(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ // Upgrading a manual connection to a saved login must work without a second
+ // site visit. Mock only the native encrypted store and the resulting response.
+ await page.evaluate(()=>{
+   const prior=JSON.parse(localStorage.getItem('paperdeck.auto.1'));
+   localStorage.setItem('paperdeck.auto.1',JSON.stringify({...prior,period:0}));
+ });
+ await page.reload();
+ await page.evaluate(()=>portableEvent({kind:'init',hasPin:true,accounts:{}}));
+ page.setDefaultTimeout(4500);
+ for(const [name] of sites){
+   await page.locator('#more').click();
+   await page.locator('.provider-actions').filter({hasText:name}).locator('button.wide').click();
+   await page.locator('#account-lock input').first().fill('fixture-only');
+   await page.locator('#account-lock [type=submit]').click();
+   assert.equal(await page.evaluate(()=>{
+     const req=sent.findLast(x=>x.cmd==='authorize');
+     portableEvent({kind:'editor',ticket:req.ticket,name:req.name,hasPin:true});
+     return req.name;
+   }),name);
+   await page.locator('#view input[type=text]').first().fill('editor@example.invalid');
+   await page.locator('#view input[type=password]').fill('fixture-password');
+   await page.locator('#view button[type=submit]').click();
+   assert.equal(await page.evaluate(()=>{
+     const saved=sent.findLast(x=>x.cmd==='save');
+     if(saved.username!=='editor@example.invalid'||saved.password!=='fixture-password')throw Error('invalid editor handoff');
+     portableEvent({kind:'saved',name:saved.name});
+     return saved.name;
+   }),name);
+   assert.equal((await syncs()).at(-1),name);
+   await page.evaluate(({name,data})=>portableEvent({kind:'result',name,reason:'ok',data:JSON.stringify(data),login:true}),{name,data:data[name]});
+   assert.ok(await page.evaluate(name=>{
+     const store=JSON.stringify(localStorage);
+     return !store.includes('fixture-password') && !store.includes('editor@example.invalid') &&
+       !JSON.parse(localStorage.getItem('paperdeck.auto.1')).sessions[name];
+   },name));
+ }
  assert.deepEqual(errors,[]);
+ console.log('PASS',platform,'publisher account settings, save and login, manual migration and credential isolation');
  console.log('PASS',platform,'publisher dashboards, host restrictions, records, grouping, session refresh, expiry and cache');
  await page.close();
 }

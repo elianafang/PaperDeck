@@ -337,7 +337,6 @@ struct PanelConnections {
     var canRefresh:Bool { AccountDeck.current?.extras.isEmpty == false || publishers.stores.contains(where:\.active) || review.connected || ieee.active || springer.active || tracker.hasAutomatic || !tracker.entries.isEmpty }
     func refresh() {
         AccountDeck.current?.refresh(.manual)
-        publishers.refresh()
         tracker.refresh(manual:true)
     }
     func open(_ id:String) {
@@ -546,7 +545,7 @@ private struct JournalSection: View {
             SourceDisclosure(title: "期刊投稿", source: store.login.portal.rawValue,
                              summary: count > 0 ? "\(count) 篇" : "历史 \(store.displaySnapshot?.manuscripts.count ?? 0) 篇",
                              expanded: expanded, toggle: toggle)
-            Button(action: { if store.login.portal.sessionOnly {store.connect()} else {AccountDeck.current?.open(store.login.portal)} }) {
+            Button(action: { AccountDeck.current?.open(store.login.portal) }) {
                 Image(systemName: store.displaySnapshot == nil ? "person.crop.circle.badge.plus" : "arrow.up.right")
                     .frame(width: 22, height: 26)
                     .contentShape(Rectangle())
@@ -589,7 +588,7 @@ private struct JournalSection: View {
                     }
                 } else {
                     Button("登录 \(store.login.portal.rawValue) 以读取作者投稿") {
-                        if store.login.portal.sessionOnly {store.connect()} else {AccountDeck.current?.open(store.login.portal)}
+                        AccountDeck.current?.open(store.login.portal)
                     }
                         .buttonStyle(.link).font(.caption).padding(.vertical, 6)
                 }
@@ -1004,7 +1003,7 @@ struct MiniPaperPanel: View {
     }
 
     private var submissionIndex: SubmissionIndex {
-        SubmissionIndex(venues: store.displaySnapshot.venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
+        SubmissionIndex(venues: store.displaySnapshot.venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.displayPapers,
                                     elsevier: elsevier.papers, choices: choices.values, role: sizing.selectedRole)
     }
 
@@ -1085,7 +1084,7 @@ struct PaperPanel: View {
 
     var body: some View {
         let venues = store.displaySnapshot.venues
-        let index = SubmissionIndex(venues: venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
+        let index = SubmissionIndex(venues: venues, ieee: (ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.displayPapers,
                                     elsevier: elsevier.papers, choices: choices.values, role: selectedRole)
         let totals = index.totals
         let showHistory=historyState.wrappedValue
@@ -1095,7 +1094,7 @@ struct PaperPanel: View {
         let history = !index.filtering && feeds.contains(where:\.historyOnly)
         // Filtering papers must not dismiss another account’s last update.
         let unfiltered = index.filtering ? SubmissionIndex(venues:venues,
-            ieee:(ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.papers,
+            ieee:(ieee.displaySnapshot?.manuscripts ?? []) + (springer.displaySnapshot?.manuscripts ?? []) + publishers.displayPapers,
             elsevier:elsevier.papers,choices:choices.values) : index
         let updatesToShow = PanelFeed.updates(index.filtering ? PanelFeed.list(unfiltered,store,ieee,springer,elsevier,publishers) : feeds)
         let venueIDs = Set(venues.filter { index.filtering ? index.statistics($0).total > 0 : $0.count > 0 }.map(\.console))
@@ -1148,13 +1147,13 @@ struct PaperPanel: View {
                                         }.buttonStyle(.plain)
                                         if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }),
                                            journal.displaySnapshot == nil && feed.priority == 2 {
-                                            Text("首次在官网登录，后续刷新复用登录状态").font(.caption).foregroundStyle(.secondary)
+                                            Text("可在首选项保存账号自动登录，也可在官网登录").font(.caption).foregroundStyle(.secondary)
                                         } else {
                                             Text(SyncBadge(feed.name,feed.status,feed.timestamp).tooltip)
                                                 .font(.caption).foregroundStyle(feed.priority==0 ? Color.orange : .secondary)
                                                 .fixedSize(horizontal:false,vertical:true).textSelection(.enabled)
                                         }
-                                        if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }), journal.displaySnapshot != nil {
+                                        if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }), journal.displaySnapshot != nil && !journal.login.enabled {
                                             Toggle("启动和定时刷新",isOn:Binding(get:{journal.automaticRefresh},set:{journal.automaticRefresh=$0}))
                                                 .font(.caption).toggleStyle(.checkbox)
                                                 .help("关闭后仅手动刷新，定时刷新仍遵循首选项中的总开关")
@@ -1294,7 +1293,7 @@ struct PaperPanel: View {
                                          timestamp:feed.timestamp,status:feed.status)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
-                if ([store.login,ieee.login,springer.login]+(AccountDeck.current?.extraLogins ?? [])).contains(where: { $0.enabled && $0.needsLoginRepair }) {
+                if ([store.login,ieee.login,springer.login]+publishers.stores.map(\.login)+(AccountDeck.current?.extraLogins ?? [])).contains(where: { $0.enabled && $0.needsLoginRepair }) {
                     Button("恢复自动登录") { Preferences.repairLogin(store,ieee,springer,additional:AccountDeck.current?.extraLogins ?? []) }
                         .buttonStyle(.plain).foregroundStyle(accent).font(.caption.bold())
                         .help("用 PaperDeck 的 App 密码重新绑定钥匙串，并重试失败的平台")

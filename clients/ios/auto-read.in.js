@@ -30,6 +30,8 @@
   } else if (['link.springernature.com','my-profile.springernature.com'].includes(host)) {
     // The reader also follows the official sign-in link on a signed-out home page.
     if (!text.trim()) return 'wait';
+  } else if (['authors.wiley.com','rp.tandfonline.com'].includes(host)) {
+    if (!/^\/dashboard\/?$/.test(location.pathname) || !text.trim()) return 'wait';
   } else if (host === 'track.authorhub.elsevier.com') {
     if (!/Track your submission|submission not found|has not been found/i.test(text)) return 'wait';
   } else return 'stop';

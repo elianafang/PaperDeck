@@ -54,25 +54,25 @@ struct IEEESnapshot: Codable {
     var manuscripts: [IEEEManuscript]
 }
 
-// Keep website-session publishers separate from accounts managed in the App password vault.
+// Preserve dashboard caches and cookie-only connections across upgrades.
 @MainActor
 final class PublisherStores: ObservableObject {
-    let stores: [IEEEStore] = [IEEEStore(portal:.taylor), IEEEStore(portal:.wiley)]
+    let taylor=IEEEStore(portal:.taylor), wiley=IEEEStore(portal:.wiley)
+    var stores:[IEEEStore] { [taylor,wiley] }
     private var changes: AnyCancellable?
     init() {
         changes = Publishers.MergeMany(stores.map(\.objectWillChange)).sink { [weak self] in
             self?.objectWillChange.send()
         }
     }
-    var papers:[IEEEManuscript] { stores.flatMap { $0.snapshot?.manuscripts ?? [] } }
+    var papers:[IEEEManuscript] { stores.flatMap { $0.combined()?.manuscripts ?? [] } }
+    var displayPapers:[IEEEManuscript] { stores.flatMap { $0.displaySnapshot?.manuscripts ?? [] } }
     var busy:Bool { stores.contains(where:\.refreshing) }
-    func refresh(quiet:Bool=false) {
-        for store in stores where quiet ? store.login.enabled : store.active {
-            guard !quiet || (!store.login.limited && !store.login.visible && store.automaticRefresh) else { continue }
-            store.refresh(quiet:quiet)
-        }
+    func open(_ id:String) {
+        guard let store=stores.first(where:{$0.login.portal.key==id}) else {return}
+        if let deck=AccountDeck.current {deck.open(store.login.portal)} else {store.connect()}
     }
-    func open(_ id:String) { stores.first { $0.login.portal.key==id }?.connect() }
+
 }
 
 @MainActor
@@ -84,7 +84,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     @Published private(set) var status = SubmissionRefreshStatus.idle
     static let springerDashboard = URL(string:"https://link.springernature.com/home/")!
     var isSpringer: Bool { login.portal == .springer }
-    var active: Bool { snapshot != nil || login.enabled || login.visible || connecting }
+    var active: Bool { snapshot != nil || login.enabled || login.dashboardConnected || login.accountID != nil || login.visible || connecting }
     // This control is independent of the session cookie and of the App password vault.
     var automaticRefresh:Bool {
         get { !UserDefaults.standard.bool(forKey:login.portal.key+".dashboardManualOnly") }
@@ -157,7 +157,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     func connect() {
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
         connecting=true
-        if login.portal.sessionOnly {
+        if login.portal.usesAuthorDashboard {
             if !refreshing { refresh() }
             login.show(browser)
             return
@@ -194,12 +194,12 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         task = Task {
             defer {
                 refreshing = false
-                if login.portal.sessionOnly { connecting = false }
+                if login.portal.usesAuthorDashboard { connecting = false }
                 task = nil
                 login.finish()
             }
             do {
-                if login.portal.sessionOnly {
+                if login.portal.usesAuthorDashboard {
                     try await refreshDashboard(quiet:quiet)
                     return
                 }
@@ -267,12 +267,12 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     }
 
     nonisolated static func publisherRows(_ json:String, portal:Portal, previous:[IEEEManuscript]) throws -> [IEEEManuscript] {
-        guard portal == .springer || portal.sessionOnly else { throw SubmissionReadError("平台不匹配") }
+        guard portal == .springer || portal.usesAuthorDashboard else { throw SubmissionReadError("平台不匹配") }
         var rows = try JSONDecoder().decode([IEEEManuscript].self, from:Data(json.utf8))
         var ids=Set<String>()
         for i in rows.indices {
             rows[i].springer = portal == .springer ? true : nil
-            rows[i].publisher = portal.sessionOnly ? portal.rawValue : nil
+            rows[i].publisher = portal.usesAuthorDashboard ? portal.rawValue : nil
             rows[i].originalNumber = nil
             rows[i].retained = nil
             let paper=rows[i]
@@ -282,7 +282,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             let sameJournal=previous.filter { $0.source==paper.source && $0.publication==paper.publication }
             let exact=sameJournal.first { $0.number==paper.number }
             let aliases=sameJournal.filter { $0.title==paper.title &&
-                ($0.number.hasPrefix("pending:") || (portal.sessionOnly && paper.number.hasPrefix("pending:"))) }
+                ($0.number.hasPrefix("pending:") || (portal.usesAuthorDashboard && paper.number.hasPrefix("pending:"))) }
             if let old=exact ?? (aliases.count==1 ? aliases.first:nil) {
                 if paper.number.hasPrefix("pending:") { rows[i].number=old.number }
                 rows[i].originalNumber=old.originalNumber ?? old.number
@@ -293,7 +293,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         if !previous.isEmpty && Set(rows.map(\.attemptID)).isDisjoint(with:previous.map(\.attemptID)) {
             throw SubmissionReadError(portal.rawValue + " 未返回原有稿件，请核对账号，原记录已保留")
         }
-        if portal.sessionOnly {
+        if portal.usesAuthorDashboard {
             let current=Set(rows.map(\.attemptID))
             for var prior in previous where prior.source==portal.rawValue && !current.contains(prior.attemptID) {
                 prior.retained=true
@@ -314,7 +314,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         if !(login.visible && browser.url != nil && browser.url?.host != url.host && navigation.failure == nil) {
             navigation.load(url,in:browser)
         }
-        let end=ProcessInfo.processInfo.systemUptime + (quiet ? 40 : 120)
+        let end=ProcessInfo.processInfo.systemUptime + (quiet && !login.enabled ? 40 : 120)
         var last=""
         var showedLogin = login.visible
         while ProcessInfo.processInfo.systemUptime < end {
@@ -325,6 +325,21 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             if !quiet && (showedLogin || connecting) && !login.visible { throw CancellationError() }
             if page.host != url.host {
                 last=""
+                if login.enabled && !login.paused || login.attempted {
+                    do {
+                        try await login.advance(browser)
+                        if login.attempted {status = .running("正在自动登录…")}
+                        continue
+                    } catch {
+                        if login.limited || quiet || login.needsLoginRepair {throw error}
+                        if !login.visible { login.show(browser) }
+                        showedLogin=true
+                        status = .running(error.localizedDescription)
+                        // A challenge stays in the same window; never repeat a submit.
+                        if !login.paused && !login.attempted { throw error }
+                        continue
+                    }
+                }
                 // Let silent sign-in redirects finish before treating the session as expired.
                 if quiet {
                     if end - ProcessInfo.processInfo.systemUptime > 30 { continue }
@@ -349,7 +364,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             try save(IEEESnapshot(date:Date(),manuscripts:rows))
             login.signedIn()
             let kept=rows.filter { $0.retained == true }.count
-            status = kept==0 ? .succeeded("已同步 \(rows.count) 条") : .partial("官网 \(rows.count-kept) 条 · 保留 \(kept) 条待核对")
+            status = kept==0 ? .succeeded((login.attempted ? "自动登录 · " : "已复用登录 · ")+"已同步 \(rows.count) 条") : .partial("官网 \(rows.count-kept) 条 · 保留 \(kept) 条待核对")
             return
         }
         throw manual

@@ -127,7 +127,9 @@ enum MacAutoLogin {
         let (vault, stored)=try AccountVault.unlock(password,at:location)
         let selected=AccountVault.Accounts(review:enabled.contains(.openReview) ? stored.review:nil,
                                            ieee:enabled.contains(.ieee) ? stored.ieee:nil,
-                                           springer:enabled.contains(.springer) ? stored.springer:nil, extras:stored.extras?.filter(\.profile.enabled))
+                                           springer:enabled.contains(.springer) ? stored.springer:nil,
+                                           taylor:enabled.contains(.taylor) ? stored.taylor:nil,
+                                           wiley:enabled.contains(.wiley) ? stored.wiley:nil, extras:stored.extras?.filter(\.profile.enabled))
         guard !selected.empty, unlocked else {throw unavailable}
         try replace(selected,vault:vault,at:location)
     }
@@ -152,7 +154,6 @@ enum MacAutoLogin {
         return accounts
     }
     static func read(_ portal:Portal, at location:URL, accountID:UUID?=nil) throws -> AccountSecret {
-        guard !portal.sessionOnly else { throw unavailable }
         return try silent {
             let accounts=try loadAccounts(at:location)
             if let accountID {
@@ -161,7 +162,15 @@ enum MacAutoLogin {
                 }) else {throw unavailable}
                 return item.secret
             }
-            guard let record=(portal == .springer ? accounts.springer : portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
+            let selected:AccountSecret?
+            switch portal {
+            case .openReview:selected=accounts.review
+            case .ieee:selected=accounts.ieee
+            case .springer:selected=accounts.springer
+            case .taylor:selected=accounts.taylor
+            case .wiley:selected=accounts.wiley
+            }
+            guard let record=selected, unlocked else {throw unavailable}
             return record
         }
     }

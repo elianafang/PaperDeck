@@ -15,12 +15,27 @@ final class TestWeb:WKWebView {
     override func load(_ request:URLRequest)->WKNavigation? {
         let or=provider == .openReview
         let sn=provider == .springer
-        let dashboard=sn ? "https://link.springernature.com/home/" : or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all"
-        let signin=sn ? "https://idp.springernature.com/auth/personal/springernature" : or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
+        let dashboard=provider.authorDashboard?.absoluteString ?? (sn ? "https://link.springernature.com/home/" : or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")
+        let signin=provider == .taylor ? "https://accounts.taylorfrancis.com/identity/#/login" :
+            provider == .wiley ? "https://wiley.scienceconnect.io/login" : sn ? "https://idp.springernature.com/auth/personal/springernature" : or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
         let url=mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
         loaded.append(url)
-        let login=sn ? #"<h1>Log in</h1><form method="post" action="/auth/personal" onsubmit="accept();return false"><input type="email"><input type="password"><button>Log in</button></form>"# : or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
+        var login=sn ? #"<h1>Log in</h1><form method="post" action="/auth/personal" onsubmit="accept();return false"><input type="email"><input type="password"><button>Log in</button></form>"# : or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
         #"<form method="post" action="/idp/SSO.saml2" onsubmit="return false"><input name="pf.username"><input type="password" name="pf.pass"><button type="submit" onclick="accept()">Sign in</button></form><a href="/help">Unable to sign in?</a><a href="/recovery">Unable to sign in</a>"#
+        if provider == .taylor {
+            login = #"<form onsubmit="accept();return false"><input name="inputEmail" id="inputEmail"><input name="password" type="password"><button type="submit" id="loginBtn">Login</button></form>"#
+        } else if provider == .wiley {
+            login = ##"""
+            <iframe hidden></iframe><form action="#" onsubmit="identify(this);return false"><input type="email" name="email" id="email-input"><button id="sign-in-btn" type="submit">继续</button></form>
+            <script>
+            function identify(form) {
+              if(form.querySelector('input').value!=='demo@example.invalid'||window.identitySent)return;
+              window.identitySent=true;
+              form.outerHTML='<form action="#" onsubmit="accept();return false"><input name="email" type="hidden" value="demo@example.invalid"><input type="password"><button type="submit">Sign in</button></form>';
+            }
+            </script>
+            """##
+        }
         let review = #"""
         <nav><a href="/tasks">Tasks</a></nav><a href="/group?id=Example.org/Conference/Authors">Demo Authors</a>
         <script>
@@ -38,6 +53,8 @@ final class TestWeb:WKWebView {
         let content:String
         switch mode {
         case "signup":content = #"<div>Registration CAPTCHA</div><a href="/signin" onclick="window.visits=(window.visits||0)+1;return false">Sign in</a>"#
+        case "reuse" where provider.usesAuthorDashboard:
+            content = #"<h1>My submissions (1)</h1><table><thead><tr><th>Submission ID</th><th>Article title</th><th>Journal</th><th>Status</th></tr></thead><tbody><tr><td>F-12</td><td>Example publisher paper</td><td>Journal A</td><td>With Editor</td></tr></tbody></table>"#
         case "reuse":content=sn ? #"<main><h2>Your research</h2><button aria-controls="submitted" role="tab" aria-selected="true">Submitted (1)</button><section id="submitted"><article><h3>Example Springer paper</h3><div>Journal: Sample journal</div><p>Manuscript ID: X-01</p><p>Submission status: Under review</p></article></section></main>"# : or ? review:journal
         case "limit":content="429 Too many requests"
         case "verify":content="Verification code"+login
@@ -164,9 +181,9 @@ struct Flow {
         let (_,accounts)=try AccountVault.unlock("test-only",at:tmp)
         precondition(accounts.review==test && accounts.ieee==test)
         print("PASS vault save, denial and unlock")
-        for source in [Portal.openReview,.ieee,.springer] {
+        for source in [Portal.taylor,.wiley,.openReview,.ieee,.springer] {
             web.provider=source
-            for mode in source == .springer ? ["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
+            for mode in (source == .springer || source.usesAuthorDashboard) ? ["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
                 defaults.set(mode=="prompt",forKey:CookieChoice.key)
                 print("START",source,mode)
                 let run=PortalRun(source,assets:assets,defaults:defaults)
@@ -185,7 +202,7 @@ struct Flow {
                         if message.contains("完成验证"){sawChallenge=true}
                     }
                 }
-                let login=source == .springer ? AccountSecret(account:"demo@example.invalid",password:"demo-pass") : mode=="denied" ? AccountSecret(account:"demo",password:"wrong") : test
+                let login=(source == .springer || source.usesAuthorDashboard) ? AccountSecret(account:"demo@example.invalid",password:"demo-pass") : mode=="denied" ? AccountSecret(account:"demo",password:"wrong") : test
                 let drive=Task { @MainActor in
                     var firstVisit:Int?
                     for cycle in 0..<130 {

@@ -115,7 +115,7 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     for portal in [Portal.springer, .taylor, .wiley] {
         var paper = first
         paper.springer = portal == .springer ? true : nil
-        paper.publisher = portal.sessionOnly ? portal.rawValue : nil
+        paper.publisher = portal.usesAuthorDashboard ? portal.rawValue : nil
         try check(blocks.keeping([paper]).count == 1, "platform collision")
         let file = dir.appendingPathComponent(portal.key + ".json")
         try JSONEncoder().encode(IEEESnapshot(date:date, manuscripts:[paper])).write(to:file)

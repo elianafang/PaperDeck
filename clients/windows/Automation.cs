@@ -10,20 +10,37 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class PaperDeck {
-    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature"};
+    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"};
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
-    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature)~[0-9a-f]{32}\z");
+    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}\z");
     static string Provider(string key)=>key.Split('~')[0];
     static IEnumerable<string> Logins(){
         return Sites.Concat(Directory.Exists(DataRoot)?Directory.GetFiles(DataRoot,"*.protected")
             .Select(path=>Path.GetFileNameWithoutExtension(path)).Where(Extra):Enumerable.Empty<string>());
     }
+    static bool IsAccountPublisher(string key)=>key!=null && (Provider(key)=="Taylor & Francis" || Provider(key)=="Wiley");
+    // Bind the publisher's cookies to the saved identity, not the anonymous browser
+    // or another login. A password-only edit keeps the existing session.
+    string PublisherSession(string key,string user){
+        if(File.Exists(FileFor(key))){
+            var prior=json.Deserialize<Dictionary<string,string>>(ReadSecret(key));
+            string token;
+            if(prior.TryGetValue("session",out token) && !String.IsNullOrEmpty(token) &&
+               String.Equals(prior["username"].Trim(),user.Trim(),StringComparison.OrdinalIgnoreCase))return token;
+        }
+        return Guid.NewGuid().ToString("N");
+    }
     async Task InitProfile(WebView2 view,string key){
-        if(!Extra(key)){await view.EnsureCoreWebView2Async(env);return;}
+        string token=null;
+        if(IsAccountPublisher(key) && File.Exists(FileFor(key))){
+            var record=json.Deserialize<Dictionary<string,string>>(ReadSecret(key));
+            if(!record.TryGetValue("session",out token) || String.IsNullOrEmpty(token))throw new InvalidDataException();
+        } else if(Extra(key))token=key.Split('~')[1];
+        if(token==null){await view.EnsureCoreWebView2Async(env);return;}
         var options=env.CreateCoreWebView2ControllerOptions();
-        options.ProfileName="pd_"+key.Split('~')[1];
+        options.ProfileName="pd_"+token;
         await view.EnsureCoreWebView2Async(env,options);
     }
     static string Pending(string name)=>Path.Combine(DataRoot,name+".pending");
@@ -132,14 +149,10 @@ sealed partial class PaperDeck {
             if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
             if(!req.TryGetValue("name",out name))return;
-            if(name=="Taylor & Francis"||name=="Wiley"){
-                if(cmd=="sync")await Sync(name);
-                return;
-            }
             if(!Sites.Contains(name)&&!Extra(name))return;
             if(cmd=="openProfile" && Extra(name) && File.Exists(FileFor(name)) && popup==null && !syncing){
                 string site=Provider(name);
-                Portal(Target("https://paperdeck.local/connect/"+(site=="Springer Nature"?"springer":site.ToLowerInvariant())),name);
+                Portal(Target("https://paperdeck.local/connect/"+(site=="Springer Nature"?"springer":site=="Taylor & Francis"?"taylor":site.ToLowerInvariant())),name);
                 return;
             }
             switch(cmd){
@@ -156,7 +169,8 @@ sealed partial class PaperDeck {
                             await Emit(new{kind="duplicate",name});return;
                         }
                     }
-                    StoreSecret(name,json.Serialize(new {username=req["username"],password=req["password"],editor=owner}));
+                    var session=IsAccountPublisher(name)?PublisherSession(name,req["username"]):null;
+                    StoreSecret(name,json.Serialize(new {username=req["username"],password=req["password"],editor=owner,session}));
                     File.Delete(Pending(name));await Emit(new{kind="saved",name});break;
                 case "forget":
                     Consume(name,req["ticket"]);
@@ -168,7 +182,10 @@ sealed partial class PaperDeck {
     }
     static bool PasswordPage(string name,Uri u){
         return u.Scheme=="https"&&u.UserInfo==""&&u.IsDefaultPort&&
-            (name=="OpenReview"&&u.Host=="openreview.net"&&u.AbsolutePath=="/login"||
+            (name=="Taylor & Francis"&&u.Host=="accounts.taylorfrancis.com"&&
+                (u.AbsolutePath=="/identity/"||u.AbsolutePath=="/identity")&&u.Fragment.Split('?')[0]=="#/login"||
+             name=="Wiley"&&u.Host=="wiley.scienceconnect.io"&&u.AbsolutePath=="/login"&&(u.Fragment==""||u.Fragment=="#")||
+             name=="OpenReview"&&u.Host=="openreview.net"&&u.AbsolutePath=="/login"||
              name=="Springer Nature"&&u.Host=="idp.springernature.com"&&
                  new[]{"/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"}.Contains(u.AbsolutePath)||
              name=="IEEE"&&u.Host=="services10.ieee.org"&&u.AbsolutePath=="/idp/SSO.saml2");
@@ -250,14 +267,14 @@ sealed partial class PaperDeck {
                     break;
                 }
                 if(new[]{"manual","limit","verify","denied"}.Contains(phase)){reason=phase;break;}
-                if(phase=="credentials"||phase=="identify"&&name=="Springer Nature"){
+                if(phase=="credentials"||phase=="identify"&&(name=="Springer Nature"||name=="Wiley")){
                     bool identifying=phase=="identify";
                     if(identifying&&identified)continue;
                     if(attempted){
                         if(timer.Elapsed.TotalSeconds-submitted>12){reason="manual";break;}
                         continue;
                     }
-                    if(!PasswordPage(name,page)||File.Exists(Pending(profile))||name=="Springer Nature"&&!File.Exists(FileFor(profile))){reason="manual";break;}
+                    if(!PasswordPage(name,page)||File.Exists(Pending(profile))||!File.Exists(FileFor(profile))){reason="manual";break;}
                     var login=json.Deserialize<Dictionary<string,string>>(ReadSecret(profile));
                     var fields=json.Serialize(new {username=login["username"],password=identifying?"":login["password"]});
                     var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",fields);

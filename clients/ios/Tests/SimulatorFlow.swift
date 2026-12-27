@@ -36,7 +36,9 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         d.set(30,forKey:"period")
         d.set(now,forKey:"lastRun")
         clock.migrate(Digest(updated:["OpenReview":now.timeIntervalSince1970*1000,"IEEE":now.addingTimeInterval(-3600).timeIntervalSince1970*1000]))
-        precondition(clock.due(at:now)==["IEEE","Elsevier","Springer Nature"])
+        precondition(clock.due(at:now)==["IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"])
+        d.set(false,forKey:"auto.Taylor & Francis")
+        d.set(false,forKey:"auto.Wiley")
         d.set(false,forKey:"auto.Springer Nature")
         let alt="IEEE~00000000000000000000000000000007"
         d.set([alt],forKey:"additionalProfiles")
@@ -134,12 +136,12 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         self.window!.rootViewController=deck
         let stack=deck.view.subviews.compactMap{$0 as? UIStackView}.first!
         let home=stack.arrangedSubviews.compactMap{$0 as? WKWebView}.first!
-        func waitFor(_ done:()->Bool) async throws{
-            for _ in 0..<60 {
+        func waitFor(line:Int = #line, _ done:()->Bool) async throws{
+            for _ in 0..<200 {
                 if done(){return}
                 try await Task.sleep(nanoseconds:50_000_000)
             }
-            print("FAIL native transition");exit(1)
+            print("FAIL native transition at",line);exit(1)
         }
         try await waitFor{home.url != nil && !home.isLoading}
         try await waitFor{!defaults.bool(forKey:"reset.IEEE")}

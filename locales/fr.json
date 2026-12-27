@@ -34,12 +34,12 @@
     "publisherDashboard": "Comment connecter Taylor & Francis ou Wiley ?"
   },
   "faqA": {
-    "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, IEEE et Springer Nature, affichez les soumissions ensemble ou filtrez-les par compte.",
+    "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
     "submissionAlerts": "Activez les notifications dans les préférences et autorisez-les dans macOS. Après le premier import, une actualisation réussie signale les nouvelles soumissions et les changements de statut, de note ou du nombre d’évaluations disponible. Les titres restent masqués.",
     "notificationWidget": "Cliquez sur la date et l’heure, puis sur Modifier les widgets. Ajoutez le widget détaillé de PaperDeck. Choisissez vos articles, classez-les et enregistrez. Le format moyen affiche les 2 premiers, le grand jusqu’à 5. La vue d’ensemble masque les titres.",
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
-    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez votre plateforme de soumission, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
     "macOpen": "Lancez PaperDeck depuis Applications. Si macOS ne peut pas vérifier le développeur et que la source est fiable, allez dans Réglages Système → Confidentialité et sécurité → Sécurité. Ignorez cette étape si l’app s’ouvre.",
     "extension": "Non. Depuis la version Mac 1.2.0, OpenReview et IEEE utilisent des sessions intégrées distinctes. Vous pouvez supprimer l’ancienne extension.",
     "macLogin": "Dans les préférences, saisissez votre nom d’auteur et vos comptes. Pour les nouveaux utilisateurs, la connexion automatique via le trousseau est activée par défaut. Activez l’actualisation au démarrage pour chaque plateforme et enregistrez. Si « Restaurer la connexion automatique » apparaît après une mise à jour, cliquez dessus, entrez une fois le mot de passe de l’app PaperDeck et choisissez « Restaurer et actualiser ». Effectuez toute vérification supplémentaire sur le site officiel.",
@@ -53,7 +53,7 @@
     "springer": "Dans la démo, utilisez ▦. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
     "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel.",
     "elsevierLookup": "Sur Mac, indiquez le numéro du manuscrit et le nom et le prénom de l’auteur correspondant. Le numéro est envoyé tel quel. Sous Windows et Android, recherchez le numéro sur Elsevier Chine. Validez votre identité sur le site officiel si nécessaire. Actualisez ces dossiers manuellement.",
-    "publisherDashboard": "Connectez-vous au tableau de bord officiel des auteurs et importez les soumissions visibles. Ces fonctions expérimentales réutilisent la session. Reconnectez-vous à son expiration."
+    "publisherDashboard": "Dans les paramètres, enregistrez votre compte Taylor & Francis Submission Portal ou Wiley CONNECT. PaperDeck réutilise la session et tente de vous reconnecter à son expiration. Effectuez toute vérification supplémentaire sur le site officiel. Ces deux intégrations sont en phase de test."
   },
   "actions": {
     "demo": "Aperçu interactif",
@@ -156,7 +156,7 @@
   "winA": {
     "unzip": "Faites un clic droit sur le ZIP et choisissez Extraire tout. Gardez les DLL et le dossier assets ensemble.",
     "open": "Double-cliquez sur PaperDeck.exe dans le dossier extrait. Nécessite .NET Framework 4.8 et Microsoft Edge WebView2.",
-    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants."
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez votre plateforme de soumission, créez un mot de passe pour l’application et enregistrez vos identifiants."
   },
   "android": {
     "file": "Ouvrir l’APK",
@@ -166,7 +166,7 @@
   "androidA": {
     "file": "Dans Téléchargements, touchez l’APK du site officiel de PaperDeck.",
     "install": "Vérifiez la source et le nom avant de toucher Installer. Arrêtez si une alerte de sécurité ou une règle de l’appareil bloque l’installation.",
-    "login": "Enregistrez votre nom. Dans ⋯, choisissez OpenReview ou IEEE, créez un mot de passe pour l’application et enregistrez vos identifiants."
+    "login": "Enregistrez votre nom. Dans ⋯, choisissez votre plateforme de soumission, créez un mot de passe pour l’application et enregistrez vos identifiants."
   },
   "ios": {
     "share": "Partager dans Safari",

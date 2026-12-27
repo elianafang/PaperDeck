@@ -397,13 +397,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard SubmissionClock.enabled(), !updates.installing, !Preferences.editingSecrets,
               NSApp.modalWindow == nil, MacAutoLogin.unlocked,
               let elsevierStore else {return}
-        func eligible(_ login:PortalLogin) -> Bool {
-            !login.visible && !login.limited && !login.paused && !login.savingPreferences
-        }
         AccountDeck.current?.refresh(.hourly)
-        for journal in publishers.stores.filter({ $0.login.enabled && $0.automaticRefresh }) where journal.clock.due() && journal.active && eligible(journal.login) {
-            journal.refresh(quiet:true)
-        }
         if elsevierStore.clock.due(), elsevierStore.hasAutomatic { elsevierStore.refresh() }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -442,8 +436,8 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let journals = IEEEStore()
         let springer = IEEEStore(portal:.springer)
         springerStore=springer
-        AccountDeck.current=AccountDeck(conferences,journals,springer)
-        Preferences.additionalBusy={AccountDeck.current?.busy == true}
+        AccountDeck.current=AccountDeck(conferences,journals,springer,publishers)
+        Preferences.additionalBusy={AccountDeck.current?.busy == true || AccountDeck.current?.publishers.busy == true}
         let elsevier = ElsevierStore()
         conferenceStore = conferences
         journalStore = journals
@@ -532,7 +526,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             } else if self.widgetSettingsRequested || CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
-                self.afterUnlock { AccountDeck.current?.refresh(.startup); self.publishers.refresh(quiet:true) }
+                self.afterUnlock { AccountDeck.current?.refresh(.startup) }
             }
             // SwiftUI can report several heights before the initial table settles.
             if self.initialVisibleFrame != nil {

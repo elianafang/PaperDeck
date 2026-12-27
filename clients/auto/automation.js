@@ -13,9 +13,9 @@
    else window.chrome.webview.postMessage(JSON.stringify(data));
  };
  const scalable=platform==='windows'?phoneTextSize():null;
- const sites=['OpenReview','IEEE','Springer Nature'];
+ const sites=names.filter(n=>n!=='Elsevier');
  const provider=key=>key.split('~')[0];
- const extra=key=>/^(OpenReview|IEEE|Springer Nature)~[0-9a-f]{32}$/.test(key);
+ const extra=key=>/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}$/.test(key);
  const keys=site=>[site,...Object.keys(state.accounts).filter(k=>extra(k)&&state.accounts[k]&&provider(k)===site)];
  const caption=k=>state.profiles[k]?.alias||(extra(k)?'账号 '+Math.max(2,keys(provider(k)).indexOf(k)+1):'主账号');
  const title=k=>provider(k)+(extra(k)||keys(k).length>1?' · '+caption(k):'');
@@ -60,7 +60,7 @@
  const update=button('检查更新',()=>check(true),'update-link');
  const summary=E('div','','auto-summary');
  summary.append(update);card.before(summary);
- $('foot').textContent='Taylor & Francis 和 Wiley 在官网登录后点「读取投稿」，下次刷新沿用该会话。验证码请在官网完成。';
+ $('foot').textContent='保存账号后优先复用官网会话，过期时尝试自动登录。验证码或机构登录请在官网完成。';
  const pad=v=>String(v).padStart(2,'0');
  const clock=t=>{let d=new Date(t);return [d.getHours(),d.getMinutes(),d.getSeconds()].map(pad).join(':');};
  let withPapers=new Set(Deck.describe(records,author).filter(p=>p.active).map(p=>p.source));
@@ -79,7 +79,7 @@
        show(title(name)+' · 刷新状态');
        const i=names.indexOf(provider(name));
        $('view').append(E('p',msg),button(i===2?'单次读取':'打开官网 ↗',()=>openKey(name),'wide'),
-         dashboard(name)?E('p','通过官网登录并读取投稿，刷新时复用登录状态。'):button('账号与自动登录',()=>editLogin(name),'wide'));
+         button('账号与自动登录',()=>editLogin(name),'wide'));
      },'sync-cell');
      cell.title=title(name)+' · '+msg;
      cell.append(E('b',title(name)),E('span',msg,active!==name && warning?'warn':''));
@@ -98,8 +98,8 @@
    area.append(E('h3','自动登录与刷新'));
    for(const n of names){
      const pair=E('div','','provider-actions');
-     if(dashboard(n)){
-       const label=E('label',n,'switch'), enabled=E('input');
+     if(dashboard(n)&&state.sessions[n]&&!state.accounts[n]){
+       const label=E('label',n+' · 复用官网会话','switch'), enabled=E('input');
        enabled.type='checkbox';enabled.checked=!!state.sessions[n];
        enabled.onchange=()=>{
          if(enabled.checked){ enabled.checked=false;openPortal(names.indexOf(n));return; }
@@ -108,7 +108,7 @@
        };
        label.prepend(enabled);
        pair.append(label,button('官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
-       area.append(pair);continue;
+       area.append(pair);
      }
      if(sites.includes(n)){
        for(const k of keys(n)){
@@ -123,7 +123,7 @@
      pair.append(row,button(n==='Elsevier'?'单次读取':'官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
      area.append(pair);
    }
-   area.append(E('p','Taylor & Francis 和 Wiley 首次在官网登录并读取投稿，之后复用登录状态。关闭对应开关可停止刷新。'));
+   area.append(E('p','Taylor & Francis 请用 Submission Portal 账号，Wiley 请用 CONNECT 账号。也可只使用官网登录。'));
    const line=E('label','自动刷新'), interval=E('select');
    for(const v of [0,15,30,60,120])interval.add(new Option(v?'每 '+v+' 分钟':'仅手动',String(v)));
    interval.value=String(state.period);interval.onchange=()=>{state.period=Number(interval.value);save();};
@@ -251,14 +251,14 @@
  [...$('sources').children].forEach((node,i)=>{
    node.querySelector('button').textContent=i===2?'单次读取':'官网';
    node.querySelector('button').onclick=()=>openPortal(i);
-   if(!dashboard(names[i]))node.append(button('设置',()=>editLogin(names[i])));
+   node.append(button('设置',()=>editLogin(names[i])));
  });
  function queue(list,manual=false){
    if(!ready)return;
    let any=false;
    for(const name of (list===names?list.flatMap(keys):list)){
      if(!manual&&state.profiles[name]?.enabled===false)continue;
-     if(dashboard(name) ? !state.sessions[name] : !state.accounts[name] && !(name==='Springer Nature' && state.springerSession))continue;
+     if(!state.accounts[name] && !state.sessions[name] && !(name==='Springer Nature' && state.springerSession))continue;
      any=true;
      if(state.until[provider(name)]>Date.now()||state.until[name]>Date.now()||state.pause[name]||name===active||waiting.includes(name))continue;
      if(manual||Date.now()-(state.last[name]||0)>=state.period*60000)waiting.push(name);
@@ -330,6 +330,7 @@
    if(kind==='saved'||kind==='forgotten'){
      const saved=kind==='saved';
      if(name==='Springer Nature')delete state.springerSession;
+     if(dashboard(name))delete state.sessions[name];
      if(saved&&drafts.has(name))state.profiles[name]=drafts.get(name);
      if(!saved)delete state.profiles[name];
      drafts.delete(name);
@@ -369,9 +370,9 @@
     }
     delete state.pause[name];delete state.until[name];
     if(name==='Springer Nature')state.springerSession=true;
-    if(dashboard(name))state.sessions[name]=true;
+    if(dashboard(name)&&!state.accounts[name])state.sessions[name]=true;
     finish(name,'官网读取 · '+n+' 篇 · '+clock(Date.now()));
-    if(!dashboard(name))post({cmd:'verified',name});
+    if(!dashboard(name)||state.accounts[name])post({cmd:'verified',name});
  };
  const wake=()=>{if(!document.hidden)tick();};
  document.addEventListener('visibilitychange',wake);

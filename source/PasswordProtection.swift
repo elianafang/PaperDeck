@@ -26,13 +26,14 @@ struct AccountVault: Sendable {
         var review: AccountSecret?
         var ieee: AccountSecret?
         var springer: AccountSecret?
+        var taylor: AccountSecret?, wiley: AccountSecret?
         var extras:[Extra]?
         var aliases:[String:String]?
-        var empty: Bool { review == nil && ieee == nil && springer == nil && (extras ?? []).isEmpty }
+        var empty: Bool { review == nil && ieee == nil && springer == nil && taylor == nil && wiley == nil && (extras ?? []).isEmpty }
     }
     // Display metadata only. It is never a source of credentials for website sign-in.
     struct Names: Codable, Sendable {
-        var review:String?, ieee:String?, springer:String?
+        var review:String?, ieee:String?, springer:String?, taylor:String?, wiley:String?
         var extras:[Profile]?
         var aliases:[String:String]?
         init(_ accounts:Accounts) {
@@ -41,6 +42,8 @@ struct AccountVault: Sendable {
             review=accounts.review?.account
             ieee=accounts.ieee?.account
             springer=accounts.springer?.account
+            taylor=accounts.taylor?.account
+            wiley=accounts.wiley?.account
         }
         private struct Index:Codable {let revision:Data;let names:Names}
         private static func path(_ file:URL)->URL {file.appendingPathExtension("names")}

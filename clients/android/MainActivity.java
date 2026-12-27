@@ -80,7 +80,8 @@ public final class MainActivity extends Activity {
     WebView browser(){return browser(null);}
     WebView browser(String profile){
         WebView v=new WebView(this);
-        if(Automation.extra(profile))androidx.webkit.WebViewCompat.setProfile(v,"pd_"+profile.split("~",2)[1]);
+        String identity=automation.browserIdentity(profile);
+        if(identity!=null)androidx.webkit.WebViewCompat.setProfile(v,"pd_"+identity);
         WebSettings s=v.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowContentAccess(false);s.setAllowFileAccess(false);
@@ -134,7 +135,8 @@ public final class MainActivity extends Activity {
         reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
-        site=browser(profileKey);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
+        String identity=profileKey!=null?profileKey:"rp.tandfonline.com".equals(host)?"Taylor & Francis":"authors.wiley.com".equals(host)?"Wiley":null;
+        site=browser(identity);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
         site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){

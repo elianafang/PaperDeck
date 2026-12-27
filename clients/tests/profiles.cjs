@@ -18,7 +18,7 @@ async function verify(browser,dir,width,density) {
   });
   await page.goto('https://paperdeck.local/index.html');
   const result=await page.evaluate(()=>{
-    const sites=['OpenReview','IEEE','Springer Nature'],counts=[];
+    const sites=['OpenReview','IEEE','Springer Nature','Taylor & Francis','Wiley'],counts=[];
     const groups={},accounts={};
     const second=site=>site+'~'+String(sites.indexOf(site)+1).repeat(32);
     for(const site of sites){
@@ -51,10 +51,10 @@ async function verify(browser,dir,width,density) {
       const first=next();
       portableEvent({kind:'result',name:first[0],reason:'limit'});
       const after=next();
-      for(const k of ['IEEE',second('IEEE'),'Springer Nature',second('Springer Nature')])
+      for(const k of sites.slice(1).flatMap(s=>[s,second(s)]))
         portableEvent({kind:'result',name:k,reason:'offline'});
       read();
-      if(first.length!==1||after.length!==2||after[1]!=='IEEE'||next().length!==5)throw Error('queue '+JSON.stringify(next()));
+      if(first.length!==1||after.length!==2||after[1]!=='IEEE'||next().length!==9)throw Error('queue '+JSON.stringify(next()));
     }else{
       read();
       updateSource(second('IEEE'),'需要验证',false);
@@ -63,7 +63,7 @@ async function verify(browser,dir,width,density) {
     }
     return {counts,platform};
   });
-  assert.deepEqual(result.counts,[9,8,7,6,9,9]);
+  assert.deepEqual(result.counts,[15,14,13,12,11,10,15,15]);
   await page.locator('#more').click();
   const sizes=await page.evaluate(()=>{
     const slider=$('font-size'),out=[];
@@ -75,7 +75,7 @@ async function verify(browser,dir,width,density) {
   });
   assert.ok(sizes[0]<sizes[1] && sizes[1]<sizes[2],String(sizes));
   if(result.platform!=='ios'){
-    assert.equal(await page.locator('.add-login').count(),3);
+    assert.equal(await page.locator('.add-login').count(),5);
     await page.locator('.add-login').nth(1).click();
     await page.locator('#account-lock input').first().fill('fixture-only');
     await page.locator('#account-lock [type=submit]').click();
@@ -88,12 +88,12 @@ async function verify(browser,dir,width,density) {
   }
   await page.reload();
   const saved=await page.evaluate(()=>[records.length,records.filter(p=>p.profiles?.length===2).length,document.documentElement.style.getPropertyValue('--text-scale')]);
-  assert.deepEqual(saved,[9,3,'1.5']);
+  assert.deepEqual(saved,[15,5,'1.5']);
   if(result.platform==='ios'){
     assert.equal(await page.evaluate(()=>events.findLast(e=>e.cmd==='summary').value.health.IEEE),'warning');
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS',result.platform,width,density,'six accounts, ownership, dedup, filters, persistence, text sizes',sizes);
+  console.log('PASS',result.platform,width,density,'ten accounts, ownership, dedup, filters, persistence, text sizes',sizes);
   await page.close();
 }
 (async()=>{

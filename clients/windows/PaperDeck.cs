@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.24.0")]
+[assembly: AssemblyVersion("1.2.25.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -141,7 +141,7 @@ sealed partial class PaperDeck:Form {
         f.FormClosed+=(s,e)=>popup=null;
         f.Show(this);
         try{
-            await InitProfile(remote,profile);
+            await InitProfile(remote,profile ?? (host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":null));
             if(f.IsDisposed)return;
             Configure(remote);
             var c=remote.CoreWebView2;

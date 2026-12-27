@@ -23,7 +23,7 @@ struct Digest: Codable, Equatable {
     var fontPercent:Int?
     var textScale:CGFloat { CGFloat(min(150,max(80,fontPercent ?? 100))) / 100 }
     static let kind = "PaperDeckOverview"
-    static let sources = ["OpenReview","IEEE","Elsevier","Springer Nature"]
+    static let sources = ["OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"]
 }
 enum Shared {
     enum InboxError:Error {case full}

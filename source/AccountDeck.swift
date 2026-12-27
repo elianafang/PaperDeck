@@ -6,6 +6,7 @@ import WebKit
 // the random profile ID (never a login name) identifies additional stores.
 @MainActor final class AccountDeck {
     static var current:AccountDeck?
+    let publishers:PublisherStores
     let review:PaperStore, ieee:IEEEStore, springer:IEEEStore
     private(set) var reviews=[PaperStore](), journals=[IEEEStore]()
     private var names:AccountVault.Names?
@@ -18,7 +19,8 @@ import WebKit
     var extraLogins:[PortalLogin] {reviews.map(\.login)+journals.map(\.login)}
     var extraStatuses:[SubmissionRefreshStatus] {reviews.map(\.status)+journals.map(\.status)}
     var visibleLogin:Bool { (reviews.map(\.login)+journals.map(\.login)).contains(where:\.visible) }
-    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore) {
+    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores) {
+        self.publishers=publishers
         review=r; ieee=i; springer=s
         reload([])
         NotificationCenter.default.publisher(for:.init("PaperDeck.profiles")).sink { [weak self] n in
@@ -56,7 +58,7 @@ import WebKit
         reviews=[]; journals=[]; names=index
         var start=Set<UUID>()
         var seen=Set([Portal.openReview.storeID,Portal.ieee.storeID,Portal.springer.storeID,Portal.taylor.storeID,Portal.wiley.storeID])
-        for p in profiles where !p.portal.sessionOnly && seen.insert(p.id).inserted {
+        for p in profiles where seen.insert(p.id).inserted {
             let url=file.deletingLastPathComponent().appendingPathComponent("Profiles/"+p.id.uuidString+".json")
             let login:PortalLogin
             if p.portal == .openReview {
@@ -78,7 +80,7 @@ import WebKit
     }
     enum Reason {case manual,startup,hourly,edited(Set<UUID>)}
     func refresh(_ reason:Reason) {
-        for site in [Portal.openReview,.ieee,.springer] where !running.contains(site) {
+        for site in Portal.managed where !running.contains(site) {
             let list=logins(site)
             running.insert(site)
             Task { @MainActor in
@@ -87,7 +89,7 @@ import WebKit
                 for login in list {
                     guard logins(site).contains(where:{$0 === login}) else {continue}
                     let r=([review]+reviews).first{$0.login === login}
-                    let j=([ieee,springer]+journals).first{$0.login === login}
+                    let j=([ieee,springer]+publishers.stores+journals).first{$0.login === login}
                     @MainActor func syncing()->Bool {r?.refreshing == true || j?.refreshing == true}
                     if syncing() {
                         while syncing() {try? await Task.sleep(for:.milliseconds(250))}
@@ -95,15 +97,17 @@ import WebKit
                     }
                     guard !login.limited, !login.savingPreferences else {continue}
                     let quiet:Bool
+                    let sessionRefresh=login.dashboardConnected && login.accountID==nil && j?.automaticRefresh == true
+                    if site.usesAuthorDashboard, case .hourly=reason, !(login.enabled || sessionRefresh) { continue }
                     switch reason {
                     case .manual:
                         guard r?.connected == true || j?.active == true || login.accountID != nil else {continue}
                         quiet=false
                     case .hourly:
                         guard (r?.clock.due() ?? j?.clock.due() ?? false),
-                              login.enabled || (list.count==1 && (r?.connected == true || j?.active == true)) else {continue}
+                              login.enabled || sessionRefresh || (list.count==1 && (r?.connected == true || j?.active == true)) else {continue}
                         quiet=true
-                    case .startup:guard login.enabled else {continue}; quiet=true
+                    case .startup:guard login.enabled || sessionRefresh else {continue}; quiet=true
                     case .edited(let ids):guard let id=login.accountID,ids.contains(id),login.enabled else {continue};quiet=true
                     }
                     if quiet && (login.paused || login.visible || !MacAutoLogin.unlocked) {continue}
@@ -119,7 +123,7 @@ import WebKit
     }
     private func logins(_ portal:Portal)->[PortalLogin] {
         if portal == .openReview {return ([review]+reviews).map(\.login)}
-        return ([ieee,springer]+journals).map(\.login).filter{$0.portal==portal}
+        return ([ieee,springer]+publishers.stores+journals).map(\.login).filter{$0.portal==portal}
     }
     func selected(_ login:PortalLogin)->Bool {
         guard let id=filter[login.portal] else {return true}
@@ -127,7 +131,7 @@ import WebKit
     }
     func open(_ portal:Portal) {
         if let match=([review]+reviews).first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
-        else {([ieee,springer]+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
+        else {([ieee,springer]+publishers.stores+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
     }
     func label(_ login:PortalLogin)->String {
         if let p=names?.extras?.first(where:{$0.id==login.accountID}) {return p.alias.isEmpty ? p.name:p.alias}
@@ -139,7 +143,7 @@ import WebKit
         let options=list.filter(selected)
         let rows=options.map { login -> SubmissionRefreshStatus in
             if let item=([review]+reviews).first(where:{$0.login===login}) {return item.status}
-            return ([ieee,springer]+journals).first(where:{$0.login===login})?.status ?? .idle
+            return ([ieee,springer]+publishers.stores+journals).first(where:{$0.login===login})?.status ?? .idle
         }
         if rows.count==1 {return rows[0]}
         if let active=rows.first(where:{if case .running=$0 {return true};return false}) {return active}
@@ -149,7 +153,7 @@ import WebKit
     }
     func state(_ login:PortalLogin)->String {
         let r=([review]+reviews).first{$0.login === login}
-        let j=([ieee,springer]+journals).first{$0.login === login}
+        let j=([ieee,springer]+publishers.stores+journals).first{$0.login === login}
         switch r?.status ?? j?.status ?? .idle {
         case .failed,.partial,.retryReady:return " · 待检查"
         case .running:return " · 刷新中"
@@ -160,7 +164,7 @@ import WebKit
     @ViewBuilder var picker:some View {
         if !reviews.isEmpty || !journals.isEmpty {
             HStack {
-                ForEach([Portal.openReview,.ieee,.springer],id:\.self) { portal in
+                ForEach(Portal.managed,id:\.self) { portal in
                     let options=self.logins(portal)
                     if options.count>1 {
                         let choice=options.first{self.selected($0)}
@@ -219,7 +223,7 @@ extension PaperStore {
 }
 extension IEEEStore {
     func combined(_ filtered:Bool=false)->IEEESnapshot? {
-        guard let group=AccountDeck.current,login.accountID==nil,!login.portal.sessionOnly else {return snapshot}
+        guard let group=AccountDeck.current,login.accountID==nil else {return snapshot}
         return AccountDeck.merged(([self]+group.journals).filter{$0.login.portal==login.portal && (!filtered || group.selected($0.login))}.compactMap(\.snapshot))
     }
     var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(login.portal,fallback:status) ?? status}

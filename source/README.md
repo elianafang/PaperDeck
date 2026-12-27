@@ -4,7 +4,7 @@
 
 ## 多账号和字号
 
-打开「首选项 → 查看或修改账号」，在 OpenReview、IEEE 或 Springer Nature 旁边展开账号菜单，选择「添加账号」。输入账号和密码后点「保存」。可在同一菜单设置账号备注，例如「学校」和「实验室」。每个账号有自己的「启动刷新」选项。
+打开「首选项 → 查看或修改账号」，在 OpenReview、IEEE、Springer Nature、Taylor & Francis 或 Wiley 旁边展开账号菜单，选择「添加账号」。输入账号和密码后点「保存」。可在同一菜单设置账号备注，例如「学校」和「实验室」。每个账号有自己的「启动刷新」选项。
 
 主看板默认汇总全部账号。切换某个平台的账号可以只查看该账号的稿件，其他平台的选择保持不变。相同投稿会合并，通知中心小组件和跨端导出始终使用全部账号的汇总。移除附加账号后，其独有的稿件不再参与 Mac 汇总。
 
@@ -18,9 +18,9 @@ IEEE 数据来自 Publishing Portal 的 My Manuscripts。官网少返回稿件�
 
 ## Taylor & Francis 和 Wiley（试用）
 
-在「投稿平台」点 Taylor & Francis 或 Wiley，分别登录 [Submission Portal](https://rp.tandfonline.com/dashboard/) 或 [Wiley Authors](https://authors.wiley.com/dashboard)。返回作者看板后自动读取列表。若登录时间较长，完成后再点一次刷新。
+在「首选项 → 查看或修改账号」填写 [Taylor & Francis Submission Portal](https://rp.tandfonline.com/dashboard/) 或 [Wiley Authors](https://authors.wiley.com/dashboard) 的投稿账号和密码，勾选对应账号的「启动刷新」和「钥匙串自动登录」后保存。账号使用与 IEEE 相同的本机加密存储。刷新优先复用官网登录状态，失效后才尝试自动登录。Wiley 分步登录时先提交邮箱，确认登录页的邮箱与保存的账号一致后才填密码。
 
-已连接的平台可在「投稿平台」单独关闭「启动和定时刷新」。首次成功读取前不会在后台访问这两个网站。之后沿用各自的官网会话，登录失效时请重新打开对应官网完成验证。PaperDeck 不为这两个平台收集账号或密码。
+也可以不保存密码，直接在「投稿平台」打开官网登录。已有连接可以继续复用会话。遇到机构登录、验证码或无法确认账号的表单，请在官网窗口完成验证，回到作者看板后刷新。
 
 仅处理作者看板可见的投稿，其他独立投稿系统不在本次范围内。若出现分页、筛选或未识别的列表布局，原有稿件会保留。当前使用模拟稿件测试，真实期刊页面仍待核对。
 
@@ -64,7 +64,7 @@ PaperDeck 在本机通过 [Elsevier 官方论文查询页](https://webapps.elsev
 
 ## 首选项
 
-打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。可分别设置是否在启动时刷新 OpenReview、IEEE 和 Springer Nature。Elsevier 的定时刷新使用官方单篇追踪链接。
+打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。OpenReview、IEEE、Springer Nature、Taylor & Francis 和 Wiley 均可按账号设置「启动刷新」。Elsevier 的定时刷新使用官方单篇追踪链接。
 
 Springer Nature（试验性）优先复用官网会话，过期后按自动登录设置尝试一次，读取 Your research → Submitted。若投稿入口在登录前返回 HTTP 503，会尝试一次官方个人主页。仍不可用时保留上次记录，稍后点刷新即可。当前仅使用模拟稿件验证。
 

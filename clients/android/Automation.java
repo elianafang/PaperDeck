@@ -16,15 +16,25 @@ import javax.crypto.spec.*;
 import org.json.*;
 
 final class Automation {
-    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature"};
+    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"};
     static final String OR="https://openreview.net/";
     static final String IEEE="https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
     static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
     static final String WILEY="https://authors.wiley.com/dashboard";
     static final String SPRINGER="https://link.springernature.com/home/";
     static final String TRACK="https://track.authorhub.elsevier.com/?uuid=";
-    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature)~[0-9a-f]{32}");}
+    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}");}
     static String provider(String key){return key.split("~",2)[0];}
+    static boolean publisher(String key){
+        return key!=null && ("Taylor & Francis".equals(provider(key)) || "Wiley".equals(provider(key)));
+    }
+    String browserIdentity(String key){
+        if(publisher(key) && profilesAvailable()){
+            String token=prefs.getString("web."+key,null);
+            if(token!=null)return token;
+        }
+        return extra(key)?key.split("~",2)[1]:null;
+    }
     static boolean profilesAvailable(){
         try{return androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.MULTI_PROFILE);}
         catch(LinkageError|RuntimeException e){return false;}
@@ -173,15 +183,13 @@ final class Automation {
             if("lock".equals(cmd)){if(request.getString("ticket").equals(editorID))lockEditor();return;}
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
-            if("Taylor & Francis".equals(name)||"Wiley".equals(name)){
-                if(!"sync".equals(cmd))return;
-            }else if(!Arrays.asList(SITES).contains(name)&&!extra(name))return;
+            if(!Arrays.asList(SITES).contains(name)&&!extra(name))return;
             if(extra(name)&&("openProfile".equals(cmd)||"sync".equals(cmd))&&!profilesAvailable()){
                 emit(obj("kind","result","name",name,"reason","unsupported"));return;
             }
             if("openProfile".equals(cmd)&&extra(name)&&prefs.contains(name)&&job==null&&activity.site==null){
                 String site=provider(name);
-                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:SPRINGER,name);return;
+                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("Taylor & Francis")?TAYLOR:site.equals("Wiley")?WILEY:SPRINGER,name);return;
             }
             if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
@@ -199,12 +207,21 @@ final class Automation {
                     }
                 }
                 String encoded=encrypt(name,obj("username",user,"password",pass,"editor",owner).toString(),true);
-                if(!prefs.edit().putString(name,encoded).remove("pending."+name).commit())throw new IOException();
+                SharedPreferences.Editor change=prefs.edit().putString(name,encoded).remove("pending."+name);
+                if(publisher(name)){
+                    // Never adopt the manual browser's session as a newly saved account.
+                    String token=prefs.getString("web."+name,null);
+                    if(token==null || !prefs.contains(name) ||
+                       !user.trim().equalsIgnoreCase(new JSONObject(encrypt(name,prefs.getString(name,""),false)).getString("username").trim())){
+                        change.putString("web."+name,UUID.randomUUID().toString().replace("-",""));
+                    }
+                }
+                if(!change.commit())throw new IOException();
                 emit(obj("kind","saved","name",name));return;
             }
             if("forget".equals(cmd)){
                 consume(name,request.getString("ticket"));
-                if(!prefs.edit().remove(name).remove("pending."+name).commit())throw new IOException();
+                if(!prefs.edit().remove(name).remove("web."+name).remove("pending."+name).commit())throw new IOException();
                 emit(obj("kind","forgotten","name",name));return;
             }
             if("sync".equals(cmd)){
@@ -324,7 +341,7 @@ final class Automation {
                         case "limit":limit(null);return;
                         case "denied":case "verify":case "manual":finish(mode,null);return;
                         case "identify":
-                            if(!"Springer Nature".equals(name)||attempted){finish("manual",null);return;}
+                            if((!"Springer Nature".equals(name)&&!"Wiley".equals(name))||attempted){finish("manual",null);return;}
                             if(identified){again(g);return;}
                             submit(g,true);return;
                         case "credentials":
@@ -352,9 +369,13 @@ final class Automation {
             String current=browser.getUrl();
             Uri u=Uri.parse(current);
             String origin=u.getHost()+u.getEncodedPath();
-            if(("Springer Nature".equals(name)&&!prefs.contains(profile))||!permits(name,u)||!("OpenReview".equals(name)&&origin.equals("openreview.net/login")||
+            if(!prefs.contains(profile)||!permits(name,u)||!("OpenReview".equals(name)&&origin.equals("openreview.net/login")||
                 "Springer Nature".equals(name)&&"idp.springernature.com".equals(u.getHost()) &&
                    Arrays.asList("/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password").contains(u.getEncodedPath())||
+                "Taylor & Francis".equals(name)&&"accounts.taylorfrancis.com".equals(u.getHost())&&
+                    Arrays.asList("/identity/","/identity").contains(u.getEncodedPath())&&u.getEncodedFragment()!=null&&
+                    "/login".equals(u.getEncodedFragment().split("[?]",2)[0])||
+                "Wiley".equals(name)&&origin.equals("wiley.scienceconnect.io/login")&&android.text.TextUtils.isEmpty(u.getFragment())||
                 "IEEE".equals(name)&&origin.equals("services10.ieee.org/idp/SSO.saml2"))||prefs.getBoolean("pending."+profile,false)){
                 finish("manual",null);return;
             }

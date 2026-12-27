@@ -217,15 +217,19 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if request != nil {activate()}
     }
     private func clearSwitchedSessions() async {
-        for name in [Portal.openReview,.ieee,.springer] where defaults.bool(forKey:"reset."+name.rawValue) {
+        for name in Portal.managed where defaults.bool(forKey:"reset."+name.rawValue) {
             await resetSession(name)
             defaults.removeObject(forKey:"reset."+name.rawValue)
         }
     }
     private func resetSession(_ site:Portal) async {
         challenges.removeValue(forKey:site.rawValue)
-        let db=WKWebsiteDataStore.default()
         let types=WKWebsiteDataStore.allWebsiteDataTypes()
+        if site.usesAuthorDashboard {
+            await WKWebsiteDataStore(forIdentifier:site.storeID).removeData(ofTypes:types,modifiedSince:.distantPast)
+            return
+        }
+        let db=WKWebsiteDataStore.default()
         let hosts=site == .openReview ? ["openreview.net"]:site == .springer ? ["springernature.com"]:["ieee.org","researchexchange.com","scienceconnect.io"]
         let records=await db.dataRecords(ofTypes:types).filter { record in
             hosts.contains {record.displayName==$0 || record.displayName.hasSuffix("."+$0)}
@@ -302,11 +306,11 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let keys=defaults.stringArray(forKey:"additionalProfiles") ?? []
         let aliases=defaults.dictionary(forKey:"profileAliases") as? [String:String] ?? [:]
         var groups=[String:[[String:String]]]()
-        for p in [Portal.openReview,.ieee,.springer] {
+        for p in Portal.managed {
             groups[p.rawValue]=[["key":p.rawValue,"label":aliases[p.key] ?? "主账号"]]
         }
         for key in keys {
-            guard let p=Portal(rawValue:String(key.prefix{$0 != "~"})),!p.sessionOnly,
+            guard let p=Portal(rawValue:String(key.prefix{$0 != "~"})),
                   let id=AccountVault.Profile.identifier(key) else {continue}
             profiles.append((p,key,id))
             let alias=defaults.string(forKey:"alias."+key) ?? ""
@@ -317,7 +321,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         return profiles
     }
     private func begin(_ manual:Bool,only:Portal?,saved:AccountVault.Accounts,scheduled:Set<String>,profile:String?){
-        var targets:[(Portal,AccountSecret?,String,UUID?)]=[(.openReview,saved.review,"OpenReview",nil),(.ieee,saved.ieee,"IEEE",nil),(.springer,saved.springer,"Springer Nature",nil)]
+        var targets:[(Portal,AccountSecret?,String,UUID?)]=[(.openReview,saved.review,"OpenReview",nil),(.ieee,saved.ieee,"IEEE",nil),(.springer,saved.springer,"Springer Nature",nil),(.taylor,saved.taylor,"Taylor & Francis",nil),(.wiley,saved.wiley,"Wiley",nil)]
         for (p,key,id) in publishProfiles() {
             let secret=saved.extras?.first{$0.profile.key==key && $0.profile.portal==p}?.secret
             targets.append((p,secret,key,id))
@@ -353,7 +357,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 if let savedPage {web=savedPage.web}
                 else {
                     let configuration=WKWebViewConfiguration()
-                    if let identifier {configuration.websiteDataStore=WKWebsiteDataStore(forIdentifier:identifier)}
+                    if let identifier=identifier ?? (source.usesAuthorDashboard ? source.storeID:nil) {configuration.websiteDataStore=WKWebsiteDataStore(forIdentifier:identifier)}
                     #if targetEnvironment(simulator)
                     if source == .ieee,identifier==nil,let isolatedIEEE {configuration.websiteDataStore=isolatedIEEE}
                     #endif
@@ -607,6 +611,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard portal == nil,running == nil,command.scheme == "paperdeck", command.host == "connect" else { return }
         switch command.path {
         case "/openreview": start(true,only:.openReview);return
+        case "/taylor": start(true,only:.taylor);return
+        case "/wiley": start(true,only:.wiley);return
         case "/springer": start(true,only:.springer);return
         case "/ieee": start(true,only:.ieee);return
         default:

@@ -8,14 +8,15 @@
  if(provider==='Taylor & Francis' || provider==='Wiley'){
    const home=provider==='Wiley'?'authors.wiley.com':'rp.tandfonline.com';
    if(host===home && /^\/dashboard\/?$/.test(path))return 'read';
-   // A federation redirect can complete without a prompt. Only stop at an actual sign-in page.
-   return state==='form'||document.querySelector('input[type=email],input[autocomplete=username]')||path==='/login'?'manual':'wait';
+   if (host!==home && !(provider==='Wiley' ? host==='wiley.scienceconnect.io' && path==='/login' : host==='accounts.taylorfrancis.com' && /^\/identity\/?$/.test(path)))
+     return state==='form'?'manual':'wait';
  }
  if(provider==='Springer Nature' && ['link.springernature.com','my-profile.springernature.com'].includes(host))return 'read';
- const login=provider==='Springer Nature' ? host==='idp.springernature.com' :
+ const publisher=provider==='Taylor & Francis'||provider==='Wiley';
+ const login=publisher ? host==='accounts.taylorfrancis.com'||host==='wiley.scienceconnect.io' : provider==='Springer Nature' ? host==='idp.springernature.com' :
              provider==='OpenReview' ? host==='openreview.net' && path==='/login' :
              provider==='IEEE' && host==='services10.ieee.org' && path==='/idp/SSO.saml2';
- if(login&&(state==='form'||provider==='Springer Nature')){
+ if(login&&(publisher||state==='form'||provider==='Springer Nature')){
    return (()=>{/*VALIDATE*/
      return identify ? 'identify' : 'credentials';
    })();

@@ -84,7 +84,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     private var retryKey:String {"retry."+source.rawValue}
     init(_ source:Portal, assets:URL, profile:String?=nil, defaults:UserDefaults = .standard) {
         self.source=source;profileKey=profile ?? source.rawValue;self.resources=assets;self.defaults=defaults
-        root=URL(string:source == .springer ? "https://link.springernature.com/home/" : source == .openReview ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
+        root=source.authorDashboard ?? URL(string:source == .springer ? "https://link.springernature.com/home/" : source == .openReview ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")!
     }
     func webView(_ webView:WKWebView, decidePolicyFor action:WKNavigationAction, decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
         guard let frame=action.targetFrame,let url=action.request.url,url.scheme=="https" else {decisionHandler(.cancel);return}
@@ -223,8 +223,8 @@ final class PortalRun: NSObject, WKNavigationDelegate {
             case "home":
                 if !recovered {recovered=true; web.load(URLRequest(url:root))}
             case "identify":
-                guard source == .springer, !identified,!attempted,maySubmit,let account,source.passwordPage(url),web.url==url else {
-                    if elapsed>8 {try show("请在官网确认 Springer Nature 账号")}
+                guard source == .springer || source == .wiley, !identified,!attempted,maySubmit,let account,source.passwordPage(url),web.url==url else {
+                    if elapsed>8 {try show("请在官网确认 "+source.rawValue+" 账号")}
                     continue
                 }
                 identified=true

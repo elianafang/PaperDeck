@@ -5,7 +5,8 @@ enum Portal: String, Codable, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
     case taylor = "Taylor & Francis", wiley = "Wiley"
 
-    var sessionOnly: Bool { self == .taylor || self == .wiley }
+    static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley]
+    var usesAuthorDashboard: Bool { self == .taylor || self == .wiley }
     var key: String {
         switch self {
         case .openReview: return "openReview"
@@ -45,7 +46,12 @@ enum Portal: String, Codable, Sendable {
             ["usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
     }
     func passwordPage(_ url:URL) -> Bool {
-        guard !sessionOnly, permits(url) else { return false }
+        guard permits(url) else { return false }
+        if self == .taylor {
+            return url.host=="accounts.taylorfrancis.com" && url.path=="/identity" &&
+                url.fragment?.split(separator:"?").first == "/login"
+        }
+        if self == .wiley { return url.host=="wiley.scienceconnect.io" && url.path=="/login" }
         if self == .springer {
             return url.host == "idp.springernature.com" && ["/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"].contains(url.path)
         }
@@ -74,7 +80,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private var windowName:String {portal.rawValue+(profileCaption.isEmpty ? "" : " · "+profileCaption)}
     let accountID:UUID?
     private var accountKey:String { portal.key + (accountID.map { "."+$0.uuidString+"." } ?? "") }
-    private var enabledKey:String { accountKey + (portal.sessionOnly ? "DashboardConnected" : "LocalAutoLogin") }
+    private var enabledKey:String { accountKey + "LocalAutoLogin" }
     private var pausedKey:String { accountKey + "AutoLoginPaused" }
     init(_ portal: Portal, defaults: UserDefaults = .standard, accountID:UUID?=nil, clock: @escaping () -> Date = Date.init) {
         self.accountID=accountID
@@ -135,9 +141,10 @@ final class PortalLogin: NSObject, WKUIDelegate {
         loginPageSince = nil
     }
 
+    var dashboardConnected:Bool { portal.usesAuthorDashboard && defaults.bool(forKey:accountKey+"DashboardConnected") }
     func setDashboardConnected(_ value:Bool) {
-        guard portal.sessionOnly else { return }
-        defaults.set(value,forKey:enabledKey)
+        guard portal.usesAuthorDashboard else { return }
+        defaults.set(value,forKey:accountKey+"DashboardConnected")
     }
     func signedIn() {
         setDashboardConnected(true)
@@ -278,7 +285,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
               !defaults.bool(forKey: pausedKey+".confirmed") else { return }
         enable()
     }
-    var canSignIn: Bool { !portal.sessionOnly && enabled && !paused && !limited && !savingPreferences && hasLogin }
+    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && hasLogin }
     private func clearPause() {
         defaults.removeObject(forKey:pausedKey)
         defaults.removeObject(forKey:pausedKey+".confirmed")
@@ -295,7 +302,6 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
     func disable() { needsLoginRepair=false; defaults.set(false,forKey:enabledKey) }
     func apply(_ record: AccountSecret?, automatic: Bool) {
-        guard !portal.sessionOnly else {return}
         sessionAccount=record
         if automatic && record != nil {
             enable()
@@ -304,9 +310,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if record == nil { clearPause() }
         }
     }
-    func restoreSession(_ record: AccountSecret?) { if !portal.sessionOnly { sessionAccount=record } }
+    func restoreSession(_ record: AccountSecret?) { sessionAccount=record }
     func credential() throws -> AccountSecret {
-        guard !portal.sessionOnly, enabled, !paused, !limited, let sessionAccount else {
+        guard enabled, !paused, !limited, let sessionAccount else {
             throw SubmissionReadError("请点 ↗ 在官网手动登录后刷新")
         }
         return sessionAccount
@@ -325,23 +331,28 @@ final class PortalLogin: NSObject, WKUIDelegate {
     const text = (document.body?.innerText || '').toLowerCase();
     if (/too many (?:requests|attempts|login|access)|rate[ -]?limit|(?:access|request|login|attempt) limit|temporarily (?:blocked|locked)|try again (?:later|in [0-9])|访问次数过多|请求过于频繁|请求次数过多|操作频繁/.test(text)) return 'limit';
     const visible = e => !!e?.getClientRects().length;
-    if (/incorrect (?:email|password|username)|invalid (?:credentials|username|password|email|user name)|password is incorrect|authentication failed|account (?:is )?locked|wrong password|sign in unsuccessful|password combination.{0,50}does not match|unable to sign in|username or password (?:is|are) (?:incorrect|invalid)/.test(text)) return 'denied';
+    if (/邮箱或密码错误|密码不正确|邮箱或密码不正确|invalid email or password|incorrect (?:email|password|username)|invalid (?:credentials|username|password|email|user name)|password is incorrect|authentication failed|account (?:is )?locked|wrong password|sign in unsuccessful|password combination.{0,50}does not match|unable to sign in|username or password (?:is|are) (?:incorrect|invalid)/.test(text)) return 'denied';
     if (/\bcaptcha\b|人机验证|验证码|one.time (?:passcode|password)|verification code|enter (?:the |a )?code|two.factor authentication|multi.factor authentication|verify (?:your|the) identity|additional verification|security code|check your (?:email|inbox)|verify it.s you|authenticator app/.test(text)
       || [...document.querySelectorAll('input[autocomplete="one-time-code"],iframe[title*="captcha" i],iframe[title*="challenge" i]')].some(visible)) return 'verify';
     if (/access denied|request blocked|forbidden|not authorized|browser (?:is )?not supported/.test(text)) return 'blocked';
     if (/session (?:has )?expired|unexpected error|something went wrong|unable to process|bad request|system error/.test(text)) return 'expired';
     if (visible(document.querySelector('input[type=password]'))) return 'form';
     if (document.querySelector('input[name=SAMLResponse],input[name=SAMLRequest]')) return 'handoff';
-    if ([...document.querySelectorAll('button,input[type=submit],a')].some(e => visible(e) && /^(?:continue|proceed|next|accept)$/i.test((e.innerText || e.value || '').trim()))) return 'action';
+    if ([...document.querySelectorAll('button,input[type=submit],a')].some(e => visible(e) && /^(?:continue|proceed|next|accept|继续|下一步)$/i.test((e.innerText || e.value || '').trim()))) return 'action';
     if (document.querySelector('iframe')) return 'frame';
     if (!text.trim()) return 'blank';
     return 'redirect';
     """#
     static let validate = #"""
+    const isTF = provider === 'Taylor & Francis';
+    const isWiley = provider === 'Wiley';
+    const publisherForm = isTF || isWiley;
     const isSN = provider === 'Springer Nature';
     const isOR = provider === 'OpenReview';
     const trusted = () => window===window.top && !location.username && !location.password &&
-      (isSN ? location.origin==='https://idp.springernature.com' && /^\/auth\/personal(?:\/springernature(?:\/(?:login|password))?)?$/.test(location.pathname)
+      (isTF ? location.origin==='https://accounts.taylorfrancis.com' && /^\/identity\/?$/.test(location.pathname) && location.hash.split('?')[0]==='#/login'
+            : isWiley ? location.origin==='https://wiley.scienceconnect.io' && location.pathname==='/login' && !location.hash.replace(/^#$/,'')
+            : isSN ? location.origin==='https://idp.springernature.com' && /^\/auth\/personal(?:\/springernature(?:\/(?:login|password))?)?$/.test(location.pathname)
             : isOR ? location.origin==='https://openreview.net' && location.pathname==='/login'
             : provider==='IEEE' && location.origin==='https://services10.ieee.org' && location.pathname==='/idp/SSO.saml2');
     if (!trusted()) return 'manual';
@@ -349,53 +360,73 @@ final class PortalLogin: NSObject, WKUIDelegate {
     """# + "\n" + classify + "\n" + #"""
     };
     const visible = e => !!e?.getClientRects().length && !e.disabled && !e.readOnly;
-    const user = document.querySelector(isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
-    const secret = document.querySelector(isOR ? '#password-input' : isSN ? 'input[type="password"]:not([autocomplete="new-password"])' : 'input[name="pf.pass"]');
+    const user = document.querySelector(isTF ? 'input#inputEmail[name="inputEmail"]' :
+      isWiley ? 'input[name="email"],input#email-input,input[autocomplete="username"]' : isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
+    const secret = document.querySelector(publisherForm ? 'input[type="password"]:not([autocomplete="new-password"])' : isOR ? '#password-input' : isSN ? 'input[type="password"]:not([autocomplete="new-password"])' : 'input[name="pf.pass"]');
     if (isSN && /create (?:your |an? )?account|reset your password|create (?:a |your )?password/i.test(document.querySelector('h1')?.innerText||'')) return 'manual';
-    const identify = isSN && visible(user) && !document.querySelector('input[type=password]') &&
+    if (publisherForm && (/reset|sign\s*up|register|new password|注册|找回密码|重置密码/i.test(document.querySelector('h1')?.innerText||'') ||
+        document.querySelector('input[autocomplete="new-password"],input[autocomplete="one-time-code"]'))) return 'manual';
+    const wileyStep = isWiley && !document.querySelector('input[type=password]') && visible(user) && user.name==='email';
+    const identify = wileyStep || isSN && visible(user) && !document.querySelector('input[type=password]') &&
        /log\s*in|sign\s*in|enter your email/i.test(document.querySelector('h1')?.innerText || '');
     // The password step must identify the same account, even with a hidden email.
-    const fixedAccount = isSN && !visible(user) && user?.type==='hidden' && !!user.value;
+    const fixedAccount = (isSN || isWiley) && !visible(user) && (user?.type==='hidden' || isWiley && (user?.readOnly || user?.disabled)) && !!user.value;
     if (!identify && ((!visible(user) && !fixedAccount) || !visible(secret) || secret.type!=='password' || user.form!==secret.form)) return 'wait';
     const form=identify ? user.form : secret.form;
     const submit = [...(form || document).querySelectorAll('button,input[type="submit"],input[type="image"],input[type="button"]')].find(e => {
        if (!e.getClientRects().length || e.form !== form) return false;
        const label=(e.innerText || (e.type==='image' ? e.alt : e.value) || e.getAttribute?.('aria-label') || e.title || '').trim();
+       if (isTF) return e.type==='submit' && e.id==='loginBtn' && /^(login|log in|登录)$/i.test(label);
+       if (isWiley) return e.type==='submit' && (identify ? e.id==='sign-in-btn' && /^(continue|next|继续|下一步)$/i.test(label) : /^(log\s*in|sign\s*in|continue|登录|继续)$/i.test(label));
        return identify ? /^(?:continue|next)$/i.test(label) : isOR ? /^login to openreview$/i.test(label) : isSN ? /^(?:log\s*in|sign\s*in|continue)$/i.test(label) : /^sign\s*in$/i.test(label);
     });
     const valid = () => trusted() && user.isConnected &&
       (identify ? ['action','redirect'].includes(classify()) && !document.querySelector('input[type=password]') :
         classify()==='form' && secret.isConnected && secret.form===form) && user.form===form && submit?.isConnected && submit.form===form &&
-      (isOR ? submit.type==='button' && (!form || !form.hasAttribute('action')) :
+      (publisherForm ? form && (!form.getAttribute('action') || form.getAttribute('action')==='#') &&
+          new URL(form.action || location.href).origin===location.origin && !submit.hasAttribute('formaction') &&
+          !form.target && !submit.formTarget && (identify || form.querySelectorAll('input[type=password]').length===1) :
+       isOR ? submit.type==='button' && (!form || !form.hasAttribute('action')) :
        (!isSN || identify || form?.querySelectorAll('input[type=password]').length===1) && form?.method.toLowerCase()==='post' && new URL(form.action).origin===location.origin) &&
       (!submit.hasAttribute('formaction') || new URL(submit.formAction).origin===location.origin) &&
       (!submit.hasAttribute('formmethod') || submit.formMethod.toLowerCase()==='post');
     if (!valid() || secret?.value) return 'manual';
     """# + "\n"
     static let fill = #"""
-    if (user.value && (user.value !== account || document.activeElement===user || document.activeElement===secret)) return 'manual';
+    if (publisherForm && (user.value && user.value.toLowerCase()!==account.toLowerCase() || document.activeElement===secret && secret?.value)) return 'manual';
+    if (!publisherForm && user.value && (user.value !== account || document.activeElement===user || document.activeElement===secret)) return 'manual';
     const put = (field,value) => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,value);
         field.dispatchEvent(new Event('input',{bubbles:true}));
         field.dispatchEvent(new Event('change',{bubbles:true}));
     };
+    // These two portals use script-handled forms with no POST action.
+    // Allow their handlers to run but never a native GET containing credentials.
+    const clickLogin = () => {
+        if (!publisherForm) { submit.click(); return; }
+        const prevent = event => event.preventDefault();
+        form.addEventListener('submit',prevent,true);
+        try { submit.click(); } finally { form.removeEventListener('submit',prevent,true); }
+    };
     if (!fixedAccount) put(user,account);
+    const matches = () => fixedAccount && isWiley ? user.value.toLowerCase()===account.toLowerCase() : user.value===account;
+    if (publisherForm) await new Promise(resolve=>setTimeout(resolve,150));
     if (identify) {
-        if (!valid() || !visible(submit) || user.value!==account || password) return 'manual';
-        submit.click();
+        if (!valid() || !visible(submit) || !matches() || password) return 'manual';
+        clickLogin();
         return 'identified';
     }
-    if (!valid() || secret.value || user.value!==account) return 'manual';
+    if (!valid() || secret.value || !matches()) return 'manual';
     put(secret,password);
     await new Promise(resolve => setTimeout(resolve,180));
-    if (!valid() || !visible(submit) || user.value!==account || secret.value!==password) {
+    if (!valid() || !visible(submit) || !matches() || secret.value!==password) {
         put(secret,''); return 'manual';
     }
-    submit.click();
+    clickLogin();
     return 'submitted';
     """#
     func advance(_ web:WKWebView) async throws {
-        guard !portal.sessionOnly, let url=web.url,portal.permits(url) else { return }
+        guard let url=web.url,portal.permits(url) else { return }
         try checkLimit()
         let now=ProcessInfo.processInfo.systemUptime
         if loginPageSince == nil { loginPageSince=now }
@@ -494,7 +525,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         attemptedAt=ProcessInfo.processInfo.systemUptime
         // attemptedAt already limits this refresh to one submission. Only an
         // explicit refusal or security challenge should survive an IEEE restart.
-        if portal != .ieee { pause() }
+        if portal == .springer || portal == .openReview { pause() }
         submissionInFlight = true
         let result = try? await web.callAsyncJavaScript(Self.validate+Self.fill,
             arguments:["account":credential.account,"password":credential.password,"provider":site],in:nil,contentWorld:.defaultClient) as? String

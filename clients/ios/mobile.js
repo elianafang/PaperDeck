@@ -14,11 +14,11 @@
    document.documentElement.style.setProperty('--sync-height',status.offsetHeight+'px');
  }).observe(status);
  // A damaged status cache must never disable the dashboard or its native bridge.
- const sources=['OpenReview','IEEE','Elsevier','Springer Nature'];
+ const baseSources=Deck.sources.slice(0,-1), sources=[...baseSources];
  const aliases={};
  const provider=k=>k.split('~')[0];
  window.profileChoices=groups=>{
-   sources.splice(4);
+   sources.splice(baseSources.length);
    for(const [site,items] of Object.entries(groups)){
      for(const item of items){
        aliases[item.key]=items.length>1?site+' · '+item.label:site;
@@ -33,7 +33,7 @@
  try{
    const saved=JSON.parse(localStorage.getItem('paperdeck.sync')||'{}');
    for(const name of Object.keys(saved)){
-     if(!sources.includes(name)&&!/^(OpenReview|IEEE|Springer Nature)~[a-f0-9]{32}$/.test(name))continue;
+     if(!sources.includes(name)&&!/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[a-f0-9]{32}$/.test(name))continue;
      const row=saved[name];
      if(typeof row?.msg!=='string'||typeof row.ok!=='boolean')continue;
      const time=Number.isFinite(row.time)&&row.time>0&&row.time<=8640000000000000?row.time:undefined;
