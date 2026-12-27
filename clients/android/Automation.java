@@ -19,6 +19,8 @@ final class Automation {
     static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature"};
     static final String OR="https://openreview.net/";
     static final String IEEE="https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+    static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
+    static final String WILEY="https://authors.wiley.com/dashboard";
     static final String SPRINGER="https://link.springernature.com/home/";
     static final String TRACK="https://track.authorhub.elsevier.com/?uuid=";
     final MainActivity activity;
@@ -164,7 +166,9 @@ final class Automation {
             if("lock".equals(cmd)){if(request.getString("ticket").equals(editorID))lockEditor();return;}
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
-            if(!Arrays.asList(SITES).contains(name))return;
+            if("Taylor & Francis".equals(name)||"Wiley".equals(name)){
+                if(!"sync".equals(cmd))return;
+            }else if(!Arrays.asList(SITES).contains(name))return;
             if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
             if("save".equals(cmd)){
@@ -197,6 +201,8 @@ final class Automation {
     static boolean permits(String name,Uri u){
         String h=u.getHost();
         if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
+        if("Taylor & Francis".equals(name))return Arrays.asList("rp.tandfonline.com","accounts.taylorfrancis.com").contains(h);
+        if("Wiley".equals(name))return Arrays.asList("authors.wiley.com","wiley.scienceconnect.io").contains(h);
         if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
         if("OpenReview".equals(name))return "openreview.net".equals(h);
         if("Elsevier".equals(name))return "track.authorhub.elsevier.com".equals(h);
@@ -218,6 +224,8 @@ final class Automation {
             String start=OR;
             if("IEEE".equals(name))start=IEEE;
             if("Springer Nature".equals(name))start=SPRINGER;
+            if("Taylor & Francis".equals(name))start=TAYLOR;
+            if("Wiley".equals(name))start=WILEY;
             if("Elsevier".equals(name))start=TRACK+UUID.fromString(new JSONObject(encrypt(name,prefs.getString(name,""),false)).getString("username"));
             browser=activity.browser();
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);

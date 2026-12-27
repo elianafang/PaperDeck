@@ -8,6 +8,24 @@
 
 IEEE 数据来自 Publishing Portal 的 My Manuscripts。官网少返回稿件时，桌面列表和通知中心的投稿明细会标记上次保存的记录。原来勾选的稿件仍按稿号匹配。旧版升级后如出现「恢复自动登录」，点此按钮，输入一次 PaperDeck 的 App 密码，选择「恢复并刷新」。无需重新填写投稿网站密码。
 
+## Taylor & Francis 和 Wiley（试用）
+
+在「投稿平台」点 Taylor & Francis 或 Wiley，分别登录 [Submission Portal](https://rp.tandfonline.com/dashboard/) 或 [Wiley Authors](https://authors.wiley.com/dashboard)。返回作者看板后自动读取列表。若登录时间较长，完成后再点一次刷新。
+
+已连接的平台可在「投稿平台」单独关闭「启动和定时刷新」。首次成功读取前不会在后台访问这两个网站。之后沿用各自的官网会话，登录失效时请重新打开对应官网完成验证。PaperDeck 不为这两个平台收集账号或密码。
+
+仅处理作者看板可见的投稿，其他独立投稿系统不在本次范围内。若出现分页、筛选或未识别的列表布局，原有稿件会保留。当前使用模拟稿件测试，真实期刊页面仍待核对。
+
+## Elsevier 投稿查询（试用）
+
+打开「投稿平台 → Elsevier → 添加投稿」即可选择入口。
+
+- **没有邮件追踪码**，点「按稿号查询」。在 [Elsevier 官方论文查询页](https://webapps.elsevier.cn/st-wechat/manuscript-query) 输入初投稿号（例如将 `ABC-D-26-12345R1` 填为 `ABC-D-26-12345`）及 Editorial Manager 登记的通讯作者英文姓、名。在官网自行完成验证，看到稿件详情后点「读取投稿」。
+- **已有链接**，粘贴 Track your submission 邮件链接、独立 UUID 或 Elsevier 中国的稿件状态链接。Outlook Safe Links 在本机解开，只打开识别出的官方地址。请勿在公开评论中粘贴私人链接。
+- **使用期刊后台**，粘贴该刊 Editorial Manager 网址。PaperDeck 只打开期刊主页，不执行邮件里的操作链接。以 Author 登录并打开 Submissions Being Processed 等作者列表，点「读取投稿」导入当前页。不同期刊的栏目或权限可能有差异。
+
+只有保存的 Author Hub 邮件追踪码参与定时刷新。按稿号或后台导入后，点稿件旁的「官网复查」手动更新。官网验证、空结果和失败不会清空其他稿件。官网表单已实测，详情和作者列表使用虚构稿件验证。
+
 ## 投稿面板
 
 点右上角的四宫格图标打开「投稿平台」，可连接平台、添加 Elsevier 追踪链接或查看完整的同步状态。也可点菜单栏小猫图标，在「投稿平台」子菜单中选择平台。主列表按稿件自动显示分组，刷新和账号设置独立于分组是否显示。移除最后一条追踪链接后，Elsevier 分组和状态行随之隐藏。待读取的链接仍可管理。只有旧记录的平台可点「历史平台」查看。
@@ -31,7 +49,7 @@ IEEE 数据来自 Publishing Portal 的 My Manuscripts。官网少返回稿件�
 
 ## 首选项
 
-打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。可分别设置是否在启动时刷新 OpenReview、IEEE 和 Springer Nature。Elsevier 使用官方单篇追踪链接。
+打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。可分别设置是否在启动时刷新 OpenReview、IEEE 和 Springer Nature。Elsevier 的定时刷新使用官方单篇追踪链接。
 
 Springer Nature（试验性）优先复用官网会话，过期后按自动登录设置尝试一次，读取 Your research → Submitted。若投稿入口在登录前返回 HTTP 503，会尝试一次官方个人主页。仍不可用时保留上次记录，稍后点刷新即可。当前仅使用模拟稿件验证。
 

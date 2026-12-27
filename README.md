@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.22/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.23/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -32,15 +32,15 @@
 
 ## 📦 Download and install
 
-**v1.2.22** keeps Mac auto sign-in working across routine updates after a one-time migration. The IEEE status line now shows how you signed in and how many submissions were retrieved. Windows and Android receive a version bump only.
+**v1.2.23** adds Elsevier import without a UUID and experimental support for Taylor & Francis and Wiley. The Mac widget now counts the same papers as the full submission list.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/PaperDeck-1.2.22-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/PaperDeck-1.2.23-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.22/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.23/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -54,7 +54,8 @@
 | --- | --- | --- |
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
 | IEEE | Sign in with your IEEE account. | On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All. |
-| Elsevier | Copy the full **Track your submission** link from the journal email. | Each link tracks one manuscript. Add a separate link for each paper. |
+| Elsevier | Save an Author Hub email link or UUID for scheduled refresh. Without one, use the original manuscript number and corresponding author’s name on Elsevier China, or import from the journal’s Editorial Manager author list. | Complete any verification on the official site. Check records imported by number or author list manually. |
+| Taylor & Francis and Wiley (experimental) | Sign in to Submission Portal or Wiley Authors and import the author dashboard. | Reads visible submissions and reuses the session until it expires. Tested with simulated papers only. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
 ## ❓ FAQ

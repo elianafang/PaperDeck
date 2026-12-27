@@ -5,7 +5,10 @@ extension Venue {
     func attemptID(_ paper: Paper) -> String { "or:" + console + ":" + paper.number }
 }
 extension IEEEManuscript {
-    var attemptID: String { (springer == true ? "springer:" + publication + ":" : "ieee:") + (originalNumber ?? number) }
+    var attemptID: String {
+        let prefix = publisher.map { $0 + ":" + publication + ":" } ?? (springer == true ? "springer:" + publication + ":" : "ieee:")
+        return prefix + (originalNumber ?? number)
+    }
 }
 extension ElsevierPaper {
     var attemptID: String { "elsevier:" + publication + ":" + number }
@@ -34,8 +37,10 @@ struct SubmissionIndex {
     private(set) var decisions: [String: Decision] = [:]
     private var closed: Set<String> = []
     private(set) var conferenceTotals = SubmissionCounts()
-    private(set) var springerTotals = SubmissionCounts()
-    private(set) var ieeeTotals = SubmissionCounts()
+    private var journalCounts: [String:SubmissionCounts] = [:]
+    func journalTotals(_ source:String) -> SubmissionCounts { journalCounts[source] ?? SubmissionCounts() }
+    var springerTotals: SubmissionCounts { journalTotals("Springer Nature") }
+    var ieeeTotals: SubmissionCounts { journalTotals("IEEE") }
     private(set) var elsevierTotals = SubmissionCounts()
     private(set) var roles: [[AuthorRole]] = []
     // nil restores the complete list, including crossed-out submission history.
@@ -48,7 +53,7 @@ struct SubmissionIndex {
         Correspondence.resolve(values ?? [],override:edits[id])
     }
     private var counts: [String: SubmissionCounts] = [:]
-    var totals: SubmissionCounts { conferenceTotals + ieeeTotals + springerTotals + elsevierTotals }
+    var totals: SubmissionCounts { journalCounts.values.reduce(conferenceTotals + elsevierTotals, +) }
 
     func excluded(_ id: String) -> Bool {
         if closed.contains(id) { return true }
@@ -134,14 +139,11 @@ struct SubmissionIndex {
             counts[venue.console] = stats
             conferenceTotals = conferenceTotals + stats
         }
-        var journalStates = [PaperStatus?]()
-        var springerStates = [PaperStatus?]()
+        var journalStates = [String:[PaperStatus?]]()
         for paper in ieee where include(paper.attemptID, paper.authorRoles, role) {
-            if paper.springer == true { springerStates.append(paper.category) }
-            else { journalStates.append(paper.category) }
+            journalStates[paper.source,default:[]].append(paper.category)
         }
-        ieeeTotals = .from(journalStates)
-        springerTotals = .from(springerStates)
+        journalCounts = journalStates.mapValues { .from($0) }
         var trackedStates = [PaperStatus]()
         for paper in elsevier where include(paper.attemptID, paper.authorRoles, role) {
             trackedStates.append(paper.category)

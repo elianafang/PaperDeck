@@ -211,6 +211,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     case .ieee: if !ieee.refreshing {ieee.refresh(quiet:true)}
                     case .openReview: if !review.refreshing {review.refresh(quiet:true)}
                     case .springer: if !springer.refreshing {springer.refresh(quiet:true)}
+                    case .taylor, .wiley: break // These use the official website session only.
                     }
                 }
             } catch {

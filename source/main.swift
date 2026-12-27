@@ -234,6 +234,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var conferenceStore: PaperStore?
     private var journalStore: IEEEStore?
     private var springerStore: IEEEStore?
+    @MainActor private lazy var publishers = PublisherStores()
     private var elsevierStore: ElsevierStore?
     var window: NSWindow!
     var tray: NSStatusItem!
@@ -241,6 +242,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var widgetSettingsRequested = false
     private var widgetDetailsRequested = false
     private var widgetSelectionRequested = false
+    private var widgetReportedCount: Int?
     @MainActor private lazy var widgetList = WidgetPaperList()
     private var widgetErrorShown = false
     private var desktopMenu: NSMenuItem!
@@ -264,7 +266,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .map { _ in () }.eraseToAnyPublisher()
         widgetChanges = Publishers.MergeMany([review.objectWillChange.eraseToAnyPublisher(),
             ieee.objectWillChange.eraseToAnyPublisher(), springer.objectWillChange.eraseToAnyPublisher(),
-            tracker.objectWillChange.eraseToAnyPublisher(), choices, clock, authors, picks])
+            tracker.objectWillChange.eraseToAnyPublisher(), publishers.objectWillChange.eraseToAnyPublisher(), choices, clock, authors, picks])
             .debounce(for: .milliseconds(350), scheduler: DispatchQueue.main)
             .sink { [weak self] in
                 self?.publishWidget()
@@ -284,7 +286,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let placement = WidgetSnapshot.Placement(kinds: widgets.map(\.kind))
             if placement != gallery {
                 gallery = placement
-                publishWidget()
+                publishWidget(placementChanged: true)
             }
         }
     }
@@ -293,17 +295,17 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if tray != nil { checkGallery() }
     }
 
-    @MainActor private func publishWidget() {
+    @MainActor private func publishWidget(placementChanged: Bool = false, openedDetails: Bool = false, reportedCount: Int? = nil) {
         guard let review=conferenceStore, let ieee=journalStore, let springer=springerStore, let tracker=elsevierStore else { return }
         var summary: WidgetSnapshot?
         if gallery == .overview || gallery == .details || widgetList.isVisible {
-            let journals = (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? [])
+            let journals = (ieee.snapshot?.manuscripts ?? []) + (springer.snapshot?.manuscripts ?? []) + publishers.papers
             let index = SubmissionIndex(venues: review.snapshot.venues, ieee: journals,
                 elsevier: tracker.papers,
                 choices: UserDefaults.standard.dictionary(forKey: SubmissionIndex.choiceKey) as? [String:String] ?? [:])
             let latest = [SubmissionUpdateTime.formatter.date(from: review.snapshot.date),
-                          ieee.snapshot?.date, springer.snapshot?.date, tracker.updatedAt].compactMap { $0 }.max()
-            let issue = journals.contains { $0.retained == true } || [review.status, ieee.status, springer.status, tracker.status].contains { status in
+                          ieee.snapshot?.date, springer.snapshot?.date, tracker.updatedAt, publishers.stores.compactMap { $0.snapshot?.date }.max()].compactMap { $0 }.max()
+            let issue = journals.contains { $0.retained == true } || ([review.status, ieee.status, springer.status, tracker.status] + publishers.stores.map(\.status)).contains { status in
                 switch status { case .partial, .failed: return true; default: return false }
             }
             summary = WidgetSnapshot(pending: index.totals.pending, accepted: index.totals.accepted,
@@ -319,8 +321,13 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !widgetList.isVisible && gallery != .details { widgetList.clear() }
         guard let gallery else { return }
         do {
-            if try WidgetSnapshot.publish(gallery == .noneInstalled ? nil : summary) {
+            let changed = try WidgetSnapshot.publish(gallery == .noneInstalled ? nil : summary)
+            // WidgetKit may still be displaying an earlier timeline even when the
+            // on-disk snapshot is current. Repair on placement or a stale card tap.
+            if changed || (placementChanged && gallery != .noneInstalled) {
                 WidgetCenter.shared.reloadAllTimelines()
+            } else if openedDetails && gallery == .details && reportedCount != summary?.detailCount {
+                WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.detailKind)
             }
             widgetErrorShown = false
         } catch {
@@ -378,10 +385,10 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if conferenceStore.clock.due(),conferenceStore.connected,eligible(conferenceStore.login) {
             conferenceStore.refresh(quiet:true)
         }
-        for journal in [journalStore,springerStore] where journal.clock.due() && journal.active && eligible(journal.login) {
+        for journal in [journalStore,springerStore] + publishers.stores.filter({ $0.login.enabled && $0.automaticRefresh }) where journal.clock.due() && journal.active && eligible(journal.login) {
             journal.refresh(quiet:true)
         }
-        if elsevierStore.clock.due(), !elsevierStore.entries.isEmpty { elsevierStore.refresh() }
+        if elsevierStore.clock.due(), elsevierStore.hasAutomatic { elsevierStore.refresh() }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Editing.install()
@@ -411,7 +418,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         journalStore = journals
         elsevierStore = elsevier
         let host = NSHostingView(rootView: PaperPanel(
-            store: conferences, ieee: journals, springer: springer, elsevier: elsevier, sizing: sizing, updates: updates,
+            store: conferences, ieee: journals, springer: springer, publishers: publishers, elsevier: elsevier, sizing: sizing, updates: updates,
             onHeightChange: { [weak self] height in self?.fitHeight(height) },
             onResize: { [weak self] size in self?.dragResize(to: size) },
             onResizeEnd: { [weak self] in self?.saveSize() },
@@ -457,7 +464,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(withTitle: "刷新会议和期刊", action: #selector(refreshSubmissions), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "PaperDeck 官网", action: #selector(website), keyEquivalent: "").target = self
-        updates.add(to: menu) { !Preferences.blocksUpdate && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !springer.login.visible && !springer.refreshing && !elsevier.refreshing }
+        updates.add(to: menu) { [publishers] in !publishers.busy && !publishers.stores.contains(where:\.login.visible) && !Preferences.blocksUpdate && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !springer.login.visible && !springer.refreshing && !elsevier.refreshing }
         menu.addItem(withTitle: "帮助", action: #selector(paperDeckHelp), keyEquivalent: "").target = self
         menu.addItem(withTitle: "反馈…", action: #selector(paperDeckFeedback), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -470,11 +477,11 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if CommandLine.arguments.contains("--restore-auto-login") {
                 self.afterUnlock { Preferences.repairLogin(conferences,journals,springer,migrate:true) }
             } else if self.widgetDetailsRequested {
-                self.openWidgetDetails(choose: self.widgetSelectionRequested)
+                self.openWidgetDetails(choose: self.widgetSelectionRequested, reportedCount: self.widgetReportedCount)
             } else if self.widgetSettingsRequested || CommandLine.arguments.contains("--preferences") || !UserDefaults.standard.bool(forKey: "accountSetup12") {
                 self.setup()
             } else if !CommandLine.arguments.contains(where: { $0.hasPrefix("--refresh-") }) {
-                self.afterUnlock { Preferences.startup(conferences,journals,springer) }
+                self.afterUnlock { Preferences.startup(conferences,journals,springer); self.publishers.refresh(quiet:true) }
             }
             // SwiftUI can report several heights before the initial table settles.
             if self.initialVisibleFrame != nil {
@@ -502,7 +509,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @MainActor private func minimizePanel(restoring: Bool = false) {
         guard miniWindow == nil, let conferenceStore, let journalStore, let springerStore, let elsevierStore else { return }
-        let overview = MiniPaperPanel(store: conferenceStore, ieee: journalStore, springer: springerStore, elsevier: elsevierStore,
+        let overview = MiniPaperPanel(store: conferenceStore, ieee: journalStore, springer: springerStore, publishers: publishers, elsevier: elsevierStore,
                                       sizing: sizing, updates: updates,
                                       resize: { [weak self] size in
                                           guard let self, let panel = self.miniWindow else { return }
@@ -625,6 +632,8 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("打开 OpenReview", #selector(openConference)),
             ("打开 IEEE", #selector(openJournal)),
             ("打开 Springer Nature", #selector(openSpringer)),
+            ("打开 Taylor & Francis", #selector(openTaylor)),
+            ("打开 Wiley", #selector(openWiley)),
             ("添加 Elsevier 投稿…", #selector(addElsevierSubmission))
         ] {
             submenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
@@ -637,7 +646,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @MainActor @objc private func exportRecords() {
         NSApp.activate(ignoringOtherApps:true)
         PortableExport.save(venues:conferenceStore?.snapshot.venues ?? [],
-                            journals:(journalStore?.snapshot?.manuscripts ?? []) + (springerStore?.snapshot?.manuscripts ?? []),
+                            journals:(journalStore?.snapshot?.manuscripts ?? []) + (springerStore?.snapshot?.manuscripts ?? []) + publishers.papers,
                             trackers:elsevierStore?.papers ?? [])
     }
 
@@ -646,16 +655,18 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Preferences.show(conferenceStore,journalStore,springerStore) { [weak self] in
             let choices=UserDefaults.standard.dictionary(forKey:SubmissionIndex.choiceKey) as? [String:String] ?? [:]
             return SubmissionIndex(venues:conferenceStore.snapshot.venues,
-                                   ieee:(journalStore.snapshot?.manuscripts ?? []) + (springerStore.snapshot?.manuscripts ?? []),
+                                   ieee:(journalStore.snapshot?.manuscripts ?? []) + (springerStore.snapshot?.manuscripts ?? []) + (self?.publishers.papers ?? []),
                                    elsevier:self?.elsevierStore?.papers ?? [],choices:choices).checklist
         }
     }
+    @MainActor @objc private func openTaylor() { publishers.open("taylor") }
+    @MainActor @objc private func openWiley() { publishers.open("wiley") }
     @MainActor @objc private func openSpringer() { springerStore?.connect() }
     @MainActor @objc private func openJournal() { journalStore?.connect() }
     @MainActor @objc private func refreshSubmissions() {
         if case .installing = updates.phase { return }
         guard let conferenceStore,let journalStore,let springerStore,let elsevierStore else {return}
-        let connections=PanelConnections(review:conferenceStore,ieee:journalStore,springer:springerStore,tracker:elsevierStore)
+        let connections=PanelConnections(review:conferenceStore,ieee:journalStore,springer:springerStore,tracker:elsevierStore,publishers:publishers)
         if connections.canRefresh { connections.refresh() } else { setup() }
     }
 
@@ -665,20 +676,24 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if desktopShown { visiblePanel.orderFrontRegardless() } else { setup() }
         return false
     }
-    @MainActor private func openWidgetDetails(choose: Bool = false) {
+    @MainActor private func openWidgetDetails(choose: Bool = false, reportedCount: Int? = nil) {
         widgetList.show()
-        publishWidget()
+        publishWidget(openedDetails: !choose, reportedCount: reportedCount)
         if choose { widgetList.beginChoosing() }
         checkGallery()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         let choose = urls.contains { $0.absoluteString == "paperdeck://widget-selection" }
-        if choose || urls.contains(where: { $0.absoluteString == "paperdeck://submissions" }) {
+        let details = urls.first { $0.scheme == "paperdeck" && $0.host == "submissions" && $0.path.isEmpty }
+        if choose || details != nil {
+            let reportedCount = details.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.first(where: { $0.name == "count" })?.value.flatMap { Int($0) }
             if tray == nil {
                 widgetDetailsRequested = true
                 widgetSelectionRequested = choose
-            } else { openWidgetDetails(choose: choose) }
+                widgetReportedCount = reportedCount
+            } else { openWidgetDetails(choose: choose, reportedCount: reportedCount) }
         } else if urls.contains(where: { $0.absoluteString == "paperdeck://settings" }) {
             if tray == nil { widgetSettingsRequested = true } else { setup() }
         }

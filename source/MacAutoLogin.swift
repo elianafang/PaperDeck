@@ -152,7 +152,8 @@ enum MacAutoLogin {
         return accounts
     }
     static func read(_ portal:Portal, at location:URL) throws -> AccountSecret {
-        try silent {
+        guard !portal.sessionOnly else { throw unavailable }
+        return try silent {
             let accounts=try loadAccounts(at:location)
             guard let record=(portal == .springer ? accounts.springer : portal == .ieee ? accounts.ieee:accounts.review), unlocked else {throw unavailable}
             return record

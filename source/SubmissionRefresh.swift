@@ -145,15 +145,17 @@ struct SubmissionChange {
     let number: String
     let status: String
     var scores: [String] = []
+    var attemptID: String? = nil
+    private var identity: String { attemptID ?? number }
     private var normalized: String {
         status.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
     static func differences(_ before:[Self], _ after:[Self]) -> [String] {
-        let previous = Dictionary(before.map{($0.number,$0)},uniquingKeysWith:{a,_ in a})
+        let previous = Dictionary(before.map{($0.identity,$0)},uniquingKeysWith:{a,_ in a})
         var seen = Set<String>()
         return after.compactMap { item in
-            guard !item.number.isEmpty, let old = previous[item.number],
-                  seen.insert(item.number).inserted, !item.normalized.isEmpty else {return nil}
+            guard !item.number.isEmpty, let old = previous[item.identity],
+                  seen.insert(item.identity).inserted, !item.normalized.isEmpty else {return nil}
             let id = item.number.hasPrefix("pending:") ? "待分配稿号" : String(item.number.prefix(36))
             if item.normalized != old.normalized {
                 return id + " · " + String(old.status.prefix(50)) + " → " + String(item.status.prefix(50))

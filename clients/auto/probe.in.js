@@ -5,6 +5,12 @@
  const state=(()=>{/*CLASSIFY*/})();
  if(state==='limit'||/^429\b/.test(document.body?.innerText||''))return 'limit';
  if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';
+ if(provider==='Taylor & Francis' || provider==='Wiley'){
+   const home=provider==='Wiley'?'authors.wiley.com':'rp.tandfonline.com';
+   if(host===home && /^\/dashboard\/?$/.test(path))return 'read';
+   // A federation redirect can complete without a prompt. Only stop at an actual sign-in page.
+   return state==='form'||document.querySelector('input[type=email],input[autocomplete=username]')||path==='/login'?'manual':'wait';
+ }
  if(provider==='Springer Nature' && ['link.springernature.com','my-profile.springernature.com'].includes(host))return 'read';
  const login=provider==='Springer Nature' ? host==='idp.springernature.com' :
              provider==='OpenReview' ? host==='openreview.net' && path==='/login' :

@@ -28,6 +28,13 @@ withTitles.preview = .init(rows: [.init(title: "Preview paper", venue: "Demo", n
     status: "在投", accepted: false, conference: true, rating: "3/5", assessment: nil)])
 check(try WidgetSnapshot.publish(withTitles, at:file))
 check(WidgetSnapshot.load(from:file) == withTitles)
+check(withTitles.detailCount == 12)
+withTitles.preview?.listCount = 39
+check(try WidgetSnapshot.publish(withTitles, at:file))
+withTitles.preview?.listCount = 40
+check(try WidgetSnapshot.publish(withTitles, at:file))
+check(WidgetSnapshot.load(from:file)?.detailCount == 40)
+check(try !WidgetSnapshot.publish(withTitles, at:file))
 check(try WidgetSnapshot.publish(summary, at:file))
 check(try !String(contentsOf:file, encoding:.utf8).contains("Preview paper"))
 try Data("{}".utf8).write(to:file)

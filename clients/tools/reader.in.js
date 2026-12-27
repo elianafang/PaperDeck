@@ -17,11 +17,19 @@
       if (result==='rate-limited') return fail(result);
       return pack(JSON.parse(result).map(row=>({...row,source:'Springer Nature'})));
     }
-    if(location.origin==='https://track.authorhub.elsevier.com'){
-      const result=/*Elsevier*/;
+    if(['https://rp.tandfonline.com','https://authors.wiley.com'].includes(location.origin)){
+      const source=location.hostname==='rp.tandfonline.com'?'Taylor & Francis':'Wiley';
+      const result=/*Publisher*/;
       if(!result)return '';
+      if(result==='incomplete')return fail(source+' 列表有筛选、分页或缺失字段，已保留原记录。');
+      if(result==='rate-limited')return fail(result);
+      return pack(JSON.parse(result).map(row=>({...row,source})));
+    }
+    if(['https://track.authorhub.elsevier.com','https://webapps.elsevier.cn','https://www.editorialmanager.com'].includes(location.origin)){
+      const result=/*Elsevier*/;
+      if(!result)return location.origin==='https://webapps.elsevier.cn'?fail('请先完成官网验证，看到稿件详情后再读取。'):'';
       const data=JSON.parse(result);
-      return data.error?fail(data.error):pack([{...data.paper,source:'Elsevier'}]);
+      return data.error?fail(data.error):pack((data.papers || [data.paper]).map(p=>({...p,source:'Elsevier'})));
     }
     if(location.origin!=='https://openreview.net')return fail('请先在官方页面登录，再返回投稿列表。');
     const slot=Symbol.for('PaperDeck.refresh.'+'__RUN_ID__');

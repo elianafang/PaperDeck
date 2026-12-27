@@ -60,7 +60,14 @@ public final class MainActivity extends Activity {
                         catch(android.content.ActivityNotFoundException e){Toast.makeText(MainActivity.this,"请在浏览器中打开 "+url,Toast.LENGTH_LONG).show();}
                     }else if(cmd.equals("openreview"))portal("https://openreview.net/");
                     else if(cmd.equals("springer"))portal(Automation.SPRINGER);
+                    else if(cmd.equals("taylor"))portal(Automation.TAYLOR);
+                    else if(cmd.equals("wiley"))portal(Automation.WILEY);
                     else if(cmd.equals("ieee"))portal("https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all");
+                    else if(cmd.equals("elsevier-cn"))portal("https://webapps.elsevier.cn/st-wechat/manuscript-query");
+                    else if(cmd.matches("elsevier-cn/[A-Za-z0-9_-]{1,160}"))
+                        portal("https://webapps.elsevier.cn/st-wechat/manuscript-status?id="+cmd.substring(12));
+                    else if(cmd.matches("elsevier-em/[a-z0-9][a-z0-9_-]{0,63}"))
+                        portal("https://www.editorialmanager.com/"+cmd.substring(12)+"/");
                     else if(cmd.matches("elsevier/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
                         portal("https://track.authorhub.elsevier.com/?uuid="+cmd.substring(9));
                 }
@@ -87,10 +94,13 @@ public final class MainActivity extends Activity {
         return host.equals(h)||host.equals("link.springernature.com")&&"my-profile.springernature.com".equals(h);
     }
     private boolean allowed(Uri u){
+        if("rp.tandfonline.com".equals(host))return Automation.permits("Taylor & Francis",u);
+        if("authors.wiley.com".equals(host))return Automation.permits("Wiley",u);
         if("link.springernature.com".equals(host))return Automation.permits("Springer Nature",u);
         String h=u.getHost();
         return "https".equals(u.getScheme()) && h!=null && u.getUserInfo()==null && (u.getPort()==-1 || u.getPort()==443)
-            && (host.equals(h) || (host.startsWith("ieee.") && h.matches("(.+\\.)?(ieee\\.org|researchexchange\\.com|scienceconnect\\.io)")));
+            && (!host.equals("webapps.elsevier.cn") || (u.getPath()!=null && u.getPath().startsWith("/st-wechat/")))
+            && (host.equals(h) || (host.equals("www.editorialmanager.com") && ("id.elsevier.com".equals(h)||"auth.elsevier.com".equals(h))) || (host.startsWith("ieee.") && h.matches("(.+\\.)?(ieee\\.org|researchexchange\\.com|scienceconnect\\.io)")));
     }
     private void feedback(){
         final String url="https://paperdeck-mac.vercel.app/feedback/";
@@ -115,11 +125,12 @@ public final class MainActivity extends Activity {
         start=target;host=Uri.parse(target).getHost();
         home.setVisibility(View.GONE);bar=new LinearLayout(this);
         layout.addView(bar);action("关闭",v->dismiss());
-        reload=action("返回列表",v->site.loadUrl(start));
+        boolean china=host.equals("webapps.elsevier.cn");
+        reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
         site=browser();layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
-        site.getSettings().setUseWideViewPort(true);site.getSettings().setLoadWithOverviewMode(true);
+        site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(!r.isForMainFrame())return false;
@@ -163,7 +174,7 @@ public final class MainActivity extends Activity {
                 JSONObject obj=new JSONObject((String)result);
                 if(obj.has("error")){stop(obj.getString("error"));return;}
                 String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
-                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":host.equals("link.springernature.com")?"Springer Nature":"Elsevier";
+                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
                 home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(name)+")",null);
                 dismiss();
             }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}

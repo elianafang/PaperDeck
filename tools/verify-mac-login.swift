@@ -17,6 +17,17 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         let sn=AccountSecret(account:"reader@example.invalid",password:"fixture-three")
         let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn)
         let auto=MacAutoLogin.file(path)
+        if CommandLine.arguments.last=="--publishers" {
+            let app=NSApplication.shared
+            app.setActivationPolicy(.prohibited)
+            Task { @MainActor in
+                do { try await checkPublishers(); exit(0) }
+                catch { print("FAIL publisher WebKit test",error.localizedDescription); exit(4) }
+            }
+            DispatchQueue.global().asyncAfter(deadline:.now()+35){exit(5)}
+            app.run()
+            return
+        }
         if CommandLine.arguments.last=="--springer-session" {
             let app=NSApplication.shared
             app.setActivationPolicy(.prohibited)
@@ -109,6 +120,70 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
 
     // The form is local HTML in an ephemeral WebView. CSP forbids network
     // access, navigation via form submission and external resources.
+    @MainActor static func checkPublishers() async throws {
+        let suite="PaperDeck.test."+UUID().uuidString
+        let defaults=UserDefaults(suiteName:suite)!
+        defer {defaults.removePersistentDomain(forName:suite)}
+        var code=try String(contentsOfFile:"source/PublisherPortal.js",encoding:.utf8)
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let view=WKWebView(frame:NSRect(x:0,y:0,width:920,height:700),configuration:config)
+        func load(_ html:String,_ url:URL) async throws -> String {
+            view.loadHTMLString("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\"><main>"+html+"</main>",baseURL:url)
+            for _ in 0..<80 {
+                try await Task.sleep(nanoseconds:100_000_000)
+                if !view.isLoading && view.url?.host==url.host {
+                    return try await view.callAsyncJavaScript("return "+code,arguments:[:],in:nil,contentWorld:.defaultClient) as? String ?? "invalid"
+                }
+            }
+            throw SubmissionReadError("offline timeout")
+        }
+        for portal in [Portal.taylor,.wiley] {
+            let home=portal.authorDashboard!
+            let login=PortalLogin(portal,defaults:defaults)
+            let provider=URL(string:portal == .taylor ? "https://accounts.taylorfrancis.com/identity/" : "https://wiley.scienceconnect.io/login")!
+            precondition(!login.enabled && portal.permits(provider) && !portal.passwordPage(provider))
+            let body=portal == .taylor
+                ? "<table><tr><th>Title</th><th>Submission ID</th><th>Journal</th><th>Status</th></tr><tr><td>A study</td><td>P-7</td><td>Example</td><td>With Editor</td></tr></table>"
+                : "<article><h3>A study</h3><p>In Screening</p><p>Journal: Example</p><p>Manuscript ID: P-7</p></article>"
+            let refusal=try await load(body,provider)
+            precondition(refusal.isEmpty)
+            let json=try await load(body,home)
+            let rows=try JSONSerialization.jsonObject(with:Data(json.utf8)) as? [[String:String]]
+            guard rows?.count==1,rows?.first?["number"]=="P-7",rows?.first?["title"]=="A study",
+                  rows?.first?["publication"]=="Example" else { throw SubmissionReadError("Invalid dashboard row") }
+            login.signedIn()
+            precondition(login.enabled && !login.canSignIn && !login.attempted)
+            let restored=PortalLogin(portal,defaults:defaults)
+            precondition(restored.enabled && !restored.canSignIn)
+            let partial=try await load(body+"<button aria-label='Next page'>Next</button>",home)
+            precondition(partial=="incomplete")
+            print("PASS offline WebKit",portal.rawValue,"list, login boundary, restart, incomplete page")
+        }
+        code=try String(contentsOfFile:"source/ElsevierPortal.js",encoding:.utf8)
+        let cn="https://webapps.elsevier.cn/st-wechat/"
+        let detail="""
+        <div data-cy="details-manuscript-title">Offline title</div>
+        <div data-cy="details-manuscript-status"><b>当前进度：</b><span>With Editor</span></div>
+        <div data-cy="details-manuscriptnumber"><span>Manuscript Number</span><div>P-7</div></div>
+        <div data-cy="details-journalname">期刊<div>Example</div></div><input value="do-not-read">
+        """
+        let form=try await load(detail,URL(string:cn+"manuscript-query")!)
+        precondition(!form.contains("Offline title") && form.contains("error"))
+        let checked=try await load(detail,URL(string:cn+"manuscript-status?id=demo")!)
+        precondition(checked.contains("P-7") && checked.contains("With Editor") && !checked.contains("do-not-read"))
+        let em="""
+        <h2>Submissions Being Processed</h2><table>
+        <tr><th>Title</th><th>Manuscript Number</th><th>Current Status</th></tr>
+        <tr><td>Offline title</td><td>P-7</td><td>With Editor</td></tr></table>
+        """
+        let list=try await load(em,URL(string:"https://www.editorialmanager.com/test/")!)
+        precondition(list.contains("P-7") && list.contains("With Editor"))
+        let wrong=try await load(em,URL(string:"https://example.invalid/")!)
+        precondition(wrong.isEmpty)
+        print("PASS offline WebKit Elsevier China form, verified result, Editorial Manager list and foreign origin")
+    }
+
     @MainActor static func checkSpringer(session:AccountSecret?=nil) async throws {
         let suite="PaperDeck.test."+UUID().uuidString
         let defaults=UserDefaults(suiteName:suite)!

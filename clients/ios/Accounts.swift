@@ -283,8 +283,8 @@ struct AccountSheet: View {
     @State private var trackingLink=""
     @State private var trackAutomatically=true
     private func addTracker()->Bool {
-        guard let id=TrackerRun.identifier(trackingLink) else {
-            store.status="请粘贴 Elsevier 邮件中的完整 Track your submission 链接";return false
+        guard let link=ElsevierLinks.destination(trackingLink),let id=TrackerRun.identifier(link.absoluteString) else {
+            store.status="定时刷新需要邮件追踪链接或追踪码。按稿号查询或期刊后台请用设置中的「Elsevier 单次读取」。";return false
         }
         guard !trackers.contains(id) else {store.status="已添加这篇稿件";trackingLink="";return false}
         trackers.append(id)
@@ -336,7 +336,7 @@ struct AccountSheet: View {
                     LoginFields(name:"OpenReview",login:$orName,password:$orPass,automatic:$orAuto)
                     LoginFields(name:"IEEE",login:$ieeeName,password:$ieeePass,automatic:$ieeeAuto)
                     Section("Elsevier 追踪链接"){
-                        SecureField("粘贴邮件中的追踪链接",text:$trackingLink)
+                        SecureField("粘贴邮件中的追踪链接或追踪码",text:$trackingLink)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button("添加链接"){_ = addTracker()}.disabled(trackingLink.isEmpty)
                         ForEach(trackers,id:\.self){ id in

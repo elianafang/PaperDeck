@@ -119,7 +119,12 @@ sealed partial class PaperDeck {
             }
             if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
-            if(!req.TryGetValue("name",out name)||!Sites.Contains(name))return;
+            if(!req.TryGetValue("name",out name))return;
+            if(name=="Taylor & Francis"||name=="Wiley"){
+                if(cmd=="sync")await Sync(name);
+                return;
+            }
+            if(!Sites.Contains(name))return;
             switch(cmd){
                 case "authorize":await Authorize(name,req);break;
                 case "verified":File.Delete(Pending(name));break;
@@ -159,7 +164,7 @@ sealed partial class PaperDeck {
         string reason="timeout",data=null;
         WebView2 remote=null;
         try{
-            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name.ToLowerInvariant())+(name=="Elsevier"?
+            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant())+(name=="Elsevier"?
                 "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(name))["username"]:""));
             var host=new Uri(baseUrl).Host;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);

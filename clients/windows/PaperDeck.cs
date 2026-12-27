@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.22.0")]
+[assembly: AssemblyVersion("1.2.23.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -92,6 +92,21 @@ sealed partial class PaperDeck:Form {
         if(command=="https://paperdeck.local/connect/openreview")return "https://openreview.net/";
         if(command=="https://paperdeck.local/connect/ieee")return "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
         if(command=="https://paperdeck.local/connect/springer")return "https://link.springernature.com/home/";
+        if(command=="https://paperdeck.local/connect/taylor")return "https://rp.tandfonline.com/dashboard/";
+        if(command=="https://paperdeck.local/connect/wiley")return "https://authors.wiley.com/dashboard";
+        const string china="https://paperdeck.local/connect/elsevier-cn";
+        const string em="https://paperdeck.local/connect/elsevier-em/";
+        if(command==china)return "https://webapps.elsevier.cn/st-wechat/manuscript-query";
+        if(command.StartsWith(china+"/",StringComparison.Ordinal)){
+            var key=command.Substring(china.Length+1);
+            if(System.Text.RegularExpressions.Regex.IsMatch(key,@"\A[A-Za-z0-9_-]{1,160}\z"))
+                return "https://webapps.elsevier.cn/st-wechat/manuscript-status?id="+key;
+        }
+        if(command.StartsWith(em,StringComparison.Ordinal)){
+            var code=command.Substring(em.Length);
+            if(System.Text.RegularExpressions.Regex.IsMatch(code,@"\A[a-z0-9][a-z0-9_-]{0,63}\z"))
+                return "https://www.editorialmanager.com/"+code+"/";
+        }
         const string prefix="https://paperdeck.local/connect/elsevier/";
         Guid id;
         if(command.StartsWith(prefix,StringComparison.Ordinal)&& Guid.TryParseExact(command.Substring(prefix.Length),"D",out id))
@@ -102,7 +117,11 @@ sealed partial class PaperDeck:Form {
         host==original || original=="link.springernature.com" && host=="my-profile.springernature.com";
     static bool Allowed(Uri u,string original) {
         if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="")return false;
+        if(original=="webapps.elsevier.cn")return u.Host==original && u.AbsolutePath.StartsWith("/st-wechat/",StringComparison.Ordinal);
+        if(original=="www.editorialmanager.com")return u.Host==original || u.Host=="id.elsevier.com" || u.Host=="auth.elsevier.com";
         if(IsListHost(original,u.Host))return true;
+        if(original=="rp.tandfonline.com")return u.Host=="accounts.taylorfrancis.com";
+        if(original=="authors.wiley.com")return u.Host=="wiley.scienceconnect.io";
         if(original=="link.springernature.com")return u.Host=="idp.springernature.com";
         return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
     }
@@ -129,7 +148,8 @@ sealed partial class PaperDeck:Form {
                 domain.Text=url.Host;read.Enabled=false;
             };
             c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && IsListHost(host,remote.Source.Host);};
-            back.Click+=(s,e)=>c.Navigate(target);
+            if(host=="webapps.elsevier.cn")back.Text="按稿号查询";
+            back.Click+=(s,e)=>c.Navigate(host=="webapps.elsevier.cn"?"https://webapps.elsevier.cn/st-wechat/manuscript-query":target);
             read.Click+=async (s,e)=>{
                 if(!IsListHost(host,remote.Source.Host))return;
                 read.Enabled=false;back.Enabled=false;read.Text="读取中…";
@@ -142,7 +162,7 @@ sealed partial class PaperDeck:Form {
                         if(!String.IsNullOrEmpty(result)){
                             var data=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(result);
                             if(data.ContainsKey("error")){MessageBox.Show(f,Convert.ToString(data["error"]),"PaperDeck");return;}
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":"Elsevier")+")");
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier")+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);

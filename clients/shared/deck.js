@@ -355,7 +355,7 @@ $('more').onclick=()=>{
     window.dispatchEvent(new Event('paperdeck-cleared'));
     done('本机论文记录已清空');
   });
-  $('about').textContent='PaperDeck 1.2.22 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
+  $('about').textContent='PaperDeck 1.2.23 Beta · '+(web?'Web App':platform)+' · 数据仅保存在此设备，请定期备份。';
 };
 $('close').onclick=()=>modal.close();
 modal.onclose=()=>{if(!modal.open){draftIDs.clear();$('view').replaceChildren()}};
@@ -380,36 +380,34 @@ guide.onsubmit=e=>{
   catch(error){guide.elements.author.setCustomValidity(error.message);guide.elements.author.reportValidity();}
 };
 guide.elements.author.oninput=()=>guide.elements.author.setCustomValidity('');
-const urls=['https://openreview.net/','https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all','https://track.authorhub.elsevier.com/','https://link.springernature.com/home/'];
+const urls=['https://openreview.net/','https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all','https://track.authorhub.elsevier.com/','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard'];
 const bridge=platform==='ios'?'paperdeck://connect/':'https://paperdeck.local/connect/';
 function connect(i){
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
-  if(i===3){location.href=bridge+"springer";return;}
+  if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley'][i-3];return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
   show('追踪 Elsevier 稿件');
   trackerForm($('view'),()=>modal.close());
 }
 function trackerForm(container,finish){
-  const input=E('input');input.type='url';input.placeholder='https://track.authorhub.elsevier.com/?uuid=…';
-  const label=E('label','粘贴邮件中的 Track your submission 链接');label.append(input);
+  const input=E('input');input.type='text';input.spellcheck=false;input.autocomplete='off';input.maxLength=32768;
+  input.placeholder='追踪链接、追踪码或 Editorial Manager 期刊网址';
+  const label=E('label','已有追踪链接');label.append(input);
   const error=E('p');error.setAttribute('role','alert');error.hidden=true;
   input.oninput=()=>{error.hidden=true;input.removeAttribute('aria-invalid')};
-  container.append(label,button('打开官方页面',()=>{
-    let url;try{url=new URL(input.value);}catch{}
-    const uuid=url?.searchParams.get('uuid')||'';
-    if(url?.origin!=='https://track.authorhub.elsevier.com'||!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uuid)){
-      error.textContent='请检查 Elsevier 追踪链接，需包含有效的 uuid。';
-      error.hidden=false;input.setAttribute('aria-invalid','true');
-      error.scrollIntoView({block:'nearest'});
-      return;
-    }
-    finish();location.href=bridge+'elsevier/'+uuid;
-  },'primary wide'),error);
+  function go(path){input.value='';finish();location.href=bridge+path}
+  container.append(label,button('打开链接',()=>{
+    const path=Deck.elsevierLink(input.value);
+    if(path){go(path);return}
+    error.textContent='请检查官网链接。没有邮件追踪码，可直接按稿号查询。';
+    error.hidden=false;input.setAttribute('aria-invalid','true');error.scrollIntoView({block:'nearest'});
+  },'wide'),error,E('p','没有追踪链接？在 Elsevier 官网输入初投稿号和通讯作者英文姓、名，完成验证后点「读取投稿」。期刊后台请打开作者投稿列表。单次读取仅导入当前页。'),
+  button('按稿号查询',()=>go('elsevier-cn'),'primary wide'));
 }
-Deck.sources.slice(0,platform==="ios"?3:4).forEach((s,i)=>{
+Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
-  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted'][i]));
-  row.append(info,button(web?'官网 ↗':i===2?'粘贴链接':'连接',()=>connect(i)));$('sources').append(row);
+  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿'][i]));
+  row.append(info,button(web?'官网 ↗':i===2?'查询投稿':'连接',()=>connect(i)));$('sources').append(row);
 });
 window.receivePapers=payload=>{
   try{
@@ -435,7 +433,7 @@ if(platform==='ios'){
   $('empty-copy').textContent='选择投稿平台，在官网登录后自动导入投稿。';
   $('begin').textContent='连接投稿平台';
   $('begin').onclick=()=>$('connections').scrollIntoView({block:'center'});
-  $('foot').textContent='登录后自动读取投稿。下次点「连接」可复用官网会话。Elsevier 需提供单篇追踪链接。';
+  $('foot').textContent='登录后自动读取投稿。下次点「连接」可复用官网会话。Elsevier 可按稿号查询或粘贴追踪链接。';
 }
 render();
 if(web && 'serviceWorker' in navigator){

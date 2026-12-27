@@ -42,8 +42,13 @@ struct WidgetSnapshot: Codable, Equatable {
         static let capacity = 5
         let rows: [Row]
         var manual: Bool? = nil
+        // Count the complete, unfiltered list before choosing up to five preview rows.
+        // Optional so an extension can still read an older host's snapshot.
+        var listCount: Int? = nil
     }
     var preview: Preview? = nil
+
+    var detailCount: Int { preview?.listCount ?? total }
 
     static var location: URL? {
         // The extension's Application Support points into its own container.

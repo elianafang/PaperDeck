@@ -27,7 +27,9 @@
     "trackedAuthor": "How do I change the tracked author?",
     "feedback": "How do I send feedback?",
     "springer": "How do I track Springer Nature submissions?",
-    "hourly": "Does background refresh need my app password?"
+    "hourly": "Does background refresh need my app password?",
+    "elsevierLookup": "How do I add an Elsevier paper without a UUID?",
+    "publisherDashboard": "How do I connect Taylor & Francis or Wiley?"
   },
   "faqA": {
     "submissionAlerts": "Enable submission alerts in Preferences and allow macOS notifications. After a successful refresh, PaperDeck checks existing submissions for status and review score changes. Initial imports and unchanged records stay silent. Alerts omit paper titles.",
@@ -41,11 +43,13 @@
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
     "ieee": "On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All.",
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
-    "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Elsevier requires a tracking link for each paper. Devices do not sync with each other.",
+    "compare": "Mac includes a desktop widget. Windows and Android support scheduled refresh and automatic sign-in. Android imports OpenReview and IEEE submissions after you connect your account and refreshes while the app is open. Devices do not sync with each other.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work.",
     "springer": "Use ▦ to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
-    "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site."
+    "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site.",
+    "elsevierLookup": "Search Elsevier China with the original manuscript number and corresponding author’s name, or import the author list from the journal’s Editorial Manager. Recheck these papers manually. Automatic refresh requires a saved Author Hub tracking code.",
+    "publisherDashboard": "Sign in on the official author dashboard and import the visible submissions. These experimental integrations reuse the session. Sign in again when it expires."
   },
   "actions": {
     "demo": "Interactive preview",

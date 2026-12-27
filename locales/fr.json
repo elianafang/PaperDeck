@@ -27,7 +27,9 @@
     "trackedAuthor": "Comment modifier le nom suivi ?",
     "feedback": "Comment envoyer un avis ?",
     "springer": "Comment suivre mes articles chez Springer Nature ?",
-    "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?"
+    "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?",
+    "elsevierLookup": "Comment ajouter un article Elsevier sans UUID ?",
+    "publisherDashboard": "Comment connecter Taylor & Francis ou Wiley ?"
   },
   "faqA": {
     "submissionAlerts": "Activez les alertes de suivi dans les préférences et autorisez les notifications dans macOS. Après une actualisation réussie, PaperDeck signale les changements de statut et de notes des articles déjà suivis. Le premier import reste silencieux. Les titres restent confidentiels.",
@@ -41,11 +43,13 @@
     "limit": "Les articles restent visibles. Actualisez après l’heure indiquée.",
     "ieee": "Sur Mac, PaperDeck consulte My Manuscripts dans IEEE Publishing Portal. Les articles temporairement absents restent visibles avec la mention du dernier état connu dans le centre de notifications. Sous Windows et Android, PaperDeck utilise Research Exchange et tente de régler les trois filtres sur All.",
     "update": "Le Mac vérifie les mises à jour au lancement et toutes les 12 heures. Un clic droit sur la commande permet de désactiver l’installation automatique.",
-    "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Elsevier nécessite un lien de suivi par article. Les appareils ne se synchronisent pas.",
+    "compare": "Mac propose un widget de bureau. Windows et Android offrent l’actualisation planifiée et la connexion automatique. Sur Android, les soumissions OpenReview et IEEE sont importées après connexion et actualisées au premier plan. Les appareils ne se synchronisent pas.",
     "trackedAuthor": "Sur Mac, ouvrez les préférences. Sur les autres appareils, touchez ⋯. Indiquez le nom utilisé dans vos articles. Séparez les variantes par des virgules.",
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci.",
     "springer": "Dans la démo, utilisez ▦. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
-    "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel."
+    "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel.",
+    "elsevierLookup": "Sur Elsevier Chine, cherchez le numéro initial du manuscrit avec le nom de l’auteur correspondant ou importez la liste depuis Editorial Manager de la revue. Vérifiez ces articles manuellement. Seul un code de suivi Author Hub enregistré permet les mises à jour automatiques.",
+    "publisherDashboard": "Connectez-vous au tableau de bord officiel des auteurs et importez les soumissions visibles. Ces fonctions expérimentales réutilisent la session. Reconnectez-vous à son expiration."
   },
   "actions": {
     "demo": "Aperçu interactif",

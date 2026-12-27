@@ -84,6 +84,16 @@ sealed partial class PaperDeck {
     void Configure(WebView2 v){}
     Task Update(bool b)=>Task.CompletedTask;
     static async Task Main(string[] args){
+        const string connect="https://paperdeck.local/connect/";
+        if(Target(connect+"elsevier-cn")!="https://webapps.elsevier.cn/st-wechat/manuscript-query" ||
+           Target(connect+"elsevier-cn/aB-12_")!="https://webapps.elsevier.cn/st-wechat/manuscript-status?id=aB-12_" ||
+           Target(connect+"elsevier-em/demo")!="https://www.editorialmanager.com/demo/" ||
+           Target(connect+"elsevier-em/demo?token=private")!=null || Target(connect+"elsevier-cn/id/other")!=null ||
+           Allowed(new Uri("https://webapps.elsevier.cn/unrelated"),"webapps.elsevier.cn") ||
+           Allowed(new Uri("https://id.elsevier.com.example.com/"),"www.editorialmanager.com") ||
+           !Allowed(new Uri("https://id.elsevier.com/"),"www.editorialmanager.com"))
+            throw new Exception("Elsevier portal routes");
+        Console.WriteLine("PASS Elsevier CN and Editorial Manager native routing and isolation");
         var app=new PaperDeck{assets=args[0]};
         Directory.CreateDirectory(DataRoot);
         string owner=CheckEditor("setup","","fixture-pass");
@@ -105,8 +115,21 @@ sealed partial class PaperDeck {
         try{app.Consume("IEEE",ticket);throw new Exception("duplicate grant");}catch(UnauthorizedAccessException){}
         Console.WriteLine("PASS setup, denial, PIN change, legacy, single-use scoped edit, refresh after lock");
         StoreSecret("Springer Nature",app.json.Serialize(new {username="demo",password="fixture-only"}));
-        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature"}){
+        foreach(string name in new[]{"Taylor & Francis","Wiley"}){
+            var route=name=="Wiley"?"wiley":"taylor";
+            var home=Target("https://paperdeck.local/connect/"+route);
+            var expected=name=="Wiley"?"https://authors.wiley.com/dashboard":"https://rp.tandfonline.com/dashboard/";
+            var host=new Uri(expected).Host;
+            var login=name=="Wiley"?"https://wiley.scienceconnect.io/login":"https://accounts.taylorfrancis.com/identity/";
+            if(home!=expected||!Allowed(new Uri(home),host)||!Allowed(new Uri(login),host)
+              ||Allowed(new Uri("https://"+host+".example.invalid/dashboard"),host)||Allowed(new Uri("https://openreview.net/login"),host)
+              ||PasswordPage(name,new Uri(login))||IsListHost(host,new Uri(login).Host)||Sites.Contains(name))
+                throw new Exception(name+" portal isolation");
+            Console.WriteLine("PASS "+name+" dashboard and session-only login host");
+        }
+        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley"}){
             var modes=new[]{"fresh","session","blocked","denied","429","attack"};
+            if(name=="Taylor & Francis"||name=="Wiley")modes=modes.Skip(1).ToArray();
             if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
             foreach(string mode in modes){
                 WebView2.profiles=0;

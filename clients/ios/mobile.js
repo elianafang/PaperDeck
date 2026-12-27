@@ -99,8 +99,7 @@
    $('elsevier-once').disabled=refresh.disabled;
    $('clear').disabled=refresh.disabled;
    $('clear').textContent=refresh.disabled?'刷新结束后可清空记录':'清空本机论文记录';
-   const open=document.querySelector('#tracker-once button');
-   if(open)open.disabled=refresh.disabled;
+   document.querySelectorAll('#tracker-once button').forEach(open=>open.disabled=refresh.disabled);
  }
  window.busySync=active=>{
    refresh.disabled=active;refresh.textContent=active?'刷新中…':'↻ 刷新';

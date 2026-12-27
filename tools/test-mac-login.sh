@@ -50,8 +50,8 @@ PLIST
     exit 0
 fi
 swiftc -module-cache-path "$d/modules" "${inputs[@]}" -o "$d/check"
-if [[ ${1:-} == --springer-session ]]; then
-    "$d/check" "$d" --springer-session
+if [[ ${1:-} == --springer-session || ${1:-} == --publishers ]]; then
+    "$d/check" "$d" "$1"
     exit 0
 fi
 "$d/check" "$d" --create

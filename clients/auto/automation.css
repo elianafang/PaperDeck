@@ -19,6 +19,7 @@ body{padding-bottom:calc(var(--sync-height,54px) + 14px)}
 .sync-cell b{flex:none}
 .sync-row span{text-align:left;font-weight:500}
 .provider-actions{display:flex;align-items:baseline;gap:5px}
+.provider-actions label.switch{flex:1;margin:12px 0 6px;min-width:0;color:var(--ink,inherit);font-size:inherit}
 .provider-actions .wide{flex:1;min-width:0}
 .provider-actions .subtle{white-space:nowrap;padding:6px}
 @media(max-width:390px){.auto-card{padding-inline:12px}}

@@ -35,7 +35,7 @@ struct SummaryProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
         let entry = current()
-        completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(3600))))
+        completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(15 * 60))))
     }
 }
 
@@ -59,7 +59,9 @@ struct SummaryView: View {
                 overview
             }
         }
-        .widgetURL(URL(string: "paperdeck://submissions"))
+        .widgetURL(URL(string: details && entry.summary != nil
+            ? "paperdeck://submissions?count=\(entry.summary?.detailCount ?? 0)"
+            : "paperdeck://submissions"))
         .lineLimit(1).monospacedDigit()
         .foregroundStyle(renderingMode == .fullColor ? Color.white : .primary)
         .containerBackground(for: .widget) {
@@ -254,7 +256,7 @@ struct SubmissionCard: View {
                     .fontWeight(.semibold).padding(.horizontal, 5).frame(height: 21).contentShape(Rectangle())
             }.buttonStyle(.plain)
             Rectangle().fill(PaperInk.rule).frame(width: 1, height: 11).padding(.horizontal, 4)
-            Text("查看全部 \(value.total) 篇").foregroundStyle(PaperInk.rose).fontWeight(.semibold)
+            Text("查看全部 \(value.detailCount) 篇").foregroundStyle(PaperInk.rose).fontWeight(.semibold)
             Image(systemName:"chevron.right").foregroundStyle(PaperInk.rose).font(.system(size:9, weight:.bold))
         }.font(.system(size:10)).foregroundStyle(PaperInk.muted)
             .padding(.horizontal, 16).padding(.bottom, 3)

@@ -9,7 +9,9 @@ let example = Paper(byline:AuthorByline(names:["Example Author","Test User"],cor
 let conf = Venue(name:"ACL ARR 2026", detail:"", console:"aclweb.org/ACL/ARR/2026/October/Authors", pending:1,withdrawn:0,rejected:0,papers:[example])
 let journal = IEEEManuscript(number:"T-15",title:"Example Journal",status:"Under Review",publication:"Journal",overview:URL(string:"https://ieee.submission.researchexchange.com/submission/submissionBoard/PRIVATE/"))
 let springer=IEEEManuscript(number:"T-15",title:"Springer example",status:"Accepted",publication:"Test journal",overview:nil,springer:true)
-let output=try PortableExport.data(venues:[conf],journals:[journal,springer],trackers:[])
+let taylor=IEEEManuscript(number:"T-15",title:"Taylor sample",status:"With Editor",publication:"Test journal",overview:nil,publisher:"Taylor & Francis")
+let wiley=IEEEManuscript(number:"T-15",title:"Wiley sample",status:"Article Accepted",publication:"Test journal",overview:nil,publisher:"Wiley")
+let output=try PortableExport.data(venues:[conf],journals:[journal,springer,taylor,wiley],trackers:[])
 try output.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
 func attempt(_ id:String,_ title:String,_ status:PaperStatus,_ day:Double?=nil)->Paper {
     Paper(number:id,title:title,status:status,reviews:nil,averageRating:nil,submittedAt:day.map{$0*86400})
@@ -52,7 +54,11 @@ const backup=require(process.argv[2]);
 assert.equal(backup.version,1);
 assert.doesNotMatch(JSON.stringify(backup),/PRIVATE|https:|password|cookie|token/i);
 const saved=d.merge([],backup.papers);
-assert.equal(saved.length,3);
+assert.equal(saved.length,5);
+assert.equal(saved[3].source,'Taylor & Francis');
+assert.equal(saved[4].source,'Wiley');
+assert.equal(saved[4].status,'accepted');
+assert.equal(new Set(saved.map(row=>row.id)).size,5);
 assert.equal(saved[2].source,'Springer Nature');
 assert.equal(saved[2].status,'accepted');
 assert.equal(saved[0].assessment,'4');

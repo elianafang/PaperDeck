@@ -4,7 +4,8 @@ const Deck = (() => {
   // Older manual records do not say which of the two green roles applied.
   const legacyRole = '通讯或尾作者';
   const states = {pending:'待定',accepted:'录用',rejected:'拒稿',withdrawn:'撤稿'};
-  const sources = ['OpenReview','IEEE','Elsevier','Springer Nature','其他'];
+  const sources = ['OpenReview','IEEE','Elsevier','Springer Nature','Taylor & Francis','Wiley','其他'];
+  const publisher = name=>['Springer Nature','Taylor & Francis','Wiley'].includes(name);
   const text = (s,n=500) => ['string','number'].includes(typeof s) ? String(s).trim().slice(0,n) : '';
   const norm = s => text(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const journalNames = new Map([
@@ -48,16 +49,20 @@ const Deck = (() => {
   }
   function fromSite(p) {
     const status = text(p.status);
-    const date = new Date(Number(p.submittedAt)*1000 || Date.parse(p.submittedOn));
+    const phase=publisher(p.source)?status.replace(/^(?:article|manuscript|submission) /i,''):status;
+    // Editorial Manager shows an English calendar date, not a UTC instant.
+    const observed=text(p.submittedOn,80);
+    const localDay=p.source==='Elsevier' && /^(?:[a-z]{3,9} \d{1,2},? \d{4}|\d{1,2}[ -][a-z]{3,9}[ -]\d{4})$/i.test(observed);
+    const date = new Date(Number(p.submittedAt)*1000 || Date.parse(localDay ? observed+' UTC' : p.submittedOn));
     const venue = p.venue || p.publication || p.source;
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
-    const awaiting=p.source==='Springer Nature' ? /^pending:/.test(p.number) : p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
-    return clean({ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
+    const awaiting=publisher(p.source) ? /^pending:/.test(p.number) : p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
+    return clean({...(publisher(p.source) && /^replaced/i.test(phase)?{superseded:true}:{}),ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
       title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
       date:isNaN(date)?'':date.toISOString().slice(0,10),detail:p.source==='OpenReview'?'':status,
-      status:/^completed - accept\/reject$/i.test(status)?'pending':/withdraw/i.test(status)?'withdrawn':/reject|declin|not accept/i.test(status)?'rejected':
-        /^((?:completed - )?accept(ed|ance)?\b|published|in production)/i.test(status)?'accepted':'pending'});
+      status:/^completed - accept\/reject$/i.test(status)?'pending':/withdraw|已撤稿/i.test(phase)?'withdrawn':/reject|declin|not accept|已拒稿/i.test(phase)?'rejected':
+        /^((?:completed - )?accept(ed|ance)?\b|published|in production|已录用)/i.test(phase)?'accepted':'pending'});
   }
   // Older versions could save more than one import batch. Reading the local
   // store must not reject those records or silently truncate their notes.
@@ -129,8 +134,20 @@ const Deck = (() => {
           pending.delete(p.ieeeBoard);
         }
       }
-      if(online && p.source==='Springer Nature' && p.number!=='待分配稿号'){
-        const provisional=['Springer Nature',p.venue,'pending:'+p.title].join('|');
+      // The same paper can appear under a full journal name or a journal code.
+      if(online && p.source==='Elsevier' && p.number && !db.has(p.id)){
+        const candidates=[...db.values()].filter(old=>old.source==='Elsevier' && old.number===p.number &&
+          titleKey(p.title) && titleKey(old.title)===titleKey(p.title));
+        if(candidates.length===1){p.id=candidates[0].id;p.venue=candidates[0].venue;}
+      }
+      // A sparse card can temporarily lose an assigned manuscript ID.
+      if(online && ['Taylor & Francis','Wiley'].includes(p.source) && p.number==='待分配稿号' && !db.has(p.id)){
+        const same=records.filter(old=>old.source===p.source && old.venue===p.venue && old.title===p.title &&
+          old.number && old.number!=='待分配稿号' && old.id===[old.source,old.venue,old.number].join('|'));
+        if(same.length===1){p.id=same[0].id;p.number=same[0].number;}
+      }
+      if(online && publisher(p.source) && p.number!=='待分配稿号'){
+        const provisional=[p.source,p.venue,'pending:'+p.title].join('|');
         if(db.has(provisional) && !db.has(p.id)){
           db.set(p.id,db.get(provisional));
           assigned.set(provisional,p.id);
@@ -146,6 +163,7 @@ const Deck = (() => {
         if((p.partial || !p.authors.length) && old.authors.length && !old.partial){
           p.authors=old.authors;p.partial=false;
         }
+        if(p.source==='Elsevier' && !raw.firstAuthor && !raw.authors)p.authors=old.authors;
         if(!raw.correspondingAuthors && !raw.correspondingAuthor)p.corresponding=old.corresponding;
       }
       db.set(p.id,p);
@@ -314,6 +332,39 @@ const Deck = (() => {
     const parts=multiple?String(value).split(' / '):[String(value).replace(/\s*\/\s*/g,'/')];
     return parts.map(v=>/^\d+(?:\.\d+)?$/.test(v)&&Number(v)<=max?v+'/'+max:v).join(' / ');
   }
-  return {restore,mergeBackup,fromSite,journalLabel,transferOptions,applyTransfers,points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
+  // Mirror ElsevierLinks.swift. Route tokens only, never navigate a pasted URL.
+  function elsevierLink(raw) {
+    const match=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+    if(typeof raw!=='string'||raw.length>32768)return null;
+    const input=raw.trim();
+    if(match.test(input))return 'elsevier/'+input.toLowerCase();
+    const links=input.replace(/&amp;/g,'&').split(/[\s<>"'「」（）]+/).filter(s=>/^https:\/\//i.test(s));
+    if(links.length!==1)return null;
+    let link=links[0].replace(/[.,。，；;]+$/,'');
+    for(let i=0;i<3;i++){
+      if(!link || link.includes('\\') || !/^https:\/\/[a-z\d.-]+(?::443)?(?:[/?#]|$)/i.test(link))return null;
+      let u;try{u=new URL(link)}catch{return null}
+      if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+      const host=u.hostname, path=u.pathname;
+      if(host==='track.authorhub.elsevier.com' && path==='/'){
+        const ids=[...u.searchParams].filter(([k])=>k.toLowerCase()==='uuid');
+        return ids.length===1 && match.test(ids[0][1])?'elsevier/'+ids[0][1].toLowerCase():null;
+      }
+      if(host==='webapps.elsevier.cn'){
+        if(['/st-wechat','/st-wechat/','/st-wechat/manuscript-query'].includes(path))return 'elsevier-cn';
+        const ids=u.searchParams.getAll('id');
+        return path==='/st-wechat/manuscript-status' && ids.length===1 && /^[A-Za-z0-9_-]{1,160}$/.test(ids[0])?
+          'elsevier-cn/'+ids[0]:null;
+      }
+      if(['editorialmanager.com','www.editorialmanager.com'].includes(host)){
+        const code=path.split('/')[1];
+        return /^[a-z\d][a-z\d_-]{0,63}$/i.test(code)?'elsevier-em/'+code.toLowerCase():null;
+      }
+      if(!/(^|\.)safelinks\.protection\.outlook\.com$/.test(host)||u.searchParams.getAll('url').length!==1)return null;
+      link=u.searchParams.get('url');
+    }
+    return null;
+  }
+  return {elsevierLink,restore,mergeBackup,fromSite,journalLabel,transferOptions,applyTransfers,points,zones,zoneID,conference,roles,legacyRole,states,sources,merge,describe,migrate,clean,norm};
 })();
 if(typeof module!=='undefined') module.exports=Deck;

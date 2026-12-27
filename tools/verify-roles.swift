@@ -3,6 +3,43 @@ import Foundation
 func verifyRoles() {
     #if !LOCAL_WIDGET
     do {
+        let code=UUID().uuidString
+        let url="https://track.authorhub.elsevier.com/?uuid="+code
+        let canonical=ElsevierLinks.hubURL(UUID(uuidString:code)!)
+        let safe="https://nam01.safelinks.protection.outlook.com/?url="+url.addingPercentEncoding(withAllowedCharacters:.alphanumerics)!+"&data=discard"
+        for value in [code,url,safe,"追踪链接 <"+url+">",url+"&ref=discard"] {
+            precondition(ElsevierLinks.destination(value)==canonical)
+        }
+        let cn="https://webapps.elsevier.cn/st-wechat/manuscript-status?id=example_8"
+        let em="https://www.editorialmanager.com/demo/"
+        precondition(ElsevierLinks.destination(cn+"&utm_source=query")?.absoluteString==cn)
+        precondition(ElsevierLinks.destination(em+"l.asp?i=discard")?.absoluteString==em)
+        for bad in [url+"&uuid="+code, safe+"&url="+url,cn+"&id=2",cn+"%2Ftest","http"+url.dropFirst(5),
+                    "https://evil.invalid/?uuid="+code,"https://user@"+url.dropFirst(8),url+" "+cn,
+                    "https://www.editorialmanager.com.evil.invalid/demo/","https://track.authorhub.elsevier.com:8443/?uuid="+code] {
+            precondition(ElsevierLinks.destination(bad)==nil)
+        }
+        func paper(_ number:String,_ journal:String,_ status:String="Under Review")->ElsevierPaper {
+            ElsevierPaper(title:"Example "+number,status:status,number:number,publication:journal,
+                firstAuthor:nil,correspondingAuthor:nil,submittedOn:"2026-01-20",reviewsCompleted:nil,
+                reviewsAccepted:nil,reviewsInvited:nil,lastReviewActivity:nil)
+        }
+        let first=paper("P-01","Journal")
+        let email=ElsevierEntry(trackingURL:canonical,paper:first)
+        let next=ElsevierStore.combining([email],rows:[paper("P-01","DEMO","Accepted"),paper("P-02","DEMO"),paper("P-03","DEMO")],from: URL(string:em)!)
+        precondition(next.count==3 && Set(next.map(\.id)).count==3)
+        precondition(next.first?.automatic==true && next.first?.paper?.category == .accepted && first.submissionDate != nil)
+        let cnOnly=ElsevierStore.combining(next,rows:[paper("P-03","DEMO","With Editor")],from: URL(string:cn)!)
+        precondition(cnOnly.count==3 && cnOnly.last?.paper?.status=="With Editor")
+        let upgrade=ElsevierStore.combining([ElsevierEntry(trackingURL:URL(string:em)!,paper:paper("P-01","DEMO"))],
+            rows:[first],from:canonical)
+        precondition(upgrade.count==1 && upgrade.first?.automatic==true && upgrade.first?.paper?.seriesID==first.seriesID)
+        let revision=ElsevierStore.combining(cnOnly,rows:[paper("P-03R1","DEMO")],from:URL(string:cn)!)
+        let older=ElsevierStore.combining(revision,rows:[paper("P-03","DEMO")],from:URL(string:em)!)
+        precondition(older.count==3 && older.last?.paper?.revision==1)
+        print("PASS Elsevier trusted routes, local unwrapping, duplicates, manual import, revisions and legacy trackers")
+    }
+    do {
         let broker=URL(string:"https://usermanagement.chronoshub.tech/")!
         precondition(Portal.ieee.permits(broker) && !Portal.ieee.passwordPage(broker))
         precondition(!Portal.ieee.permits(URL(string:"https://other.chronoshub.tech/")!))
@@ -40,6 +77,7 @@ func verifyRoles() {
         let idx = SubmissionIndex(venues:[conference,arr],ieee:journals,elsevier:[tracked])
         let papers = WidgetPapers(idx,venues:[conference,arr],journals:journals,trackers:[tracked])
         let preview = papers.preview()
+        precondition(preview.listCount == papers.items.count)
         var old = journals[0]
         old.retained=true
         let pick=WidgetSelection([old.attemptID])
@@ -67,6 +105,7 @@ func verifyRoles() {
         picks.move(ordered[1],by:-1)
         picks.move(ordered[1],by:-1)
         let chosen = papers.preview(selection: picks)
+        precondition(chosen.listCount == papers.items.count)
         precondition(chosen.manual == true && chosen.rows.count == 5)
         precondition(chosen.rows.map(\.title) == [0,5,2,3,4].map { papers.items[$0].row.title })
         let reversed = WidgetPapers(idx, venues:[arr,conference],journals:journals.reversed(),trackers:[tracked])
@@ -88,7 +127,6 @@ func verifyRoles() {
         print("PASS widget selection order, cap, persistence, missing papers, reset, and private IDs")
         print("PASS widget details, four platforms, deduplication, scores, preview limits")
     }
-    #endif
     func feed(_ name:String, _ count:Int=0, _ status:SubmissionRefreshStatus = .idle,
               records:Int?=nil, unresolved:Int=0) -> PanelFeed {
         PanelFeed(id:name,name:name,total:count,records:records ?? count,timestamp:"",status:status,unresolved:unresolved)
@@ -123,6 +161,48 @@ func verifyRoles() {
     let legacy=try! JSONDecoder().decode(AccountVault.Accounts.self,from:Data("{}".utf8))
     precondition(legacy.empty && legacy.springer==nil)
     print("PASS Springer Nature isolated IDs, status, dates, assigned number, old vault and cache protection")
+    do {
+        let providers:[Portal]=[.openReview,.ieee,.springer,.taylor,.wiley]
+        precondition(Set(providers.map(\.storeID)).count == providers.count)
+        for portal in [Portal.taylor,.wiley] {
+            let link=portal.authorDashboard!
+            precondition(portal.permits(link) && !portal.passwordPage(link))
+            for url in ["https://openreview.net/login","https://services10.ieee.org/idp/SSO.saml2",
+                        "https://\(link.host!).example.invalid/dashboard","http://\(link.host!)/dashboard",
+                        "https://\(link.host!):8080/dashboard","https://name@\(link.host!)/dashboard"] {
+                precondition(!portal.permits(URL(string:url)!))
+            }
+        }
+        let tay=try! IEEEStore.publisherRows("""
+        [{"title":"T-A","publication":"One","number":"21","status":"With Editor"},
+         {"title":"T-B","publication":"Two","number":"21","status":"Rejected"}]
+        """,portal:.taylor,previous:[])
+        let w=try! IEEEStore.publisherRows("""
+        [{"title":"W-A","publication":"One","number":"21","status":"Article Accepted"},
+         {"title":"W-B","publication":"Two","number":"pending:W-B","status":"Under Review"}]
+        """,portal:.wiley,previous:[])
+        let all=tay+w
+        precondition(Set(all.map(\.attemptID)).count==4)
+        let idx=SubmissionIndex(venues:[],ieee:all,elsevier:[])
+        precondition(idx.totals.total==3 && idx.journalTotals("Wiley").accepted==1 && idx.journalTotals("Taylor & Francis").pending==1 && idx.ieeeTotals.total==0)
+        let widgets=WidgetPapers(idx,venues:[],journals:all,trackers:[])
+        precondition(widgets.all.count==3 && widgets.all.first(where:{$0.source=="Wiley"})?.sourceCount==2)
+        let numbered=try! IEEEStore.publisherRows("""
+        [{"title":"W-B","publication":"Two","number":"W-19","status":"Manuscript Withdrawn"}]
+        """,portal:.wiley,previous:w)
+        precondition(numbered.count==2 && numbered.first?.attemptID==w.last?.attemptID &&
+                     numbered.first?.category == .withdrawn && numbered.last?.retained==true)
+        let sparse=try! IEEEStore.publisherRows("""
+        [{"title":"W-B","publication":"Two","number":"pending:W-B","status":"Under Review"}]
+        """,portal:.wiley,previous:numbered)
+        precondition(sparse.count==2 && sparse.first?.number=="W-19")
+        precondition((try? IEEEStore.publisherRows("[]",portal:.wiley,previous:w))==nil)
+        let before=tay.map { SubmissionChange(number:$0.number,status:$0.status,attemptID:$0.attemptID) }
+        let after=[before[0],SubmissionChange(number:"21",status:"Accepted",attemptID:tay[1].attemptID)]
+        precondition(SubmissionChange.differences(before,after)==["21 · Rejected → Accepted"])
+        print("PASS Taylor & Francis / Wiley isolation, counts, widget, notifications, pending IDs and retention")
+    }
+    #endif
     func paper(_ id: String, _ title: String, _ status: PaperStatus, _ roles: [AuthorRole]) -> Paper {
         Paper(number: id, title: title, status: status, reviews: nil, averageRating: nil, authorRoles: roles, submittedAt: 1)
     }

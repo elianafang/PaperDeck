@@ -3,20 +3,49 @@ import WebKit
 
 enum Portal: String, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
-    var storeID: UUID { UUID(uuidString: self == .springer ? "E96AD23A-60D5-4E53-AB52-34F7EB934193" : self == .ieee ? "64C27807-E586-4631-BEE9-76238160D8B5" : "9B99F252-E02B-4DFB-BF7C-37D1538E35D9")! }
+    case taylor = "Taylor & Francis", wiley = "Wiley"
+
+    var sessionOnly: Bool { self == .taylor || self == .wiley }
+    var key: String {
+        switch self {
+        case .openReview: return "openReview"
+        case .ieee: return "ieee"
+        case .springer: return "springer"
+        case .taylor: return "taylor"
+        case .wiley: return "wiley"
+        }
+    }
+    var authorDashboard: URL? {
+        switch self {
+        case .taylor: return URL(string:"https://rp.tandfonline.com/dashboard/")
+        case .wiley: return URL(string:"https://authors.wiley.com/dashboard")
+        default: return nil
+        }
+    }
+    var storeID: UUID {
+        switch self {
+        case .openReview: return UUID(uuidString:"9B99F252-E02B-4DFB-BF7C-37D1538E35D9")!
+        case .ieee: return UUID(uuidString:"64C27807-E586-4631-BEE9-76238160D8B5")!
+        case .springer: return UUID(uuidString:"E96AD23A-60D5-4E53-AB52-34F7EB934193")!
+        case .taylor: return UUID(uuidString:"C090F27A-E344-42CF-B1AB-55B21F6E99B3")!
+        case .wiley: return UUID(uuidString:"4B391C85-38F7-4804-94A8-B80B24C8D789")!
+        }
+    }
     func permits(_ url:URL) -> Bool {
         guard url.scheme=="https", url.user == nil, url.password == nil, url.port == nil || url.port == 443,
               let host=url.host else { return false }
         if self == .springer {
             return ["link.springernature.com","my-profile.springernature.com","idp.springernature.com"].contains(host)
         }
+        if self == .taylor { return ["rp.tandfonline.com","accounts.taylorfrancis.com"].contains(host) }
+        if self == .wiley { return ["authors.wiley.com","wiley.scienceconnect.io"].contains(host) }
         if self == .openReview { return host == "openreview.net" }
         return host == "ieee.org" || host.hasSuffix(".ieee.org") ||
             // Publishing Portal redirects through this SSO broker. passwordPage remains IEEE-only.
             ["usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
     }
     func passwordPage(_ url:URL) -> Bool {
-        guard permits(url) else { return false }
+        guard !sessionOnly, permits(url) else { return false }
         if self == .springer {
             return url.host == "idp.springernature.com" && ["/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"].contains(url.path)
         }
@@ -41,8 +70,8 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private let clock: () -> Date
     private var submissionInFlight = false
     let portal: Portal
-    private var enabledKey:String { portal == .springer ? "springerLocalAutoLogin" : portal == .ieee ? "ieeeLocalAutoLogin" : "openReviewLocalAutoLogin" }
-    private var pausedKey:String { portal == .springer ? "springerAutoLoginPaused" : portal == .ieee ? "ieeeAutoLoginPaused" : "openReviewAutoLoginPaused" }
+    private var enabledKey:String { portal.key + (portal.sessionOnly ? "DashboardConnected" : "LocalAutoLogin") }
+    private var pausedKey:String { portal.key + "AutoLoginPaused" }
     init(_ portal: Portal, defaults: UserDefaults = .standard, clock: @escaping () -> Date = Date.init) {
         self.portal = portal
         self.defaults = defaults
@@ -101,7 +130,12 @@ final class PortalLogin: NSObject, WKUIDelegate {
         loginPageSince = nil
     }
 
+    func setDashboardConnected(_ value:Bool) {
+        guard portal.sessionOnly else { return }
+        defaults.set(value,forKey:enabledKey)
+    }
     func signedIn() {
+        setDashboardConnected(true)
         needsLoginRepair = false
         defaults.set(attempted ? "automatic" : "session", forKey:portal.rawValue+".lastSignIn")
         submissionInFlight = false
@@ -239,7 +273,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
               !defaults.bool(forKey: pausedKey+".confirmed") else { return }
         enable()
     }
-    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && hasLogin }
+    var canSignIn: Bool { !portal.sessionOnly && enabled && !paused && !limited && !savingPreferences && hasLogin }
     private func clearPause() {
         defaults.removeObject(forKey:pausedKey)
         defaults.removeObject(forKey:pausedKey+".confirmed")
@@ -256,6 +290,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     }
     func disable() { needsLoginRepair=false; defaults.set(false,forKey:enabledKey) }
     func apply(_ record: AccountSecret?, automatic: Bool) {
+        guard !portal.sessionOnly else {return}
         sessionAccount=record
         if automatic && record != nil {
             enable()
@@ -264,9 +299,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if record == nil { clearPause() }
         }
     }
-    func restoreSession(_ record: AccountSecret?) { sessionAccount=record }
+    func restoreSession(_ record: AccountSecret?) { if !portal.sessionOnly { sessionAccount=record } }
     func credential() throws -> AccountSecret {
-        guard enabled, !paused, !limited, let sessionAccount else {
+        guard !portal.sessionOnly, enabled, !paused, !limited, let sessionAccount else {
             throw SubmissionReadError("请点 ↗ 在官网手动登录后刷新")
         }
         return sessionAccount
@@ -355,7 +390,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     return 'submitted';
     """#
     func advance(_ web:WKWebView) async throws {
-        guard let url=web.url,portal.permits(url) else { return }
+        guard !portal.sessionOnly, let url=web.url,portal.permits(url) else { return }
         try checkLimit()
         let now=ProcessInfo.processInfo.systemUptime
         if loginPageSince == nil { loginPageSince=now }

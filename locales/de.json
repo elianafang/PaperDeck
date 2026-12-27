@@ -27,7 +27,9 @@
     "trackedAuthor": "Wie ändere ich den Autorennamen?",
     "feedback": "Wie sende ich Feedback?",
     "springer": "Wie verfolge ich Beiträge bei Springer Nature?",
-    "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?"
+    "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?",
+    "elsevierLookup": "Wie füge ich einen Elsevier-Artikel ohne UUID hinzu?",
+    "publisherDashboard": "Wie verbinde ich Taylor & Francis oder Wiley?"
   },
   "faqA": {
     "submissionAlerts": "Aktiviere die Mitteilungen in den Einstellungen von PaperDeck und erlaube sie in macOS. Nach erfolgreicher Aktualisierung meldet PaperDeck Änderungen am Status oder an den Bewertungen vorhandener Beiträge. Beim ersten Import gibt es keine Meldung. Titel bleiben verborgen.",
@@ -41,11 +43,13 @@
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Auf dem Mac liest PaperDeck „My Manuscripts“ im IEEE Publishing Portal. Bei fehlenden Einträgen kennzeichnet das Widget in der Mitteilungszentrale den letzten bekannten Stand. Windows und Android nutzen weiterhin Research Exchange und setzen die drei Filter nach Möglichkeit auf „All“.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
-    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Für Elsevier ist pro Artikel ein Tracking-Link erforderlich. Geräte synchronisieren sich nicht.",
+    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Geräte synchronisieren sich nicht.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben.",
     "springer": "In der Demo genügt ein Klick auf ▦. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",
-    "hourly": "Nein. Auf dem Mac werden die Daten stündlich und bei Bedarf nach dem Aufwachen oder Entsperren abgerufen. Softwareupdates lassen sich separat einstellen. Weitere Bestätigungen erfolgen auf der offiziellen Website."
+    "hourly": "Nein. Auf dem Mac werden die Daten stündlich und bei Bedarf nach dem Aufwachen oder Entsperren abgerufen. Softwareupdates lassen sich separat einstellen. Weitere Bestätigungen erfolgen auf der offiziellen Website.",
+    "elsevierLookup": "Suchen Sie bei Elsevier China mit der ursprünglichen Manuskriptnummer und dem Namen des korrespondierenden Autors oder importieren Sie die Liste aus dem Editorial Manager der Zeitschrift. Prüfen Sie diese Einträge manuell. Für automatische Aktualisierungen ist ein gespeicherter Tracking-Code von Author Hub erforderlich.",
+    "publisherDashboard": "Melden Sie sich im offiziellen Autorenportal an und importieren Sie die sichtbaren Einreichungen. Diese Testfunktion nutzt die aktive Sitzung. Nach Ablauf ist eine erneute Anmeldung nötig."
   },
   "actions": {
     "demo": "Interaktive Vorschau",

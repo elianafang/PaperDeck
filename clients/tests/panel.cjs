@@ -19,7 +19,7 @@ async function test(browser,dir,width){
   const platform=await page.locator('html').getAttribute('data-platform');
   const report=await page.evaluate(()=>{
     const bar=document.querySelector('.auto-card,.sync-status');
-    const names=platform==='ios'?['OpenReview','IEEE','Elsevier']:['OpenReview','IEEE','Elsevier','Springer Nature'];
+    const names=platform==='ios'?['OpenReview','IEEE','Elsevier']:['OpenReview','IEEE','Elsevier','Springer Nature','Taylor & Francis','Wiley'];
     const sync=(name,ok)=>platform==='ios'?window.updateSource(name,ok?'已刷新':'请在官网完成验证',ok,Date.now()):
        window.portableEvent({kind:'result',name,reason:ok?'ok':'unavailable',data:'{"rows":[]}'});
     const papers=names.map((source,i)=>({id:'test-'+i,source,venue:'Demo',title:'Demo '+i,status:'pending'}));

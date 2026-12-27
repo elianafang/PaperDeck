@@ -541,7 +541,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         waiting=nil
         read.title="读取投稿"
         read.isEnabled=false
-        back.title="重新加载"
+        let china=entry?.host==ElsevierLinks.china
+        back.title=china ? "按稿号查询" : "重新加载"
         domain.text=message
     }
     // Keep the same WKWebView and navigation delegate so that the portal retains
@@ -576,13 +577,21 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         case "/openreview": start(true,only:.openReview);return
         case "/ieee": start(true,only:.ieee);return
         default:
-            guard command.path.hasPrefix("/elsevier/"), let id = UUID(uuidString: command.lastPathComponent) else {return}
+            guard command.query==nil,command.fragment==nil else {return}
+            if command.path=="/elsevier-cn" {openOfficial(ElsevierLinks.query,in:WKWebView());return}
+            let key=command.lastPathComponent
+            if command.path=="/elsevier-cn/"+key,let url=ElsevierLinks.chinaURL(key) {openOfficial(url,in:WKWebView());return}
+            if command.path=="/elsevier-em/"+key,let url=ElsevierLinks.journalURL(key) {openOfficial(url,in:WKWebView());return}
+            guard command.path=="/elsevier/"+key,let id=UUID(uuidString:key) else {return}
             openTracker(id,in:WKWebView())
         }
     }
     func openTracker(_ id:UUID,in site:WKWebView) {
+        openOfficial(ElsevierLinks.hubURL(id),in:site)
+    }
+    private func openOfficial(_ url:URL,in site:WKWebView) {
         guard portal==nil,running==nil,!preparing else {return}
-        entry=URL(string:"https://track.authorhub.elsevier.com/?uuid="+id.uuidString.lowercased())
+        entry=url
         home.isHidden = true
         CookieChoice.configure(site,assets:resources)
         site.navigationDelegate = self
@@ -599,10 +608,11 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         job=nil
         autoReadStarted=false
         domain.text=entry.host
-        back.title="重新加载"
+        let china=entry.host==ElsevierLinks.china
+        back.title=china ? "按稿号查询" : "重新加载"
         read.title="读取投稿"
         read.isEnabled=false
-        portal.load(URLRequest(url:entry,timeoutInterval:25))
+        portal.load(URLRequest(url:china && portal.url != nil ? ElsevierLinks.query : entry,timeoutInterval:25))
     }
     @objc private func dismissSite() {
         if let run=visibleRun {
@@ -641,7 +651,9 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let sso = entry?.host?.hasPrefix("ieee.") == true && ["ieee.org","researchexchange.com","scienceconnect.io"].contains {
             host == $0 || host.hasSuffix("." + $0)
         }
-        guard !frame.isMainFrame || host == entry?.host || sso else {decisionHandler(.cancel);return}
+        let managerSSO=entry?.host==ElsevierLinks.manager && ["id.elsevier.com","auth.elsevier.com"].contains(host)
+        if frame.isMainFrame && entry?.host==ElsevierLinks.china && !url.path.hasPrefix("/st-wechat/") {decisionHandler(.cancel);return}
+        guard !frame.isMainFrame || host == entry?.host || sso || managerSSO else {decisionHandler(.cancel);return}
         if frame.isMainFrame {
             waiting = nil
             domain.text = host
@@ -665,6 +677,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
         guard webView === portal, webView.url?.host == entry?.host else { return }
         read.isEnabled = true
+        if [ElsevierLinks.china,ElsevierLinks.manager].contains(entry?.host ?? "") {return}
         guard !autoReadStarted, job == nil,
               let script = try? String(contentsOf: resources.appendingPathComponent("ready.js"), encoding: .utf8) else {return}
         let token = UUID()
@@ -739,7 +752,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                   let rows = result["rows"] as? [[String:Any]],
                   let host = site.url?.host, host == self.entry?.host,
                   let provider = ["openreview.net":"OpenReview", "ieee.submission.researchexchange.com":"IEEE",
-                                  "track.authorhub.elsevier.com":"Elsevier"][host],
+                                  ElsevierLinks.hub:"Elsevier",ElsevierLinks.china:"Elsevier",ElsevierLinks.manager:"Elsevier"][host],
                   rows.allSatisfy({ ($0["source"] as? String) == provider }) else {
                 self.fail("无法识别投稿列表，已保留本机记录。")
                 return

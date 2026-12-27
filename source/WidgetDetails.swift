@@ -54,7 +54,7 @@ struct WidgetPapers {
                           conference: false, rating: nil, assessment: nil,
                           source: paper.source, submitted: stamp(paper.submittedAt),
                           roles: index.resolved(paper.attemptID,paper.authorRoles).map(\.rawValue),
-                          sourceCount: paper.springer == true ? index.springerTotals.total : index.ieeeTotals.total,
+                          sourceCount: index.journalTotals(paper.source).total,
                           retained: paper.retained)
             papers.append((Item(id: paper.attemptID, row: row), paper.submittedAt ?? 0))
         }
@@ -94,7 +94,7 @@ struct WidgetPapers {
             row.status = String(row.status.prefix(60))
             return row
         }
-        return .init(rows: rows, manual: selection.ids.isEmpty ? nil : true)
+        return .init(rows: rows, manual: selection.ids.isEmpty ? nil : true, listCount: items.count)
     }
 }
 
