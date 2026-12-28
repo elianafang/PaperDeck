@@ -59,7 +59,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){expan
 const dialog=$('#cinema'),film=$('video');
 const suffix=lang==='zh'?'':'-en';
 film.lang=lang==='zh'?'zh-CN':'en';
-const filmRevision=suffix?'e06b77a4b0f8' : '54455343c70b';
+const filmRevision=suffix?'a7150938f3bf' : '01b13329ec95';
 film.poster='/poster/cover'+suffix+'.jpg?v='+filmRevision;
 film.src='https://paperdeck.pilab.work/poster/paperdeck'+suffix+'.mp4?v='+filmRevision;
 $('#fallback').href=film.src;
