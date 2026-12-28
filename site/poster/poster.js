@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const words={
- zh:['访问官网','分享','开源论文投稿看板','投稿进展，','一眼看清。','一键刷新会议和期刊的投稿进展，\n按作者身份筛选，查看评审分数。','观看视频','安装引导','打开视频','下载','打开网页版','选择平台','关闭','链接已复制'],
+ zh:['访问官网','分享','开源论文投稿看板','投稿进展，','一眼看清。','一键刷新会议和期刊的投稿进展，\n按作者身份筛选，查看评审分数。','观看宣传片','安装引导','打开视频','下载','打开网页版','选择平台','关闭','链接已复制'],
  en:['Website','Share','Open-source submission tracker','Your papers.','One view.','Refresh conference and journal submissions in one click. Filter by author role and check review scores.','Watch video','Install guide','Open video','Download','Open web app','Choose platform','Close','Link copied'],
  ja:['公式サイト','共有','オープンソースの論文投稿管理','論文の進捗を','ひと目で。','学会と学術誌への投稿状況を一括更新。著者の役割で絞り込み、査読スコアを確認できます。','動画を見る','インストール','動画を開く','ダウンロード','Web アプリ','端末を選択','閉じる','コピーしました'],
  ko:['공식 사이트','공유','오픈 소스 논문 투고 관리','논문 투고 현황을','한눈에.','학회와 학술지 투고 현황을 한 번에 새로고침하고 저자 역할별로 심사 점수를 확인하세요.','영상 보기','설치 안내','영상 열기','다운로드','웹 앱 열기','플랫폼 선택','닫기','링크 복사 완료'],
@@ -59,8 +59,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){expan
 const dialog=$('#cinema'),film=$('video');
 const suffix=lang==='zh'?'':'-en';
 film.lang=lang==='zh'?'zh-CN':'en';
-film.poster='/poster/cover'+suffix+'.jpg';
-film.src='https://paperdeck.pilab.work/poster/paperdeck'+suffix+'.mp4';
+const filmRevision=suffix?'e06b77a4b0f8' : '54455343c70b';
+film.poster='/poster/cover'+suffix+'.jpg?v='+filmRevision;
+film.src='https://paperdeck.pilab.work/poster/paperdeck'+suffix+'.mp4?v='+filmRevision;
 $('#fallback').href=film.src;
 all('.watch').forEach(button=>button.onclick=()=>{
  dialog.showModal();

@@ -21,7 +21,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
    const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filmURL.pathname))).digest('hex');
    assert.equal(filmURL.search,'?v='+hash.slice(0,12));
    assert.equal(filmURL.pathname,'/poster/paperdeck'+suffix+'.mp4');
-   assert.equal(await p.locator('video').getAttribute('poster'),'/poster/cover'+suffix+'.jpg');
+   assert.equal(await p.locator('video').getAttribute('poster'),'/poster/cover'+suffix+'.jpg'+filmURL.search);
+   assert.equal(await p.locator('.watch time').getAttribute('datetime'),'PT1M10S');
+   assert.equal(await p.locator('.watch time').textContent(),'01:10');
+   assert.equal(await p.locator('video').getAttribute('lang'),suffix?'en':'zh-CN');
+   assert.deepEqual(await p.locator('.sources span').allTextContents(),['OpenReview','IEEE','Springer Nature','Elsevier','Taylor & Francis','Wiley']);
    assert.equal(await p.locator('#fallback').getAttribute('href'),filmURL.href);
    assert.equal(await p.locator('a[data-os]').count(),3);
    for(const k in files)assert.equal(await p.locator('a[data-os='+k+']').getAttribute('href'),pkg(k));
@@ -30,7 +34,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
      await p.locator('#art').click();
      await p.waitForFunction(()=>document.querySelector('video').currentTime>0.1,null,{timeout:10000});
      assert(await p.locator('#cinema').isVisible());
-     assert(Math.abs(await p.locator('video').evaluate(v=>v.duration)-38)<0.2);
+     assert(Math.abs(await p.locator('video').evaluate(v=>v.duration)-70)<0.2);
      await p.locator('#close').click();
      await p.waitForFunction(()=>document.querySelector('video').paused);
      played.add(suffix);

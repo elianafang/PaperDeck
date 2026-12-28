@@ -11,6 +11,8 @@
   <img src="https://img.shields.io/badge/Journal-IEEE-0969a8" alt="Journal IEEE" height="20">
   <img src="https://img.shields.io/badge/Journal-Elsevier-e46b21" alt="Journal Elsevier" height="20">
   <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
+  <img src="https://img.shields.io/badge/Beta-Taylor%20%26%20Francis-2a6f97" alt="Beta Taylor &amp; Francis" height="20">
+  <img src="https://img.shields.io/badge/Beta-Wiley-7654a7" alt="Beta Wiley" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=Release&amp;color=007ec6" alt="Release" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
@@ -25,10 +27,10 @@
 </p>
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-en.gif" width="1024" alt="PaperDeck on macOS: filter by author, reveal the desktop widget, expand review scores and refresh submissions.">
+  <a href="https://paperdeck.pilab.work/poster/?lang=en"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-en.gif" width="1024" alt="PaperDeck on macOS: filter by author, reveal the desktop widget, expand review scores and refresh submissions."></a>
 </p>
 
-<p align="center"><em>Try the demo without signing in. Select First author, then expand ACL ARR to compare scores.</em></p>
+<p align="center"><em>Click the preview to watch the video on multi-account sign-in, review scores and desktop alerts.</em></p>
 
 ## 📦 Download and install
 

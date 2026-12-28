@@ -11,6 +11,8 @@
   <img src="https://img.shields.io/badge/%E6%9C%9F%E5%88%8A-IEEE-0969a8" alt="期刊 IEEE" height="20">
   <img src="https://img.shields.io/badge/%E6%9C%9F%E5%88%8A-Elsevier-e46b21" alt="期刊 Elsevier" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Springer%20Nature-00867e" alt="试用 Springer Nature" height="20">
+  <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Taylor%20%26%20Francis-2a6f97" alt="试用 Taylor &amp; Francis" height="20">
+  <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Wiley-7654a7" alt="试用 Wiley" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&amp;color=007ec6" alt="最新版本" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
@@ -25,10 +27,10 @@
 </p>
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-zh.gif" width="1024" alt="PaperDeck 桌面演示：按作者身份筛选，点按桌面查看小组件，展开评分并一键刷新投稿。">
+  <a href="https://paperdeck.pilab.work/poster/?lang=zh"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-zh.gif" width="1024" alt="PaperDeck 桌面演示：按作者身份筛选，点按桌面查看小组件，展开评分并一键刷新投稿。"></a>
 </p>
 
-<p align="center"><em>在线体验无需登录。试试筛选「第一作者」，再展开 ACL ARR 查看评分。</em></p>
+<p align="center"><em>点击上方预览观看宣传片，了解多账号登录、评审分数和桌面提醒。</em></p>
 
 ## 📦 下载安装
 
