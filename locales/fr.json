@@ -12,7 +12,7 @@
     "openHelp": "« Ouvrir quand même » introuvable ?"
   },
   "faq": {
-    "whatsNew": "Quoi de neuf dans la révision 1.2.26 ?",
+    "whatsNew": "Quoi de neuf dans la version 1.2.26 ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
     "textScale": "Comment régler la taille du texte ?",
     "submissionAlerts": "Comment recevoir des notifications sur Mac ?",
@@ -35,7 +35,14 @@
     "publisherDashboard": "Comment connecter Taylor & Francis ou Wiley ?"
   },
   "faqA": {
-    "whatsNew": "Testez Microsoft CMT sur macOS, Windows et Android avec plusieurs comptes et une liste par conférence. Recherchez les mises à jour hors ligne dans les réglages. IEEE utilise Publishing Portal sans ouvrir de fenêtre. Ouvrez le site si une vérification est requise. Les totaux sont recalculés après suppression. Le widget Windows partage les données et réglages de la fenêtre principale.",
+    "whatsNew": [
+      "Microsoft CMT (en test) prend en charge plusieurs comptes. Suivez les articles et les évaluations par conférence.",
+      "Le nouveau widget de bureau Windows partage les comptes, les réglages et les soumissions avec la fenêtre principale. Sa taille et son opacité sont réglables.",
+      "Recherchez une version ou une fonctionnalité dans le journal des mises à jour, même hors ligne.",
+      "Le suivi IEEE se met à jour en arrière-plan via IEEE Publishing Portal pour limiter les fenêtres intempestives.",
+      "Correction des redirections lors de la connexion à Wiley et à Taylor & Francis avec ORCID.",
+      "Les soumissions en cours et passées sont comptées séparément. Les totaux sont mis à jour après chaque suppression."
+    ],
     "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
     "submissionAlerts": "Activez les notifications dans les préférences et autorisez-les dans macOS. Après le premier import, une actualisation réussie signale les nouvelles soumissions et les changements de statut, de note ou du nombre d’évaluations disponible. Les titres restent masqués.",

@@ -113,19 +113,20 @@
      const terms=search.value.toLowerCase().split(/\s+/).filter(Boolean);
      results.replaceChildren();
      for(const item of entries){
-       const text=['v'+item.version,item.title,item.date,...item.notes,...(item.original||[])].join(' ').toLowerCase();
+       const text=['v'+item.version,item.title,item.date,...item.notes].join(' ').toLowerCase();
        if(!terms.every(q=>/^v?\d+\.\d+\.\d+$/.test(q)?q.replace(/^v/,'')===item.version:text.includes(q)))continue;
        const section=E('section'),head=E('div','','release-meta');
        head.append(E('b','v'+item.version));
        if(item===log)head.append(E('span','当前版本'));
        head.append(E('time',item.date));section.append(head,E('h3',item.title));
-       function bullets(notes){
-          const ul=E('ul');
-          for(const note of notes)ul.append(E('li',note));
-          section.append(ul);
+       const ul=E('ul');
+       for(const note of item.notes){
+         const li=E('li'), comma=note.indexOf('，');
+         if(item.emphasizeLead && comma>0)li.append(E('strong',note.slice(0,comma)),note.slice(comma));
+         else li.textContent=note;
+         ul.append(li);
        }
-       bullets(item.notes);
-       if(item.original){section.append(E('b','初版更新'));bullets(item.original);}
+       section.append(ul);
        results.append(section);
      }
      const count=results.childElementCount;

@@ -12,7 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
-    "whatsNew": "Was ist neu in der überarbeiteten Version 1.2.26?",
+    "whatsNew": "Was ist neu in Version 1.2.26?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -35,7 +35,14 @@
     "publisherDashboard": "Wie verbinde ich Taylor & Francis oder Wiley?"
   },
   "faqA": {
-    "whatsNew": "Microsoft CMT ist auf macOS, Windows und Android mit mehreren Konten und einer Ansicht pro Konferenz verfügbar (Vorschau). In den Einstellungen lässt sich der Versionsverlauf offline durchsuchen. IEEE wird über das Publishing Portal ohne Pop-up aktualisiert. Zur Verifizierung bitte die Website öffnen. Nach dem Löschen werden die Zahlen aktualisiert. Das Windows-Widget und das Hauptfenster nutzen dieselben Daten und Einstellungen.",
+    "whatsNew": [
+      "Microsoft CMT (Vorschau) unterstützt mehrere Konten. Verfolgen Sie Beiträge und Begutachtungsstatus nach Konferenz.",
+      "Das neue Windows-Desktop-Widget teilt Konten, Einstellungen und Einreichungen mit dem Hauptfenster. Größe und Transparenz sind einstellbar.",
+      "Der Versionsverlauf lässt sich offline nach Versionsnummer oder Funktion durchsuchen.",
+      "IEEE-Daten werden über das IEEE Publishing Portal im Hintergrund aktualisiert. So erscheinen weniger Pop-ups.",
+      "Die Weiterleitung bei der ORCID-Anmeldung für Wiley und Taylor & Francis wurde korrigiert.",
+      "Laufende und frühere Einreichungen werden getrennt gezählt. Nach dem Entfernen eines Beitrags stimmen die Zahlen wieder."
+    ],
     "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
     "submissionAlerts": "Aktivieren Sie Mitteilungen in den Einstellungen und erlauben Sie sie in macOS. Nach dem ersten Import meldet eine erfolgreiche Aktualisierung neue Einreichungen sowie Änderungen an Status, Bewertungen und verfügbaren Gutachtenzahlen. Titel bleiben verborgen.",

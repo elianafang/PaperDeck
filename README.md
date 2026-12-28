@@ -40,15 +40,15 @@
 
 ## 📦 Download and install
 
-**1.2.26 revision 2** brings Microsoft CMT (preview), background IEEE refresh and a searchable offline changelog to macOS, Windows and Android. Removing a past submission updates history without changing active counts. The Windows desktop widget and main window share accounts, settings and papers.
+**1.2.26** adds Microsoft CMT (preview), a Windows desktop widget and a searchable offline changelog. It also improves background IEEE refresh, fixes ORCID redirects for Wiley and Taylor & Francis, and updates counts when you remove a paper.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 

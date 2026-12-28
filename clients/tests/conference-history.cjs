@@ -76,6 +76,12 @@ async function check(browser,dir,width){
  assert.ok(await page.locator('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  await q.fill('v1.2.1');assert.equal(await entries.count(),1);
  await q.fill('1.2.26 ORCID');assert.equal(await entries.count(),1);
+ assert.equal(await entries.locator('ul').count(),1);
+ assert.equal(await entries.locator('li').count(),6);
+ assert.equal(await entries.locator('li strong').count(),6);
+ assert.doesNotMatch(await entries.innerText(),/初版更新|修订版/);
+ assert.match(await entries.locator('li').last().innerText(),/修复稿件统计异常/);
+ await q.fill('1.2.26 CMT Windows ORCID IEEE 统计');assert.equal(await entries.count(),1);
  await q.fill('missing.zzzz');assert.equal(await entries.count(),0);
  await page.getByRole('button',{name:'‹ 返回设置'}).click();
  assert.equal(await page.locator('#settings [name=author]').inputValue(),'Local Draft');

@@ -205,7 +205,11 @@ button.data[aria-expanded=true]{color:var(--accent)}
 .faq-list summary{display:flex;gap:14px;align-items:center;justify-content:space-between;line-height:1.55;font-size:clamp(16px,1.36vw,19px);padding:23px 0;color:#ebebed}
 .faq-list summary:after{color:#a3a3a7;font-size:23px;line-height:1}
 .faq-list details[open] summary,.faq-list summary:hover,.faq-list summary:hover:after,.faq-list details[open] summary:after{color:var(--rose-light)}
-.faq-list details p{padding:0 40px 24px 0;font-size:15px;line-height:1.9}
+.faq-list .release-notes{margin:0;padding-left:1.35em;color:var(--muted);overflow-wrap:anywhere}
+.faq-list .release-notes li::before{content:none}
+.faq-list .release-notes li+li{margin-top:6px}
+.faq-list .release-notes li::marker{color:var(--rose-light)}
+.faq-list details p,.faq-list .release-notes{padding-block:0 24px;padding-right:40px;font-size:15px;line-height:1.9}
 .faq-list details[open] p{animation:walk-in .18s ease-out}
 .faq-list a{color:var(--rose-light);white-space:nowrap;display:inline-block}
 .nav-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
@@ -227,7 +231,7 @@ body:has(#questions:target) .faq-link,body:has(#install:target) nav a[href="#ins
  .faq-title p{display:inline-block;font-size:16px;margin-left:12px;vertical-align:3px}
  .faq-back{display:flex;width:fit-content}
  .faq-list summary{padding:20px 0}
- .faq-list details p{padding-right:12px;font-size:14px}
+ .faq-list details p,.faq-list .release-notes{padding-right:12px;font-size:14px}
  .tour-stage{border-right:0;border-bottom:1px solid var(--line)}
 }
 @media(max-width:480px){

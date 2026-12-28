@@ -40,15 +40,15 @@
 
 ## 📦 下载安装
 
-**1.2.26 修订版（r2）**　macOS、Windows 和 Android 均支持 Microsoft CMT（试用）、IEEE 后台刷新和可搜索的离线更新日志。删除历史稿件后，历史数量立即更新，在投数保持不变。Windows 桌面小组件与主窗口共用账号、设置和稿件。
+**1.2.26**　新增 Microsoft CMT（试用）、Windows 桌面小组件和可离线搜索的更新日志。优化 IEEE 后台刷新，修复通过 ORCID 登录 Wiley 和 Taylor & Francis 时的跳转问题，以及删除稿件后的统计异常。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 

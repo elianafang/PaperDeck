@@ -48,6 +48,9 @@ import AppKit
         precondition(log.matching("1.2.9").map(\.version) == ["1.2.9"])
         precondition(log.matching("windows  小组件").contains { $0.version == "1.2.26" })
         precondition(log.matching("1.2.26 orcid").map(\.version) == ["1.2.26"])
+        let merged = log.matching("1.2.26 CMT Windows ORCID IEEE 统计")
+        precondition(merged.count == 1 && merged[0].notes.count == 6)
+        precondition(!merged[0].title.contains("修订版") && merged[0].notes.last?.contains("统计") == true)
         precondition(log.matching("1.0.0 orcid").isEmpty)
         print("PASS offline release history, version ordering, exact versions and combined keyword search")
         let cvpr = "thecvf.com/CVPR/2027/Conference/Authors"

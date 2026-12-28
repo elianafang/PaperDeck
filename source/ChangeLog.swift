@@ -9,7 +9,7 @@ struct ChangeLog: Decodable {
         let date: String
         let title: String
         let notes: [String]
-        let original: [String]?
+        let emphasizeLead: Bool?
         var id: String { version }
     }
 
@@ -37,7 +37,7 @@ struct ChangeLog: Decodable {
         let keywords = terms.filter { !versions.contains($0) }
         return entries.filter { item in
             guard versions.allSatisfy({ $0 == item.version || $0.lowercased() == "v" + item.version }) else { return false }
-            let text = (["v" + item.version, item.date, item.title] + item.notes + (item.original ?? [])).joined(separator: " ")
+            let text = (["v" + item.version, item.date, item.title] + item.notes).joined(separator: " ")
             return keywords.allSatisfy { text.localizedStandardContains($0) }
         }
     }
@@ -172,22 +172,24 @@ struct ChangeLogView: View {
             }
             Text(item.title).font(.system(size: 16 * scale, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            bullets(item.notes)
-            if let original = item.original {
-                Text("初版更新").font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(.secondary)
-                bullets(original)
-            }
+            bullets(item)
         }
         .padding(.vertical, 18)
     }
 
-    private func bullets(_ notes: [String]) -> some View {
-        ForEach(notes.indices, id: \.self) { index in
+    private func bullets(_ item: ChangeLog.Entry) -> some View {
+        ForEach(item.notes.indices, id: \.self) { index in
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 Text("•").foregroundStyle(rose).accessibilityHidden(true)
-                Text(notes[index]).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                noteText(item.notes[index], emphasizeLead: item.emphasizeLead == true)
+                    .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
             .font(.system(size: 13 * scale))
         }
+    }
+
+    private func noteText(_ note: String, emphasizeLead: Bool) -> Text {
+        guard emphasizeLead, let comma = note.firstIndex(of: "，") else { return Text(note) }
+        return Text("\(Text(note[..<comma]).fontWeight(.semibold))\(note[comma...])")
     }
 }

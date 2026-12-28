@@ -12,7 +12,7 @@
     "openHelp": "「このまま開く」が見つからない場合"
   },
   "faq": {
-    "whatsNew": "1.2.26 改訂版の新機能は？",
+    "whatsNew": "1.2.26 の新機能は？",
     "multiAccount": "同じサービスに複数のアカウントを追加できますか？",
     "textScale": "文字サイズを変えるには？",
     "submissionAlerts": "Mac で投稿状況の通知を受け取るには？",
@@ -35,7 +35,14 @@
     "publisherDashboard": "Taylor & Francis や Wiley と連携するには？"
   },
   "faqA": {
-    "whatsNew": "macOS、Windows、Android で Microsoft CMT（試用版）を利用でき、複数アカウントの投稿を会議別に確認できます。設定で更新履歴をオフライン検索できます。IEEE は Publishing Portal から静かに更新されます。認証が必要な場合は公式サイトを開いてください。削除後の件数も更新されます。Windows ウィジェットはメイン画面とデータや設定を共有します。",
+    "whatsNew": [
+      "Microsoft CMT（試用版）に対応。複数のアカウントでログインし、会議ごとに投稿と査読状況を確認できます。",
+      "Windows にデスクトップウィジェットを追加。サイズや透明度を調整でき、アカウント、設定、投稿をメイン画面と共有します。",
+      "オフラインで更新履歴をバージョン番号や機能名で検索できます。",
+      "IEEE Publishing Portal 経由のバックグラウンド更新で、ポップアップを減らしました。",
+      "ORCID で Wiley または Taylor & Francis にログインした際のリダイレクトを修正しました。",
+      "進行中と過去の投稿を別々に集計し、削除時に件数を更新します。"
+    ],
     "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、Microsoft CMT、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
     "textScale": "Mac の環境設定、Windows と Android の設定で 80%～150% に調整できます。初期値は 100% です。",
     "submissionAlerts": "環境設定で通知を有効にし、macOS でも許可します。初回の取り込み以降、更新成功時に新しい投稿や状態・評価・取得できる査読件数の変化を通知します。タイトルは表示されません。",

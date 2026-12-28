@@ -96,7 +96,12 @@ def build(code):
     faq = []
     for key,question in vars(f).items():
         link = ' <a class="see-update" href="#install" data-go="1">'+html.escape(a.show)+'</a>' if key=='macOpen' else ''
-        faq.append('<details><summary>'+html.escape(question)+'</summary><p>'+html.escape(data['faqA'][key])+link+'</p></details>')
+        answer = data['faqA'][key]
+        if isinstance(answer, list):
+            body = '<ul class="release-notes">' + ''.join('<li>'+html.escape(line)+'</li>' for line in answer) + '</ul>'
+        else:
+            body = '<p>'+html.escape(answer)+link+'</p>'
+        faq.append('<details><summary>'+html.escape(question)+'</summary>'+body+'</details>')
     page = re.sub(r'(<div class="faq-list">).*?</div>',lambda z:z[1]+'\n'+'\n'.join(faq)+'\n</div>',page,flags=re.S)
     brief = html.escape(d.macA.unzip+' '+d.macA.gate)
     page = re.sub('<p id="tour-brief">.*?</p>', '<p id="tour-brief">'+brief+'</p>',page)

@@ -12,7 +12,7 @@
     "openHelp": "‘그래도 열기’가 안 보이나요?"
   },
   "faq": {
-    "whatsNew": "1.2.26 수정판에서 무엇이 달라졌나요?",
+    "whatsNew": "1.2.26에서 무엇이 달라졌나요?",
     "multiAccount": "계정을 여러 개 추가할 수 있나요?",
     "textScale": "글자 크기를 바꾸려면 어떻게 하나요?",
     "submissionAlerts": "Mac에서 투고 상태 알림을 받으려면 어떻게 하나요?",
@@ -35,7 +35,14 @@
     "publisherDashboard": "Taylor & Francis 또는 Wiley를 연결하려면 어떻게 하나요?"
   },
   "faqA": {
-    "whatsNew": "macOS, Windows, Android에서 Microsoft CMT를 시범 지원합니다. 여러 계정의 논문을 학회별로 확인하고 설정에서 업데이트 기록을 오프라인으로 검색할 수 있습니다. IEEE는 Publishing Portal에서 조용히 새로 고칩니다. 인증이 필요하면 공식 사이트를 여세요. 삭제 후 건수도 갱신됩니다. Windows 위젯은 기본 창과 데이터 및 설정을 공유합니다.",
+    "whatsNew": [
+      "Microsoft CMT(체험판)에서 여러 계정으로 로그인하고 학회별로 투고 논문과 심사 상황을 확인할 수 있습니다.",
+      "Windows 데스크톱 위젯의 크기와 투명도를 조절할 수 있습니다. 계정, 설정, 투고 기록은 기본 창과 공유합니다.",
+      "오프라인에서도 버전 번호나 기능명으로 업데이트 내역을 검색할 수 있습니다.",
+      "IEEE Publishing Portal을 통해 백그라운드에서 새로 고쳐 팝업 표시를 줄였습니다.",
+      "ORCID로 Wiley 및 Taylor & Francis에 로그인할 때 발생하는 리디렉션 문제를 해결했습니다.",
+      "진행 중인 투고와 과거 투고를 따로 집계하고 삭제 후 건수를 갱신합니다."
+    ],
     "multiAccount": "Mac의 환경설정에서 플랫폼 옆의 계정 메뉴를 열거나 Windows 및 Android의 설정에서 플랫폼을 선택하세요. OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis, Wiley의 투고를 모아 보거나 계정별로 볼 수 있습니다.",
     "textScale": "Mac의 환경설정 또는 Windows와 Android의 설정에서 80%~150%로 조절할 수 있습니다. 기본값은 100%입니다.",
     "submissionAlerts": "환경설정에서 알림을 켜고 macOS에서 허용하세요. 최초 가져오기 이후 새로고침이 성공하면 신규 투고와 상태, 점수, 제공되는 심사 건수의 변화를 알려 줍니다. 제목은 표시하지 않습니다.",
