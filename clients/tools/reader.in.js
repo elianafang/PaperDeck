@@ -2,6 +2,7 @@
   const fail = error => JSON.stringify({limited:/rate-limited/.test(error),retry:String(error).split('rate-limited:')[1]||'',error:/rate-limited/.test(error)?'平台暂时限流，请稍后再试。':error});
   const pack = rows => JSON.stringify({rows});
   try {
+    /*NativePortals*/
     if(location.origin==='https://ieee.submission.researchexchange.com' && location.pathname.startsWith('/submission/dashboard')){
       const result=/*IEEE*/;
       if(result==='rate-limited')return fail(result);

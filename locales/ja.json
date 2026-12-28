@@ -12,7 +12,7 @@
     "openHelp": "「このまま開く」が見つからない場合"
   },
   "faq": {
-    "whatsNew": "1.2.26 の新機能は？",
+    "whatsNew": "1.2.26 改訂版の新機能は？",
     "multiAccount": "同じサービスに複数のアカウントを追加できますか？",
     "textScale": "文字サイズを変えるには？",
     "submissionAlerts": "Mac で投稿状況の通知を受け取るには？",
@@ -35,8 +35,8 @@
     "publisherDashboard": "Taylor & Francis や Wiley と連携するには？"
   },
   "faqA": {
-    "whatsNew": "Windows の新しいデスクトップウィジェットは通常のウィンドウとアカウント、設定、論文を共有します。Mac では Microsoft CMT（試験提供）、IEEE のバックグラウンド更新、更新内容の表示に対応し、削除後の履歴件数を修正しました。Wiley と Taylor & Francis の ORCID ログイン時の画面遷移を改善しました。認証は公式サイトで行ってください。",
-    "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
+    "whatsNew": "macOS、Windows、Android で Microsoft CMT（試用版）を利用でき、複数アカウントの投稿を会議別に確認できます。設定で更新履歴をオフライン検索できます。IEEE は Publishing Portal から静かに更新されます。認証が必要な場合は公式サイトを開いてください。削除後の件数も更新されます。Windows ウィジェットはメイン画面とデータや設定を共有します。",
+    "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、Microsoft CMT、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
     "textScale": "Mac の環境設定、Windows と Android の設定で 80%～150% に調整できます。初期値は 100% です。",
     "submissionAlerts": "環境設定で通知を有効にし、macOS でも許可します。初回の取り込み以降、更新成功時に新しい投稿や状態・評価・取得できる査読件数の変化を通知します。タイトルは表示されません。",
     "notificationWidget": "日付と時刻をクリックし、「ウィジェットを編集」からPaperDeckの投稿明細を追加します。論文を選択して並べ替え、保存します。中サイズは先頭2件、大サイズは最大5件です。タイトルを隠す場合は概要を選んでください。",
@@ -47,7 +47,7 @@
     "macLogin": "環境設定で著者名とアカウントを入力します。初回はキーチェーンでの自動ログインがオンです。各サービスの起動時更新を有効にして保存します。更新後に「自動ログインを復元」が表示されたら、選択して PaperDeck のアプリパスワードを一度入力し、「復元して更新」を押します。追加の認証は公式サイトで行ってください。",
     "privacy": "設定でアカウント名はそのまま確認できます。目のアイコンでパスワードを表示する時や、伏せ字をクリックして変更する時は、4文字以上のアプリパスワードが必要です。アカウント設定で変更できます。",
     "limit": "保存済みの論文は引き続き表示されます。表示された時刻になったら更新してください。",
-    "ieee": "Mac 版は IEEE Publishing Portal の My Manuscripts を読み取ります。一時的に表示されない投稿には、通知センターで前回の記録であることを示します。Windows 版と Android 版は引き続き Research Exchange で 3 つのフィルターを All に設定します。",
+    "ieee": "3 つの OS すべてで、IEEE Publishing Portal の My Manuscripts に表示される投稿を共著論文も含めて読み取ります。一時的に表示されない論文も端末に残ります。",
     "update": "Mac では起動時と12時間ごとに更新を確認します。更新ボタンを右クリックして自動インストールを無効にできます。",
     "compare": "Mac と Windows はデスクトップウィジェットに対応しています。Windows は「···」またはトレイメニューから通常のウィンドウに戻せます。Android はアプリの使用中と再開時に更新します。データは端末ごとに保存されます。",
     "trackedAuthor": "Mac では環境設定、その他の端末では右上の ⋯ を開きます。 論文に記載した名前を入力します。複数の表記はコンマで区切ります。",

@@ -1,6 +1,6 @@
 """Package native-only automation. Reuse the exact credential guards from the Mac client."""
 from pathlib import Path
-import os,re
+import os,re,json
 
 def phone_assets(root,ui,target):
     # Include the same compact header and font controls in both mobile WebViews.
@@ -22,8 +22,10 @@ def add(root,ui,out,system):
     js=app.read_text().replace("window.receivePapers=(payload,profile)=>", """window.applySyncedRows=(rows,profile)=>save(Deck.merge(records,rows,true,new Map(),profile));
 window.receivePapers=(payload,profile)=>""").replace("notice('已读取 '","window.manualSaved?.(profile||data.rows[0]?.source,data.rows.length);notice('已读取 '")
     app.write_text(js)
+    log=json.loads((root.parent/'source/release-notes.json').read_text())
+    assert log['version']==version
     for filename in ('automation.js','automation.css'):
-        (ui/filename).write_text((auto/filename).read_text().replace('__VERSION__',version))
+        (ui/filename).write_text((auto/filename).read_text().replace('__VERSION__',version).replace('/*RELEASE_LOG*/null',json.dumps(log,ensure_ascii=False)))
     for ext in ('js','css'):
         file=ui/('automation.'+ext)
         file.write_text(file.read_text()+'\n'+(root/system/('layout.'+ext)).read_text())

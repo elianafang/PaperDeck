@@ -101,7 +101,7 @@ async function verify(browser,dir) {
  const syncs=()=>page.evaluate(()=>window.sent.filter(x=>x.cmd==='sync').map(x=>x.name));
  assert.deepEqual(await syncs(),[]);
  await page.evaluate(()=>document.getElementById('begin').click());
- assert.equal(await page.locator('#view .source').count(),6);
+ assert.equal(await page.locator('#view .source').count(),7);
  assert.ok(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await page.locator('#close').click();
  await page.waitForFunction(()=>document.querySelector('#connections #sources'));

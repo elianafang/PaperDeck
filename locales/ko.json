@@ -12,7 +12,7 @@
     "openHelp": "‘그래도 열기’가 안 보이나요?"
   },
   "faq": {
-    "whatsNew": "1.2.26에서 무엇이 바뀌었나요?",
+    "whatsNew": "1.2.26 수정판에서 무엇이 달라졌나요?",
     "multiAccount": "계정을 여러 개 추가할 수 있나요?",
     "textScale": "글자 크기를 바꾸려면 어떻게 하나요?",
     "submissionAlerts": "Mac에서 투고 상태 알림을 받으려면 어떻게 하나요?",
@@ -35,8 +35,8 @@
     "publisherDashboard": "Taylor & Francis 또는 Wiley를 연결하려면 어떻게 하나요?"
   },
   "faqA": {
-    "whatsNew": "Windows 데스크톱 위젯은 일반 창과 계정, 설정, 논문을 공유합니다. Mac에 Microsoft CMT 추적(시험 제공), IEEE 백그라운드 새로고침, 업데이트 내역 표시를 추가하고 삭제 후 기록 수를 바로잡았습니다. Wiley 및 Taylor & Francis의 ORCID 로그인 연결을 개선했습니다. 인증은 공식 사이트에서 완료하세요.",
-    "multiAccount": "Mac의 환경설정에서 플랫폼 옆의 계정 메뉴를 열거나 Windows 및 Android의 설정에서 플랫폼을 선택하세요. OpenReview, IEEE, Springer Nature, Taylor & Francis, Wiley의 투고를 모아 보거나 계정별로 볼 수 있습니다.",
+    "whatsNew": "macOS, Windows, Android에서 Microsoft CMT를 시범 지원합니다. 여러 계정의 논문을 학회별로 확인하고 설정에서 업데이트 기록을 오프라인으로 검색할 수 있습니다. IEEE는 Publishing Portal에서 조용히 새로 고칩니다. 인증이 필요하면 공식 사이트를 여세요. 삭제 후 건수도 갱신됩니다. Windows 위젯은 기본 창과 데이터 및 설정을 공유합니다.",
+    "multiAccount": "Mac의 환경설정에서 플랫폼 옆의 계정 메뉴를 열거나 Windows 및 Android의 설정에서 플랫폼을 선택하세요. OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis, Wiley의 투고를 모아 보거나 계정별로 볼 수 있습니다.",
     "textScale": "Mac의 환경설정 또는 Windows와 Android의 설정에서 80%~150%로 조절할 수 있습니다. 기본값은 100%입니다.",
     "submissionAlerts": "환경설정에서 알림을 켜고 macOS에서 허용하세요. 최초 가져오기 이후 새로고침이 성공하면 신규 투고와 상태, 점수, 제공되는 심사 건수의 변화를 알려 줍니다. 제목은 표시하지 않습니다.",
     "notificationWidget": "날짜와 시간을 클릭하고 위젯 편집에서 PaperDeck의 투고 상세 위젯을 추가하세요. 논문 선택을 누르고 순서를 조정해 저장하세요. 중간 크기는 처음 2편, 큰 크기는 최대 5편을 표시합니다. 제목을 숨기려면 요약 위젯을 사용하세요.",
@@ -47,7 +47,7 @@
     "macLogin": "환경설정에서 저자 이름과 계정을 입력하세요. 신규 사용자는 키체인 자동 로그인이 기본으로 켜집니다. 플랫폼별로 시작 시 새로고침을 켜고 저장하세요. 업데이트 후 ‘자동 로그인 복구’가 표시되면 선택하고 PaperDeck 앱 비밀번호를 한 번 입력한 뒤 ‘복구 및 새로고침’을 누르세요. 추가 인증은 공식 사이트에서 완료하세요.",
     "privacy": "설정에서 계정 이름은 바로 볼 수 있습니다. 눈 아이콘을 눌러 비밀번호를 보거나 별표를 눌러 수정하려면 4자 이상의 앱 비밀번호가 필요합니다. 앱 비밀번호는 계정 설정에서 변경할 수 있습니다.",
     "limit": "기존 논문은 계속 표시됩니다. 표시된 시간 이후에 새로 고침하세요.",
-    "ieee": "Mac은 IEEE Publishing Portal의 My Manuscripts에 표시되는 논문을 읽습니다. 일시적으로 누락된 논문은 알림 센터에 이전 기록으로 표시됩니다. Windows와 Android는 Research Exchange에서 세 필터를 모두 All로 설정합니다.",
+    "ieee": "세 플랫폼 모두 IEEE Publishing Portal의 My Manuscripts에 표시되는 논문을 공저 논문까지 포함해 읽습니다. 일시적으로 보이지 않는 논문도 기기에 보관합니다.",
     "update": "Mac은 시작할 때와 12시간마다 업데이트를 확인합니다. 업데이트 버튼을 우클릭하면 자동 설치를 끌 수 있습니다.",
     "compare": "Mac과 Windows에서 데스크톱 위젯을 제공합니다. Windows는 ··· 또는 트레이 메뉴에서 일반 창으로 전환할 수 있습니다. Android는 앱 사용 중과 다시 열 때 새로고침합니다. 데이터는 기기별로 저장됩니다.",
     "trackedAuthor": "Mac에서는 환경설정을, 다른 기기에서는 ⋯ 메뉴를 여세요. 논문에 기재한 이름을 입력하세요. 표기가 여러 개면 쉼표로 구분하세요.",

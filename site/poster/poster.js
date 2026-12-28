@@ -32,7 +32,7 @@ $('#art').ariaLabel=t.watch;
 $('#choose').ariaLabel=t.platform;
 $('#close').ariaLabel=t.close;
 const menu=$('#platforms'),toggle=$('#choose'),link=$('#get');
-const urls={windows:packages.windows.url,mac:'/releases/PaperDeck-'+release.version+'-mac.zip',android:packages.android.url};
+const urls={windows:packages.windows.url,mac:'/releases/PaperDeck-'+(release.artifact||release.version)+'-mac.zip',android:packages.android.url};
 for(const key in urls)urls[key]=new URL(urls[key],'https://paperdeck.pilab.work/').href;
 const detected=detectPlatform(navigator);
 const os=urls[detected]?detected:'';

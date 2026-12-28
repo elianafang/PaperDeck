@@ -12,7 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
-    "whatsNew": "Was ist neu in 1.2.26?",
+    "whatsNew": "Was ist neu in der überarbeiteten Version 1.2.26?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -35,8 +35,8 @@
     "publisherDashboard": "Wie verbinde ich Taylor & Francis oder Wiley?"
   },
   "faqA": {
-    "whatsNew": "Das neue Windows-Widget nutzt dieselben Konten, Einstellungen und Beiträge wie das normale Fenster. Auf dem Mac gibt es Microsoft CMT (Vorschau), stille IEEE-Aktualisierungen, korrigierte Archivzahlen nach dem Löschen und Versionshinweise bei der Updatesuche. Die ORCID-Weiterleitung bei Wiley und Taylor & Francis wurde verbessert. Bestätigen Sie den Zugriff auf der offiziellen Website.",
-    "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
+    "whatsNew": "Microsoft CMT ist auf macOS, Windows und Android mit mehreren Konten und einer Ansicht pro Konferenz verfügbar (Vorschau). In den Einstellungen lässt sich der Versionsverlauf offline durchsuchen. IEEE wird über das Publishing Portal ohne Pop-up aktualisiert. Zur Verifizierung bitte die Website öffnen. Nach dem Löschen werden die Zahlen aktualisiert. Das Windows-Widget und das Hauptfenster nutzen dieselben Daten und Einstellungen.",
+    "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
     "submissionAlerts": "Aktivieren Sie Mitteilungen in den Einstellungen und erlauben Sie sie in macOS. Nach dem ersten Import meldet eine erfolgreiche Aktualisierung neue Einreichungen sowie Änderungen an Status, Bewertungen und verfügbaren Gutachtenzahlen. Titel bleiben verborgen.",
     "notificationWidget": "Klicken Sie auf Datum und Uhrzeit, wählen Sie „Widgets bearbeiten“ und fügen Sie die Detailansicht von PaperDeck hinzu. Wählen Sie Beiträge aus, ordnen Sie sie und speichern Sie die Auswahl. Das mittlere Widget zeigt die ersten 2, das große bis zu 5. Die Übersicht blendet Titel aus.",
@@ -47,7 +47,7 @@
     "macLogin": "Tragen Sie Ihren Autorennamen und Ihre Konten in den Einstellungen ein. Für neue Nutzer ist die automatische Anmeldung per Schlüsselbund voreingestellt. Aktivieren Sie die Aktualisierung beim Start für jede Plattform und speichern Sie die Einstellungen. Falls nach einem Update „Automatische Anmeldung wiederherstellen“ erscheint, klicken Sie darauf, geben Sie einmal Ihr PaperDeck-App-Passwort ein und wählen Sie „Wiederherstellen und aktualisieren“. Schließen Sie zusätzliche Prüfungen auf der offiziellen Website ab.",
     "privacy": "Kontonamen sind in den Einstellungen sichtbar. Für die Passwortanzeige über das Auge und die Bearbeitung über die Sternchen ist das App-Passwort mit mindestens 4 Zeichen erforderlich. Sie können es in den Kontoeinstellungen ändern.",
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
-    "ieee": "Auf dem Mac liest PaperDeck „My Manuscripts“ im IEEE Publishing Portal. Bei fehlenden Einträgen kennzeichnet das Widget in der Mitteilungszentrale den letzten bekannten Stand. Windows und Android nutzen weiterhin Research Exchange und setzen die drei Filter nach Möglichkeit auf „All“.",
+    "ieee": "Auf allen drei Plattformen liest PaperDeck die unter My Manuscripts im IEEE Publishing Portal sichtbaren Einreichungen, auch als Mitautor. Vorübergehend fehlende Einträge bleiben lokal gespeichert.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
     "compare": "Mac und Windows bieten Desktop-Widgets. Unter Windows wechseln Sie über ··· oder das Infobereichsmenü zum normalen Fenster. Android aktualisiert im Vordergrund und beim erneuten Öffnen. Daten bleiben auf dem jeweiligen Gerät.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",

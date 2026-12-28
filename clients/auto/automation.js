@@ -2,7 +2,7 @@
 // Runs only in the bundled local UI. No website has access to this channel.
 (() => {
  const names=Deck.sources.slice(0,-1), id='paperdeck.auto.1';
- const dashboard=n=>n==='Taylor & Francis'||n==='Wiley';
+ const dashboard=n=>n==='Taylor & Francis'||n==='Wiley'||n==='CMT';
  let state={profiles:{},sessions:{},period:60,install:true,accounts:{},pause:{},until:{},last:{},messages:{},failed:{}};
  try{Object.assign(state,JSON.parse(localStorage.getItem(id)||'{}'));}catch{}
  // Presence comes from native secure storage. No credentials in web storage.
@@ -15,7 +15,7 @@
  const scalable=platform==='windows'?phoneTextSize():null;
  const sites=names.filter(n=>n!=='Elsevier');
  const provider=key=>key.split('~')[0];
- const extra=key=>/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}$/.test(key);
+ const extra=key=>/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}$/.test(key);
  const keys=site=>[site,...Object.keys(state.accounts).filter(k=>extra(k)&&state.accounts[k]&&provider(k)===site)];
  const caption=k=>state.profiles[k]?.alias||(extra(k)?'账号 '+Math.max(2,keys(provider(k)).indexOf(k)+1):'主账号');
  const title=k=>provider(k)+(extra(k)||keys(k).length>1?' · '+caption(k):'');
@@ -94,6 +94,46 @@
    update.textContent=available?'更新至 '+available:updateText;update.disabled=updating;
    if($('check-now')){$('check-now').textContent=update.textContent;$('check-now').disabled=updating;}
  }
+ function openHistory(){
+   const log=/*RELEASE_LOG*/null;
+   const entries=[log,...log.history];
+   // Keep the settings form mounted, including any unsaved author and timezone edits.
+   const view=$('view'), title=$('modal-title'), previous=title.textContent, offset=modal.scrollTop;
+   const saved=[...view.childNodes], panel=E('div','','release-history');
+   const back=button('‹ 返回设置',()=>{
+     title.textContent=previous;view.replaceChildren(...saved);modal.scrollTop=offset;
+   },'subtle');
+   const search=E('input'), results=E('div'), total=E('small');
+   search.type='search';search.placeholder='搜索版本号或功能';search.setAttribute('aria-label',search.placeholder);
+   total.setAttribute('aria-live','polite');
+   const tools=E('div','','history-tools');tools.append(back,search);
+   panel.append(tools,total,results);
+   title.textContent='更新日志';view.replaceChildren(panel);
+   function drawLog(){
+     const terms=search.value.toLowerCase().split(/\s+/).filter(Boolean);
+     results.replaceChildren();
+     for(const item of entries){
+       const text=['v'+item.version,item.title,item.date,...item.notes,...(item.original||[])].join(' ').toLowerCase();
+       if(!terms.every(q=>/^v?\d+\.\d+\.\d+$/.test(q)?q.replace(/^v/,'')===item.version:text.includes(q)))continue;
+       const section=E('section'),head=E('div','','release-meta');
+       head.append(E('b','v'+item.version));
+       if(item===log)head.append(E('span','当前版本'));
+       head.append(E('time',item.date));section.append(head,E('h3',item.title));
+       function bullets(notes){
+          const ul=E('ul');
+          for(const note of notes)ul.append(E('li',note));
+          section.append(ul);
+       }
+       bullets(item.notes);
+       if(item.original){section.append(E('b','初版更新'));bullets(item.original);}
+       results.append(section);
+     }
+     const count=results.childElementCount;
+     total.textContent=count?(terms.length?'找到 ':'共 ')+count+' 个版本':'没有匹配的版本，请换个关键词。';
+     modal.scrollTop=0;
+   }
+   search.oninput=drawLog;drawLog();
+ }
  function pref(){
    const area=E('section','','auto-settings');
    if(scalable)area.append(scalable.control());
@@ -125,6 +165,7 @@
      pair.append(row,button(n==='Elsevier'?'单次读取':'官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
      area.append(pair);
    }
+   area.append(E('p','Microsoft CMT（试用）支持多账号。在 My Conferences 中读取，或进入单场会议的 Author Console 后读取。'));
    area.append(E('p','Taylor & Francis 请用 Submission Portal 账号，Wiley 请用 CONNECT 账号。也可打开官网选择 ORCID，完成授权后回到列表点「读取投稿」。'));
    const line=E('label','自动刷新'), interval=E('select');
    for(const v of [0,15,30,60,120])interval.add(new Option(v?'每 '+v+' 分钟':'仅手动',String(v)));
@@ -136,7 +177,7 @@
    const checkBtn=button(update.textContent,()=>check(true),'wide');checkBtn.id='check-now';
    checkBtn.disabled=updating;
    const menu=$('view').querySelector('.support-links');
-   menu.prepend(checkBtn);
+   menu.prepend(checkBtn,button('更新日志…',openHistory,'wide'));
    area.append(E('h3','软件更新'),opt,E('p','启动时和每 12 小时检查一次，空闲时安装。'+(platform==='android'?'安装时可能需要系统确认。':'安装后会重新启动应用。')),E('div','','divider'));
    $('settings').after(area);$('about').textContent='PaperDeck __VERSION__ Beta · '+platform+' · 请定期备份投稿。';
  }
@@ -354,7 +395,7 @@
        }catch{finish(name,'写入失败，已保留原数据',true);}
        return;
      }
-     const messages={unsupported:'请升级 Android System WebView 以使用多账号',unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
+     const messages={incomplete:'列表不完整，请在官网清除筛选、展开全部或进入作者控制台后读取',unsupported:'请升级 Android System WebView 以使用多账号',unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:'安全存储不可用，请重新设置'};
      const msg=messages[event.reason]||messages.error;
      if(event.reason==='limit')state.until[provider(name)]=state.until[name]=Date.now()+Math.max(30000,Number(event.retry)||300000);
      if(['verify','denied','manual','locked'].includes(event.reason))state.pause[name]=msg;

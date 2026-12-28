@@ -29,14 +29,11 @@ final class Fixture {
                 "<script>document.cookie='openreview.user='+encodeURIComponent(JSON.stringify({profile:{id:'~Example1'}}))+';path=/;secure';"+
                 "window.fetch=async u=>({ok:true,status:200,json:async()=>({groups:[u.searchParams.get('id')==='demo'?{content:{submission_id:{value:'demo/sub'}}}:{domain:'demo'}],notes:[{number:1,id:'a',forum:'a',content:{title:{value:'Conference fixture'},authors:{value:['Demo']}}}]})})</script>");
         }
-        if(u.getHost().equals("services10.ieee.org"))return html("<form method=post action='/idp/SSO.saml2' onsubmit='return false'><input name='pf.username'><input name='pf.pass' type=password><button type=submit onclick=\"if(this.form.elements[0].value==='demo'&&this.form.elements[1].value==='not-a-real-password')location.href='https://ieee.submission.researchexchange.com/submission/dashboard?ok=1'\">Sign In</button></form>");
-        if(u.getHost().equals("ieee.submission.researchexchange.com")){
+        if(u.getHost().equals("services10.ieee.org"))return html("<form method=post action='/idp/SSO.saml2' onsubmit='return false'><input name='pf.username'><input name='pf.pass' type=password><button type=submit onclick=\"if(this.form.elements[0].value==='demo'&&this.form.elements[1].value==='not-a-real-password')location.href='https://publishingportal.ieee.org/app/dashboard?ok=1'\">Sign In</button></form>");
+        if(u.getHost().equals("publishingportal.ieee.org")){
             if("1".equals(u.getQueryParameter("ok"))){ieeeSession=true;attempts++;}
             if(!ieeeSession)return html("<script>location.href='https://services10.ieee.org/idp/SSO.saml2'</script>");
-            return html("<h1>My Submissions</h1><div><label for=p>Publication</label><select id=p><option>IEEE</option><option>All Publications</option></select></div>"+
-                "<div><label for=s>Submission Status</label><select id=s><option>Under Review</option><option>All Submission Statuses</option></select></div>"+
-                "<div><label for=r>Author Role</label><select id=r><option>Submitting Author Only</option><option>All Author Roles</option></select></div>"+
-                "<ul><li>IEEE TMM<h2>Journal fixture</h2><div>Manuscript ID: 123</div><div>Submission Status: Submitted</div></li></ul>");
+            return html("<main><h1>My Manuscripts</h1><table><thead><tr><th>Manuscript ID</th><th>Title</th><th>Publication</th><th>Status</th></tr></thead><tbody><tr><td>TMM-2026-123</td><td>Journal fixture</td><td>IEEE TMM</td><td>Submitted</td></tr></tbody></table></main>");
         }
         return html("Forbidden");
     }

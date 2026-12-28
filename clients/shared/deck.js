@@ -124,7 +124,7 @@ function render(){
     const source=bySource.get(p.source);
     source.rows.push(p);
     keys.add(p.source);
-    if(p.source==='OpenReview'||p.source==='其他'){
+    if(['OpenReview','CMT','其他'].includes(p.source)){
       if(!source.venues.has(p.venue))source.venues.set(p.venue,[]);
       source.venues.get(p.venue).push(p);
       keys.add(p.source+'|'+p.venue);
@@ -142,6 +142,8 @@ function render(){
     const active=rows.filter(p=>p.active);
     let summary=filter===3?rows.length+' 条':active.length+' 篇';
     if(compact)summary=filter===3?rows.length+' 条历史':'待定 '+active.filter(p=>p.status==='pending').length+' · 录用 '+active.filter(p=>p.status==='accepted').length;
+    const history=rows.length-active.length;
+    if(!compact && !filter && history)summary+=' · 历史 '+history;
     const name=E('b',title);
     if(source&&source!==title)name.append(E('span',source,'source-name'));
     row.setAttribute('aria-expanded',open);
@@ -155,7 +157,7 @@ function render(){
     if(!bucket)continue;
     const section=E('section','','group source-section');
     section.dataset.source=source;
-    const title=source==='OpenReview'?'会议投稿':source==='其他'?source:'期刊投稿';
+    const title=['OpenReview','CMT'].includes(source)?'会议投稿':source==='其他'?source:'期刊投稿';
     const {open}=disclosure(section,source,title,bucket.rows,source);
     $('list').append(section);
     if(!open)continue;
@@ -283,7 +285,20 @@ function edit(p){
   };
   $('remove').hidden=!p;
   $('remove').onclick=attempt(()=>{
-    if(confirm('从本机删除这条记录？')){const id=current().id;save(records.filter(r=>r.id!==id));done('已删除本机记录');}
+    if(!confirm('从本机删除这条记录？下次从官网读到时会重新加入。'))return;
+    const id=current().id;
+    const next=records.filter(r=>r.id!==id);
+    // Remove obsolete membership lists, keeping the other papers and their notes.
+    const remaining=next.map(r=>{
+      if(!r.transferIDs?.includes(id))return r;
+      const {transferMode,transferIDs,...paper}=r;
+      const ids=transferIDs.filter(k=>k!==id);
+      return ids.length>1?{...paper,transferMode,transferIDs:ids}:paper;
+    });
+    save(remaining);
+    const rows=Deck.describe(remaining,author);
+    const active=rows.filter(r=>r.active).length;
+    done('已从本机删除 · 在投与录用 '+active+' 篇 · 历史 '+(rows.length-active)+' 条');
   });
   f.onsubmit=attempt(()=>{
     const live=current();
@@ -403,11 +418,11 @@ guide.onsubmit=e=>{
   catch(error){guide.elements.author.setCustomValidity(error.message);guide.elements.author.reportValidity();}
 };
 guide.elements.author.oninput=()=>guide.elements.author.setCustomValidity('');
-const urls=['https://openreview.net/','https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all','https://track.authorhub.elsevier.com/','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard'];
+const urls=['https://openreview.net/','https://publishingportal.ieee.org/app/dashboard','https://track.authorhub.elsevier.com/','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard','https://cmt3.research.microsoft.com/'];
 const bridge=platform==='ios'?'paperdeck://connect/':'https://paperdeck.local/connect/';
 function connect(i){
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
-  if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley'][i-3];return;}
+  if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley','cmt'][i-3];return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
   show('追踪 Elsevier 稿件');
   trackerForm($('view'),()=>modal.close());
@@ -429,7 +444,7 @@ function trackerForm(container,finish){
 }
 Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
-  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿'][i]));
+  info.append(E('b',s),E('small',['会议投稿','期刊投稿','追踪稿件','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿','Microsoft CMT · 会议投稿（试用）'][i]));
   row.append(info,button(web?'官网 ↗':i===2?'查询投稿':'连接',()=>connect(i)));$('sources').append(row);
 });
 window.receivePapers=(payload,profile)=>{

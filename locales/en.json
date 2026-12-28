@@ -12,7 +12,7 @@
     "openHelp": "Can’t find “Open Anyway”?"
   },
   "faq": {
-    "whatsNew": "What’s new in 1.2.26?",
+    "whatsNew": "What’s new in the 1.2.26 revision?",
     "multiAccount": "Can I add multiple accounts?",
     "textScale": "How do I resize text?",
     "submissionAlerts": "How do I get submission alerts on Mac?",
@@ -35,8 +35,8 @@
     "publisherDashboard": "How do I connect Taylor & Francis or Wiley?"
   },
   "faqA": {
-    "whatsNew": "The new Windows desktop widget shares accounts, settings and papers with the standard window. Mac adds Microsoft CMT tracking (preview), silent IEEE refresh, corrected history counts after deletion and release notes in Check for Updates. Wiley and Taylor & Francis handle ORCID redirects more reliably. Approve access on the official site.",
-    "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
+    "whatsNew": "Try Microsoft CMT on macOS, Windows and Android with multiple accounts and per-conference submissions. Search release history offline in Settings. IEEE refreshes silently via Publishing Portal. Open the site if verification is required. Counts update after deletion. The Windows widget shares data and settings with the main window.",
+    "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
     "textScale": "Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.",
     "submissionAlerts": "Enable desktop alerts in Preferences and allow macOS notifications. After the initial import, successful refreshes can alert you to new submissions and changes in status, scores or available review counts. Unchanged papers stay silent. Alerts omit titles.",
     "notificationWidget": "Click the date and time on your Mac, choose Edit Widgets and add PaperDeck’s Details widget. Click Choose papers, select and reorder your papers, then save. Medium shows the first 2 and large shows up to 5. Use Overview for counts without titles.",
@@ -47,7 +47,7 @@
     "macLogin": "Enter your author name and accounts in Preferences. Keychain Auto Sign-In is on by default for new users. Enable Refresh at Launch for each platform and save. If Restore Auto Sign-In appears after upgrading, select it, enter your PaperDeck app password once and choose Restore and Refresh. Complete any extra verification on the official site.",
     "privacy": "Account names are visible in Preferences. Use the eye to view a password or the masked field to edit it. Both require your PaperDeck app password (at least 4 characters). To change that password, open account settings and choose Change App Password.",
     "limit": "Your papers stay visible. Wait until the retry time shown, then refresh.",
-    "ieee": "On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All.",
+    "ieee": "On all three platforms, PaperDeck reads papers visible to your account under My Manuscripts in IEEE Publishing Portal, including co-authored work listed there. Previously seen papers stay on your device if the portal temporarily omits them.",
     "update": "Mac checks at launch and every 12 hours. It verifies updates before installing. Right-click the update control to disable automatic installation.",
     "compare": "Mac and Windows offer desktop widgets. On Windows, switch to a standard window from the ··· or tray menu. Android refreshes in the foreground and catches up when reopened. Data stays on each device.",
     "trackedAuthor": "Open Preferences on Mac or tap ⋯ on other devices. Use the name on your papers. Separate name variants with commas.",

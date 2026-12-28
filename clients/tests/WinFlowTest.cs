@@ -57,12 +57,16 @@ namespace Microsoft.Web.WebView2.WinForms {
         public Task<string> ExecuteScriptAsync(string code){
             string val="";
             if(code.StartsWith("window.portableEvent")){last=code;return Task.FromResult("");}
-            if(code.Contains("const pack = rows"))val="{\"rows\":[]}";
+            if(code.Contains("const pack = rows")){
+                if(Source=="https://cmt3.research.microsoft.com/")val="{\"sites\":[\"Test2026\",\"Demo2027\"]}";
+                else if(Source.StartsWith("https://cmt3."))val=JsonSerializer.Serialize(new{site=Source.Split('/')[3],rows=new[]{new{source="CMT",number="11",title=Source.Split('/')[3]}}});
+                else val="{\"rows\":[]}";
+            }
             else if(code.Contains("return 'sent'")){
                 if(!code.Contains("fixture-only"))throw new Exception("Missing simulated input");
                 submits++;success=true;
                 Navigate(Source.Contains("taylorfrancis")?"https://rp.tandfonline.com/dashboard/":
-                    Source.Contains("wiley")?"https://authors.wiley.com/dashboard":Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
+                    Source.Contains("wiley")?"https://authors.wiley.com/dashboard":Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("cmt3.")?"https://cmt3.research.microsoft.com/":Source.Contains("ieee")?"https://publishingportal.ieee.org/app/dashboard":"https://openreview.net/");
                 return Task.FromResult("\"sent\"");
             }else if(scenario=="blocked")val="verify";
             else if(scenario=="denied")val="denied";
@@ -71,7 +75,9 @@ namespace Microsoft.Web.WebView2.WinForms {
             else if(Source=="https://openreview.net/")val="login";
             else if(Source=="https://link.springernature.com/home/"||Source=="https://my-profile.springernature.com/"){
                 Navigate("https://idp.springernature.com/auth/personal/springernature");val="wait";
-            }else if(Source.StartsWith("https://ieee.submission.")){
+            }else if(Source=="https://cmt3.research.microsoft.com/"){
+                Navigate("https://cmt3.research.microsoft.com/User/Login");val="wait";
+            }else if(Source.StartsWith("https://publishingportal.ieee.org/")){
                 Navigate("https://services10.ieee.org/idp/SSO.saml2");val="wait";
             }else if(Source=="https://rp.tandfonline.com/dashboard/"){
                 Navigate("https://accounts.taylorfrancis.com/identity/#/login");val="wait";
@@ -154,7 +160,11 @@ sealed partial class PaperDeck {
             StoreSecret(name,app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
             Console.WriteLine("PASS "+name+" dashboard and isolated login host");
         }
-        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley"}){
+        StoreSecret("CMT",app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
+        if(PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com.evil.invalid/User/Login")) ||
+           PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com/User/Login#alt")) ||
+           Allowed(new Uri("https://cmt3.research.microsoft.com.evil.invalid/"),"cmt3.research.microsoft.com"))throw new Exception("CMT isolation");
+        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"}){
             var modes=new[]{"fresh","session","blocked","denied","429","attack"};
             if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
             foreach(string mode in modes){
@@ -166,6 +176,7 @@ sealed partial class PaperDeck {
                     (mode=="429"&&!WebView2.last.Contains("420000"))||WebView2.submits!=(mode=="fresh"||mode=="fallback"||mode=="post503"?1:0)||
                     WebView2.profiles!=(mode=="fallback"||mode=="503"?1:0))
                      throw new Exception(name+" "+mode+" "+WebView2.last);
+                if(name=="CMT"&&expect=="ok"&&(!WebView2.last.Contains("Test2026")||!WebView2.last.Contains("Demo2027")))throw new Exception("Missing CMT papers");
                 Console.WriteLine("Simulated WebView2 events PASS "+name+" "+mode);
             }
         }

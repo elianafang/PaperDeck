@@ -9,7 +9,7 @@ const venues = {
   cvpr: {name:'CVPR 2027', schedule:'Rebuttal 2027/01/25 → 02/01 08:00 | Notification 2027/02/25', brief:'Rebuttal 01/25→02/01 08:00 | Notification 02/25'},
   arr: {name:'ACL ARR 2026 年 10 月', schedule:'Rebuttal 2026/11/24 – 11/30 | Notification 2026/12/17 · 元评审', brief:'Rebuttal 11/24–11/30 | Notification 12/17'},
   ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'},
-  cmt: {name:'DemoConf 2027', platform:'CMT · macOS'},
+  cmt: {name:'DemoConf 2027', platform:'Microsoft CMT'},
   taylor: {name:'Taylor & Francis'}, wiley: {name:'Wiley'}
 };
 // Venue, paper, role, initial outcome, score or editorial stage, review scores or journal.

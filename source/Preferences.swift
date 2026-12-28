@@ -29,7 +29,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let label=NSTextField(labelWithString:name)
             label.autoresizingMask = .minYMargin
             label.font = .systemFont(ofSize:14,weight:.semibold)
-            label.frame=NSRect(x:Layout.inset+24,y:height-35,width:150,height:21)
+            label.frame=NSRect(x:Layout.inset+24,y:height-35,width:label.intrinsicContentSize.width+2,height:21)
             addSubview(label)
         }
         required init?(coder:NSCoder) { fatalError() }
@@ -605,6 +605,14 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func configureGeneralSettings() {
+        let history = NSButton(title: ChangeLogWindow.menuTitle, target: ChangeLogWindow.shared,
+                               action: #selector(ChangeLogWindow.show))
+        history.bezelStyle = .inline
+        history.font = .systemFont(ofSize: 12, weight: .medium)
+        history.contentTintColor = Layout.rose
+        history.frame = NSRect(x: 116, y: 163, width: 96, height: 24)
+        history.toolTip = "查看历次版本更新"
+        general.addSubview(history)
         let label=NSTextField(labelWithString:"跟踪的作者姓名")
         label.font = .systemFont(ofSize:12,weight:.medium)
         label.frame=NSRect(x:Layout.inset,y:50,width:100,height:19)

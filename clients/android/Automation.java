@@ -16,17 +16,18 @@ import javax.crypto.spec.*;
 import org.json.*;
 
 final class Automation {
-    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"};
+    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley","CMT"};
     static final String OR="https://openreview.net/";
-    static final String IEEE="https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+    static final String IEEE="https://publishingportal.ieee.org/app/dashboard";
+    static final String CMT="https://cmt3.research.microsoft.com/";
     static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
     static final String WILEY="https://authors.wiley.com/dashboard";
     static final String SPRINGER="https://link.springernature.com/home/";
     static final String TRACK="https://track.authorhub.elsevier.com/?uuid=";
-    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}");}
+    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}");}
     static String provider(String key){return key.split("~",2)[0];}
     static boolean publisher(String key){
-        return key!=null && ("Taylor & Francis".equals(provider(key)) || "Wiley".equals(provider(key)));
+        return key!=null && ("CMT".equals(provider(key)) || "Taylor & Francis".equals(provider(key)) || "Wiley".equals(provider(key)));
     }
     String browserIdentity(String key){
         if(publisher(key) && profilesAvailable()){
@@ -189,7 +190,7 @@ final class Automation {
             }
             if("openProfile".equals(cmd)&&extra(name)&&prefs.contains(name)&&job==null&&activity.site==null){
                 String site=provider(name);
-                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("Taylor & Francis")?TAYLOR:site.equals("Wiley")?WILEY:SPRINGER,name);return;
+                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("CMT")?CMT:site.equals("Taylor & Francis")?TAYLOR:site.equals("Wiley")?WILEY:SPRINGER,name);return;
             }
             if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
@@ -256,9 +257,35 @@ final class Automation {
             ("api.taylorfrancis.com".equals(h) && "/v2/auth/user/auth/authorize".equals(u.getEncodedPath()));
         if("Wiley".equals(name))return Arrays.asList("authors.wiley.com","wiley.scienceconnect.io").contains(h);
         if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
+        if("CMT".equals(name))return "cmt3.research.microsoft.com".equals(h);
         if("OpenReview".equals(name))return "openreview.net".equals(h);
         if("Elsevier".equals(name))return "track.authorhub.elsevier.com".equals(h);
-        return h.equals("ieee.org")||h.endsWith(".ieee.org")||Arrays.asList("ieee.submission.researchexchange.com","auth.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io").contains(h);
+        return h.equals("ieee.org")||h.endsWith(".ieee.org")||Arrays.asList("usermanagement.chronoshub.tech","ieee.submission.researchexchange.com","auth.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io").contains(h);
+    }
+    static final class CmtBatch {
+        private final ArrayDeque<String> queue=new ArrayDeque<>();
+        private final JSONArray collected=new JSONArray();
+        private String expected;
+        String accept(JSONObject page)throws JSONException {
+            if(page.has("sites")){
+                JSONArray sites=page.getJSONArray("sites");
+                if(expected!=null||sites.length()==0||sites.length()>100)throw new JSONException("Unexpected conference list");
+                Set<String> seen=new HashSet<>();
+                for(int i=0;i<sites.length();i++){
+                    String site=sites.getString(i);
+                    if(!site.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,99}"))throw new JSONException("Invalid conference");
+                    if(seen.add(site.toLowerCase(Locale.ROOT)))queue.add(site);
+                }
+            }else{
+                if(expected!=null&&!expected.equalsIgnoreCase(page.optString("site")))throw new JSONException("Different conference");
+                JSONArray rows=page.getJSONArray("rows");
+                if(rows.length()+collected.length()>5000)throw new JSONException("Too many papers");
+                for(int i=0;i<rows.length();i++)collected.put(rows.getJSONObject(i));
+            }
+            expected=queue.poll();
+            return expected==null?null:CMT+expected+"/";
+        }
+        String result()throws JSONException{return new JSONObject().put("rows",collected).toString();}
     }
     final class Job extends WebViewClient {
         final String name,profile;
@@ -269,12 +296,14 @@ final class Automation {
         final String token=UUID.randomUUID().toString();
         final Runnable deadline=()->finish(attempted?"manual":"timeout",null);
         String probe,reader;
+        CmtBatch cmt;
         Job(String site){profile=site;name=provider(site);}
         void begin()throws Exception{
             probe=read("probe.js").replace("__PROVIDER__",name);
             reader=read("reader.js").replace("__RUN_ID__",token);
             String start=OR;
             if("IEEE".equals(name))start=IEEE;
+            if("CMT".equals(name)){start=CMT;cmt=new CmtBatch();}
             if("Springer Nature".equals(name))start=SPRINGER;
             if("Taylor & Francis".equals(name))start=TAYLOR;
             if("Wiley".equals(name))start=WILEY;
@@ -347,6 +376,12 @@ final class Automation {
                                     if(data.isEmpty()){again(g);return;}
                                     JSONObject result=new JSONObject(data);
                                     if(result.optBoolean("limited")||result.optString("error").contains("限流")){limit(result.optString("retry"));return;}
+                                    if(cmt!=null){
+                                        if(result.has("error")){finish("incomplete",null);return;}
+                                        String next=cmt.accept(result);
+                                        if(next!=null){loaded=false;browser.loadUrl(next);return;}
+                                        finish("ok",cmt.result());return;
+                                    }
                                     if(result.has("rows")){finish("ok",data);return;}
                                     finish("error",null);
                                 }catch(Exception e){finish("error",null);}
@@ -393,6 +428,7 @@ final class Automation {
                     Arrays.asList("/identity/","/identity").contains(u.getEncodedPath())&&u.getEncodedFragment()!=null&&
                     "/login".equals(u.getEncodedFragment().split("[?]",2)[0])||
                 "Wiley".equals(name)&&origin.equals("wiley.scienceconnect.io/login")&&android.text.TextUtils.isEmpty(u.getFragment())||
+                "CMT".equals(name)&&origin.equals("cmt3.research.microsoft.com/User/Login")&&android.text.TextUtils.isEmpty(u.getFragment())||
                 "IEEE".equals(name)&&origin.equals("services10.ieee.org/idp/SSO.saml2"))||prefs.getBoolean("pending."+profile,false)){
                 finish("manual",null);return;
             }

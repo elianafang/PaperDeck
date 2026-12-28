@@ -38,6 +38,18 @@ import AppKit
               AccountVault.location.path == URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("fixture.data").path else {
             fatalError("Use test-preferences.sh with the isolated fixture location")
         }
+        guard let log = try? ChangeLog.load() else { fatalError("Missing bundled release history") }
+        let versions = log.entries.map(\.version)
+        let baseline = (0...6).map { "1.0.\($0)" } + ["1.1.0", "1.1.1"] + (0...26).map { "1.2.\($0)" }
+        precondition(Set(baseline).isSubset(of: Set(versions)) && Set(versions).count == versions.count)
+        precondition(versions == versions.sorted { $0.compare($1, options: .numeric) == .orderedDescending })
+        precondition(log.matching("  ").count == versions.count && log.matching("v9.9.98765").isEmpty)
+        precondition(log.matching(" V1.2.1 ").map(\.version) == ["1.2.1"])
+        precondition(log.matching("1.2.9").map(\.version) == ["1.2.9"])
+        precondition(log.matching("windows  小组件").contains { $0.version == "1.2.26" })
+        precondition(log.matching("1.2.26 orcid").map(\.version) == ["1.2.26"])
+        precondition(log.matching("1.0.0 orcid").isEmpty)
+        print("PASS offline release history, version ordering, exact versions and combined keyword search")
         let cvpr = "thecvf.com/CVPR/2027/Conference/Authors"
         let acl = "aclweb.org/ACL/ARR/2026/October/Authors"
         let kdd = "KDD.org/2027/Research_Track_Cycle_1/Authors"
@@ -326,6 +338,24 @@ import AppKit
                 phase=9;save.performClick(nil);return
             }
             if phase==0 {
+                guard let history=buttons.first(where:{$0.title==ChangeLogWindow.menuTitle}),
+                      let section=history.superview, section.bounds.contains(history.frame),
+                      !section.subviews.contains(where:{$0 !== history && $0.frame.intersects(history.frame)}) else {
+                    finish(2,"Missing or overlapping change log button");return
+                }
+                let oldName=name.stringValue, oldDirty=Preferences.blocksUpdate
+                history.performClick(nil)
+                let menu=ChangeLogWindow.shared.menuItem()
+                guard let action=menu.action, NSApp.sendAction(action,to:menu.target,from:menu) else {
+                    finish(2,"Change log action failed");return
+                }
+                let windows=NSApp.windows.filter{$0.title=="PaperDeck · 更新日志" && $0.isVisible}
+                guard windows.count==1,let log=windows.first else { finish(2,"Duplicate or missing change log");return }
+                log.close()
+                guard Preferences.blocksUpdate==oldDirty, name.stringValue==oldName, panel.isVisible else {
+                    finish(2,"Change log affected preferences");return
+                }
+                print("PASS shared change log window, layout and retained preferences")
                 for (account,secret) in [(u,p),(x,y),(su,sp)] {
                     let userRect=account.convert(account.bounds,to:nil), passwordRect=secret.convert(secret.bounds,to:nil)
                     guard userRect.minY==passwordRect.minY, userRect.maxX<passwordRect.minX,

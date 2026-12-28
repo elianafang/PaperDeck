@@ -21,6 +21,11 @@ for name in ['OpenReview','Elsevier','IEEE','Springer','Publisher']:
 (out/'reader.js').write_text(reader)
 if system=='ios':
     shutil.copyfile(root/'ios/auto-read.in.js',out/'ready.js')
+if system in ('windows','android'):
+    reader=reader.replace('    /*NativePortals*/',(root/'tools/conferences.in.js').read_text())
+    for key,filename in [('CMT','CMTPortal'),('Publishing','IEEEPublishing')]:
+        reader=reader.replace('/*'+key+'*/',(root.parent/'source'/(filename+'.js')).read_text().strip().rstrip(';'))
+    (out/'reader.js').write_text(reader)
 if system=='windows':
     png=(root/'shared/icon.png').read_bytes()
     (out.parent/'logo.ico').write_bytes(struct.pack('<HHHBBBBHHII',0,1,1,192,192,0,0,1,32,len(png),22)+png)

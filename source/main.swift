@@ -514,6 +514,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "PaperDeck 官网", action: #selector(website), keyEquivalent: "").target = self
         updates.add(to: menu) { [publishers] in AccountDeck.current?.busy != true && AccountDeck.current?.visibleLogin != true && !publishers.busy && !publishers.stores.contains(where:\.login.visible) && !Preferences.blocksUpdate && !FeedbackPanel.inUse && !conferences.refreshing && !journals.refreshing && !conferences.login.visible && !journals.login.visible && !springer.login.visible && !springer.refreshing && !elsevier.busy }
+        menu.addItem(ChangeLogWindow.shared.menuItem())
         menu.addItem(withTitle: "帮助", action: #selector(paperDeckHelp), keyEquivalent: "").target = self
         menu.addItem(withTitle: "反馈…", action: #selector(paperDeckFeedback), keyEquivalent: "").target = self
         menu.addItem(.separator())

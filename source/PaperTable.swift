@@ -766,6 +766,7 @@ private struct UpdateControl: View {
         .accessibilityLabel(updates.help)
         .contextMenu {
             Button("检查更新…  v" + updates.version, action: updates.manual)
+            Button(ChangeLogWindow.menuTitle) { ChangeLogWindow.shared.show() }
             Link("帮助", destination: URL(string: "https://paperdeck-mac.vercel.app/#questions")!)
             Button("反馈…") { FeedbackPanel.show() }
             Button(action: updates.toggle) {

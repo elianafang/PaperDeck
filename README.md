@@ -8,7 +8,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Conference-OpenReview-007ec6" alt="Conference OpenReview" height="20">
-  <img src="https://img.shields.io/badge/Mac%20preview-CMT-5360ab" alt="CMT (macOS)" height="20">
+  <img src="https://img.shields.io/badge/Preview-CMT-5360ab" alt="Microsoft CMT (preview)" height="20">
   <img src="https://img.shields.io/badge/Journal-IEEE-0969a8" alt="Journal IEEE" height="20">
   <img src="https://img.shields.io/badge/Journal-Elsevier-e46b21" alt="Journal Elsevier" height="20">
   <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
@@ -40,15 +40,15 @@
 
 ## 📦 Download and install
 
-**v1.2.26** adds a Windows desktop widget. Switch to a standard window from the ··· or tray menu and keep the same accounts, settings and papers. Mac adds CMT tracking (preview), silent IEEE refresh and release notes, and fixes history counts after deletion.
+**1.2.26 revision 2** brings Microsoft CMT (preview), background IEEE refresh and a searchable offline changelog to macOS, Windows and Android. Removing a past submission updates history without changing active counts. The Windows desktop widget and main window share accounts, settings and papers.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/PaperDeck-1.2.26-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -61,8 +61,8 @@
 | Platform | How to connect | What you can track |
 | --- | --- | --- |
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
-| Microsoft CMT (Mac preview) | Open CMT and sign in, then read submissions from My Conferences. You can also add multiple accounts in Preferences. | Imports papers and statuses from conference Author Consoles. Tested with simulated submissions. |
-| IEEE | Sign in with your IEEE account. | On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All. |
+| Microsoft CMT (preview) | Sign in and read submissions from My Conferences. Add more accounts in settings. | View papers and statuses from each conference’s Author Console. Tested with simulated submissions. |
+| IEEE | Sign in with your IEEE account. | Track My Manuscripts in IEEE Publishing Portal. If a background refresh requires verification, open the portal to complete it. |
 | Elsevier | On Mac, enter the manuscript number and the corresponding author’s last and first names. Revision suffixes such as R1 are preserved. On Windows and Android, search by number through Elsevier China. | Complete any verification on the official site. Recheck these records manually. Saved Author Hub tracking codes still support scheduled refresh. |
 | Taylor & Francis and Wiley (experimental) | Save your platform credentials or authorize ORCID on the official site. | Mac tries to read the author dashboard on return. On Windows and Android, select **Read submissions**. Keep your ORCID password on the ORCID site. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
@@ -72,7 +72,7 @@
 <details>
 <summary><strong>How do I add accounts and resize text?</strong></summary>
 
-In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.
+In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.
 
 Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.
 

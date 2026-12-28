@@ -36,7 +36,7 @@
        }
        if(labels.size)row.append(line);
        if(inWidget)compactRow(row,visible,source,line,labels);
-     }else if(open && source==='OpenReview' && filter!==3){
+     }else if(open && ['OpenReview','CMT'].includes(source) && filter!==3){
        const columns=E('div','','venue-columns');
        for(const text of ['会议','稿件','待定','录用'])columns.append(E('span',text));
        group.append(columns);
@@ -141,8 +141,8 @@
    measure();
  }
  function compactRow(row,visible,source,line,labels){
-   const isConf=source==='OpenReview';
-   const name=isConf?'会议':source;
+   const isConf=['OpenReview','CMT'].includes(source);
+   const name=source==='OpenReview'?'会议':source;
    const b=row.querySelector('b');
    b.textContent=name+' '+visible.length;
    const rated=visible.filter(p=>p.rating||p.score||p.assessment).length;

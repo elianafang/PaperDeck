@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.26.0")]
+[assembly: AssemblyVersion("1.2.26.26")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -114,7 +114,8 @@ sealed partial class PaperDeck:Form {
     }
     static string Target(string command){
         if(command=="https://paperdeck.local/connect/openreview")return "https://openreview.net/";
-        if(command=="https://paperdeck.local/connect/ieee")return "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all";
+        if(command=="https://paperdeck.local/connect/ieee")return "https://publishingportal.ieee.org/app/dashboard";
+        if(command=="https://paperdeck.local/connect/cmt")return "https://cmt3.research.microsoft.com/";
         if(command=="https://paperdeck.local/connect/springer")return "https://link.springernature.com/home/";
         if(command=="https://paperdeck.local/connect/taylor")return "https://rp.tandfonline.com/dashboard/";
         if(command=="https://paperdeck.local/connect/wiley")return "https://authors.wiley.com/dashboard";
@@ -160,7 +161,8 @@ sealed partial class PaperDeck:Form {
             (u.Host=="api.taylorfrancis.com" && u.AbsolutePath=="/v2/auth/user/auth/authorize");
         if(original=="authors.wiley.com")return u.Host=="wiley.scienceconnect.io";
         if(original=="link.springernature.com")return u.Host=="idp.springernature.com";
-        return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
+        return original=="publishingportal.ieee.org" && (u.Host=="ieee.org" || u.Host.EndsWith(".ieee.org",StringComparison.Ordinal) ||
+            new[]{"usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"}.Contains(u.Host));
     }
     async void Portal(string target,string profile=null){
         var host=new Uri(target).Host;
@@ -175,7 +177,7 @@ sealed partial class PaperDeck:Form {
         f.FormClosed+=(s,e)=>popup=null;
         f.Show(this);
         try{
-            await InitProfile(remote,profile ?? (host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":null));
+            await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":null));
             if(f.IsDisposed)return;
             Configure(remote);
             var c=remote.CoreWebView2;
@@ -184,7 +186,9 @@ sealed partial class PaperDeck:Form {
                 if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||(!Allowed(url,host)&&!InteractiveOrcid(url,host))){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
                 domain.Text=url.Host+(url.Host=="orcid.org"?" · 请完成 ORCID 登录与授权":"");read.Enabled=false;
             };
-            c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && IsListHost(host,remote.Source.Host);};
+            bool pageReady=false;
+            c.NavigationStarting+=(s,e)=>pageReady=false;
+            c.NavigationCompleted+=(s,e)=>{pageReady=e.IsSuccess;read.Enabled=back.Enabled && pageReady && IsListHost(host,remote.Source.Host);};
             if(host=="webapps.elsevier.cn")back.Text="按稿号查询";
             back.Click+=(s,e)=>c.Navigate(host=="webapps.elsevier.cn"?"https://webapps.elsevier.cn/st-wechat/manuscript-query":target);
             read.Click+=async (s,e)=>{
@@ -193,13 +197,23 @@ sealed partial class PaperDeck:Form {
                 try{
                     var script=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
                     var start=c.Source;
-                    for(int i=0;i<90&&!f.IsDisposed&&c.Source==start;i++){
+                    var batch=host=="cmt3.research.microsoft.com"?new CmtBatch():null;
+                    for(int i=0;i<90&&!f.IsDisposed&&(batch!=null||c.Source==start);i++){
+                        if(!pageReady){await Task.Delay(1000);continue;}
+                        if(!IsListHost(host,remote.Source.Host))break;
+                        var page=c.Source;
                         var result=json.Deserialize<string>(await c.ExecuteScriptAsync(script));
                         if(f.IsDisposed)return;
+                        if(!pageReady||page!=c.Source)continue;
                         if(!String.IsNullOrEmpty(result)){
                             var data=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(result);
                             if(data.ContainsKey("error")){MessageBox.Show(f,Convert.ToString(data["error"]),"PaperDeck");return;}
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host.StartsWith("ieee.")?"IEEE":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
+                            if(batch!=null){
+                                string next=batch.Accept(json.Deserialize<CmtBatch.Page>(result));
+                                if(next!=null){pageReady=false;c.Navigate(next);continue;}
+                                result=json.Serialize(batch.Result());
+                            }
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host=="publishingportal.ieee.org"?"IEEE":host=="cmt3.research.microsoft.com"?"CMT":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);

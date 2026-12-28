@@ -95,20 +95,20 @@ async function test(browser,scale){
   await page.locator('#close').click();await fit();
   assert.equal(await page.evaluate(()=>last.dialog),'0');
   await page.evaluate(()=>{
-    save(Deck.merge(records,['Elsevier','Springer Nature','Taylor & Francis','Wiley'].map((source,i)=>({
+    save(Deck.merge(records,['Elsevier','Springer Nature','Taylor & Francis','Wiley','CMT'].map((source,i)=>({
       id:'publisher-'+i,source,title:'Fixture '+source,venue:'An exceptionally long journal title '.repeat(3),status:'pending'
     }))));
     fromNative({action:'toggle'});
   });await fit();
   assert.equal(await page.locator('.source-section:visible').count(),2);
-  assert.equal(await page.locator('.widget-sites').innerText(),'+4');
+  assert.equal(await page.locator('.widget-sites').innerText(),'+5');
   await page.locator('.widget-sites').click();await fit();
-  assert.equal(await page.locator('.source-section:visible').count(),6);
-  assert.equal(await page.evaluate(()=>records.length),10);
+  assert.equal(await page.locator('.source-section:visible').count(),7);
+  assert.equal(await page.evaluate(()=>records.length),11);
   await page.locator('#compact').click();await fit();
   await page.reload();await fit();
   assert.equal(await page.locator('body.widget.mini').count(),1);
-  assert.equal(await page.evaluate(()=>records.length),10);
+  assert.equal(await page.evaluate(()=>records.length),11);
   assert.equal(await page.locator('.source-section:visible').count(),2);
   await page.locator('#roles button').first().click();
   await page.locator('.widget-totals button').first().click();await fit();
@@ -124,7 +124,7 @@ async function test(browser,scale){
   assert.equal(await page.locator('#empty:visible').count(),1);
   assert.equal(await page.locator('#compact:visible').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('PASS widget',scale+'%','layout, drag/resize commands, 6 platforms, totals, filters, refresh, warning, mode and opacity');
+  console.log('PASS widget',scale+'%','layout, drag/resize commands, 7 platforms, totals, filters, refresh, warning, mode and opacity');
   await page.close();
 }
 (async()=>{

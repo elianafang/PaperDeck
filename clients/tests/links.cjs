@@ -2,7 +2,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
 (async()=>{
  const b=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--disable-background-networking','--disable-extensions']});
  const root=path.resolve(process.argv[2]);
- const version=JSON.parse(fs.readFileSync(path.join(root,'release.js'),'utf8').split(' = ')[1].trim().replace(/;$/,'')).version;
+ const release=JSON.parse(fs.readFileSync(path.join(root,'release.js'),'utf8').split(' = ')[1].trim().replace(/;$/,''));
+ const version=release.artifact||release.version;
  const files={mac:'mac.zip',windows:'windows-x64.zip',android:'android.apk'};
  const pkg=k=>'/releases/PaperDeck-'+version+'-'+files[k];
  for(const k in files)assert(fs.statSync(path.join(root,pkg(k))).size>0);

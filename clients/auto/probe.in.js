@@ -15,6 +15,7 @@
  if(provider==='Springer Nature' && ['link.springernature.com','my-profile.springernature.com'].includes(host))return 'read';
  const publisher=provider==='Taylor & Francis'||provider==='Wiley';
  const login=publisher ? host==='accounts.taylorfrancis.com'||host==='wiley.scienceconnect.io' : provider==='Springer Nature' ? host==='idp.springernature.com' :
+             provider==='CMT' ? host==='cmt3.research.microsoft.com' && path==='/User/Login' && !location.hash :
              provider==='OpenReview' ? host==='openreview.net' && path==='/login' :
              provider==='IEEE' && host==='services10.ieee.org' && path==='/idp/SSO.saml2';
  if(login&&(publisher||state==='form'||provider==='Springer Nature')){
@@ -30,7 +31,9 @@
      try {return new URL(a.href).searchParams.get('id')?.endsWith('/Authors');}catch{return false;}
    }))return 'read';
  }
+ if(provider==='CMT' && host==='cmt3.research.microsoft.com' && path!=='/User/Login')return 'read';
  if(provider==='IEEE'){
+   if(host==='publishingportal.ieee.org' && /^\/app\/dashboard\/?$/.test(path))return 'read';
    if(host==='ieee.submission.researchexchange.com'&&path.startsWith('/submission/dashboard'))return 'read';
    if(['ieee.org','www.ieee.org'].includes(host)&&path==='/profile/public/createwebaccount/showCreateAccount.html'){
      const link=[...document.querySelectorAll('a')].find(a=>/^sign in(?:\s|$)/i.test(a.innerText.trim())&&a.getClientRects().length);

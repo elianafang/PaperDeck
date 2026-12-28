@@ -28,3 +28,16 @@ body{padding-bottom:calc(var(--sync-height,54px) + 14px)}
 .auto-summary[hidden]{display:none}
 .auto-summary .update-link{min-height:28px;padding:4px 10px;color:var(--pink)}
 .sync-row .sync-cell{flex:1;min-width:0}
+
+.release-history{line-height:1.55;overflow-wrap:anywhere}
+.history-tools{display:flex;gap:10px;align-items:center;margin:4px 0 10px}
+.history-tools button{white-space:nowrap;color:var(--pink)}
+.history-tools input{flex:1;min-width:0}
+.release-history section{padding:16px 0;border-bottom:1px solid var(--line)}
+.release-history h3{margin:9px 0 6px;font-size:16px}
+.release-meta{display:flex;align-items:center;gap:8px;color:var(--pink);font-size:13px;font-variant-numeric:tabular-nums}
+.release-meta span{background:#ff85ad22;border-radius:18px;padding:2px 7px;font-size:11px}
+.release-meta time{margin-left:auto;color:#b6afb8;font-size:12px}
+.release-history ul{padding-left:18px;margin:6px 0 0;font-size:14px}
+.release-history li{margin:6px 0}
+.release-history li::marker{color:var(--pink)}

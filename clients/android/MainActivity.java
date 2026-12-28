@@ -62,7 +62,8 @@ public final class MainActivity extends Activity {
                     else if(cmd.equals("springer"))portal(Automation.SPRINGER);
                     else if(cmd.equals("taylor"))portal(Automation.TAYLOR);
                     else if(cmd.equals("wiley"))portal(Automation.WILEY);
-                    else if(cmd.equals("ieee"))portal("https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all");
+                    else if(cmd.equals("ieee"))portal(Automation.IEEE);
+                    else if(cmd.equals("cmt"))portal(Automation.CMT);
                     else if(cmd.equals("elsevier-cn"))portal("https://webapps.elsevier.cn/st-wechat/manuscript-query");
                     else if(cmd.matches("elsevier-cn/[A-Za-z0-9_-]{1,160}"))
                         portal("https://webapps.elsevier.cn/st-wechat/manuscript-status?id="+cmd.substring(12));
@@ -97,6 +98,7 @@ public final class MainActivity extends Activity {
         return host.equals(h)||host.equals("link.springernature.com")&&"my-profile.springernature.com".equals(h);
     }
     private boolean allowed(Uri u){
+        if("publishingportal.ieee.org".equals(host))return Automation.permits("IEEE",u);
         if("rp.tandfonline.com".equals(host))return Automation.permits("Taylor & Francis",u)||Automation.interactiveOrcid("Taylor & Francis",u);
         if("authors.wiley.com".equals(host))return Automation.permits("Wiley",u)||Automation.interactiveOrcid("Wiley",u);
         if("link.springernature.com".equals(host))return Automation.permits("Springer Nature",u);
@@ -124,6 +126,9 @@ public final class MainActivity extends Activity {
         site.loadUrl(url);
     }
     private String profileKey;
+    private Automation.CmtBatch cmt;
+    private String nextScript;
+    private int nextPolls;
     private void portal(String target){portal(target,null);}
     void portal(String target,String key){
         profileKey=key;
@@ -135,7 +140,7 @@ public final class MainActivity extends Activity {
         reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
-        String identity=profileKey!=null?profileKey:"rp.tandfonline.com".equals(host)?"Taylor & Francis":"authors.wiley.com".equals(host)?"Wiley":null;
+        String identity=profileKey!=null?profileKey:target.equals(Automation.CMT)?"CMT":"rp.tandfonline.com".equals(host)?"Taylor & Francis":"authors.wiley.com".equals(host)?"Wiley":null;
         site=browser(identity);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
         site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
@@ -146,24 +151,34 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(v!=site)return;
-                run++;read.setText("读取投稿");read.setEnabled(false);reload.setEnabled(true);
+                run++;
+                if(nextScript==null){cmt=null;read.setText("读取投稿");reload.setEnabled(true);}
+                read.setEnabled(false);
                 label.setText(Uri.parse(url).getHost());
             }
             @Override public void onPageFinished(WebView v,String url){
-                if(v==site && reload.isEnabled())read.setEnabled(listHost(Uri.parse(url).getHost()));
+                if(v!=site || !url.equals(v.getUrl()))return;
+                if(nextScript!=null){
+                    String script=nextScript;nextScript=null;poll(run,script,nextPolls);
+                }else if(reload.isEnabled())read.setEnabled(listHost(Uri.parse(url).getHost()));
             }
         });
         site.loadUrl(target);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private void stop(String err){
-        toast(err);read.setText("读取投稿");read.setEnabled(true);reload.setEnabled(true);
+        cmt=null;nextScript=null;toast(err);read.setText("读取投稿");read.setEnabled(true);reload.setEnabled(true);
     }
     private void begin(){
         try(InputStream stream=getAssets().open("reader.js"); ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;
             while((n=stream.read(buf))!=-1)bytes.write(buf,0,n);
             read.setEnabled(false);reload.setEnabled(false);read.setText("读取中…");
+            if(Automation.CMT.equals(start)){
+                cmt=new Automation.CmtBatch();
+                final Automation.CmtBatch task=cmt;
+                site.postDelayed(()->{if(site!=null&&task==cmt){run++;stop("读取超时，请进入单场会议后重试。");}},95000);
+            }
             poll(++run,bytes.toString("UTF-8").replace("__RUN_ID__",UUID.randomUUID().toString()),90);
         }catch(IOException e){stop("无法打开读取工具");}
     }
@@ -180,15 +195,22 @@ public final class MainActivity extends Activity {
                 if("".equals(result)){site.postDelayed(()->poll(token,script,left-1),1000);return;}
                 JSONObject obj=new JSONObject((String)result);
                 if(obj.has("error")){stop(obj.getString("error"));return;}
+                if(cmt!=null){
+                    String next=cmt.accept(obj);
+                    if(next!=null){
+                        nextScript=script;nextPolls=left-1;site.loadUrl(next);return;
+                    }
+                    result=cmt.result();
+                }
                 String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
-                String name=host.equals("openreview.net")?"OpenReview":host.startsWith("ieee.")?"IEEE":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
+                String name=host.equals("openreview.net")?"OpenReview":host.equals("publishingportal.ieee.org")?"IEEE":host.equals("cmt3.research.microsoft.com")?"CMT":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
                 home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(profileKey==null?name:profileKey)+")",null);
                 dismiss();
             }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}
         });
     }
     private void dismiss(){
-        run++;WebView old=site;site=null;
+        run++;cmt=null;nextScript=null;WebView old=site;site=null;
         layout.removeView(old);layout.removeView(bar);layout.removeView(label);
         old.destroy();home.setVisibility(View.VISIBLE);
     }

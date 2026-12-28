@@ -10,17 +10,17 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class PaperDeck {
-    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"};
+    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley","CMT"};
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
-    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[0-9a-f]{32}\z");
+    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}\z");
     static string Provider(string key)=>key.Split('~')[0];
     static IEnumerable<string> Logins(){
         return Sites.Concat(Directory.Exists(DataRoot)?Directory.GetFiles(DataRoot,"*.protected")
             .Select(path=>Path.GetFileNameWithoutExtension(path)).Where(Extra):Enumerable.Empty<string>());
     }
-    static bool IsAccountPublisher(string key)=>key!=null && (Provider(key)=="Taylor & Francis" || Provider(key)=="Wiley");
+    static bool IsAccountPublisher(string key)=>key!=null && (Provider(key)=="CMT" || Provider(key)=="Taylor & Francis" || Provider(key)=="Wiley");
     // Bind the publisher's cookies to the saved identity, not the anonymous browser
     // or another login. A password-only edit keeps the existing session.
     string PublisherSession(string key,string user){
@@ -190,6 +190,7 @@ sealed partial class PaperDeck {
              name=="OpenReview"&&u.Host=="openreview.net"&&u.AbsolutePath=="/login"||
              name=="Springer Nature"&&u.Host=="idp.springernature.com"&&
                  new[]{"/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"}.Contains(u.AbsolutePath)||
+             name=="CMT"&&u.Host=="cmt3.research.microsoft.com"&&u.AbsolutePath=="/User/Login"&&u.Fragment==""||
              name=="IEEE"&&u.Host=="services10.ieee.org"&&u.AbsolutePath=="/idp/SSO.saml2");
     }
     static long Retry(string v){
@@ -197,6 +198,35 @@ sealed partial class PaperDeck {
         if(long.TryParse(v,out seconds)&&seconds>0&&seconds<=31536000)return seconds*1000;
         if(DateTimeOffset.TryParse(v,out until))return Math.Max(30000L,(long)(until-DateTimeOffset.UtcNow).TotalMilliseconds);
         return 300000L;
+    }
+    // Keep the traversal and the collected papers in memory, outside the website.
+    // Commit only after each expected Author Console has returned a complete list.
+    sealed class CmtBatch {
+        public sealed class Page {
+            public string[] sites {get;set;}
+            public string site {get;set;}
+            public object[] rows {get;set;}
+        }
+        readonly Queue<string> remaining=new Queue<string>();
+        readonly List<object> rows=new List<object>();
+        string expected;
+        public string Accept(Page page){
+            if(page.sites!=null){
+                if(expected!=null||page.sites.Length==0||page.sites.Length>100)throw new InvalidDataException();
+                foreach(string site in page.sites.Distinct(StringComparer.OrdinalIgnoreCase)){
+                    if(site==null||!System.Text.RegularExpressions.Regex.IsMatch(site,@"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z"))throw new InvalidDataException();
+                    remaining.Enqueue(site);
+                }
+            }else{
+                if(page.rows==null || (expected!=null && !String.Equals(page.site,expected,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException();
+                rows.AddRange(page.rows);
+                if(rows.Count>5000)throw new InvalidDataException();
+            }
+            if(remaining.Count==0)return null;
+            expected=remaining.Dequeue();
+            return "https://cmt3.research.microsoft.com/"+expected+"/";
+        }
+        public object Result(){return new{rows};}
     }
     async Task Sync(string profile){
         string name=Provider(profile);
@@ -210,6 +240,7 @@ sealed partial class PaperDeck {
             var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant())+(name=="Elsevier"?
                 "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(profile))["username"]:""));
             var host=new Uri(baseUrl).Host;
+            var batch=name=="CMT"?new CmtBatch():null;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);
             string reader=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
             // A collapsed widget must not turn the publisher dashboard into
@@ -265,10 +296,15 @@ sealed partial class PaperDeck {
                     string payload=json.Deserialize<string>(await c.ExecuteScriptAsync(reader));
                     if(g!=generation||String.IsNullOrEmpty(payload))continue;
                     var obj=json.Deserialize<Dictionary<string,object>>(payload);
+                    if(batch!=null && !obj.ContainsKey("error")){
+                        var next=batch.Accept(json.Deserialize<CmtBatch.Page>(payload));
+                        if(next!=null){loaded=false;c.Navigate(next);continue;}
+                        payload=json.Serialize(batch.Result());
+                    }
                     if(obj.ContainsKey("rows")){data=payload;reason="ok";}
                     else if(obj.ContainsKey("limited")&&true.Equals(obj["limited"])){
                         reason="limit";retry=Retry(Convert.ToString(obj["retry"]));
-                    }else reason="error";
+                    }else reason=batch==null?"error":"incomplete";
                     break;
                 }
                 if(new[]{"manual","limit","verify","denied"}.Contains(phase)){reason=phase;break;}
