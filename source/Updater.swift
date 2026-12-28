@@ -104,10 +104,39 @@ final class Updater: NSObject, ObservableObject {
 
     @objc func manual() { check(manual: true) }
 
-    private func message(_ title: String, _ detail: String, install: Bool = false) -> Bool {
+    static func updateNotesView(_ items: [String]) -> NSView {
+        let width: CGFloat = 318
+        let heading = NSTextField(labelWithString: "本次更新")
+        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 7
+        stack.addArrangedSubview(heading)
+        for item in items {
+            let row = NSStackView()
+            row.alignment = .firstBaseline
+            row.spacing = 7
+            let dot = NSTextField(labelWithString: "•")
+            dot.textColor = .systemPink
+            dot.font = .systemFont(ofSize: 14, weight: .bold)
+            let label = NSTextField(wrappingLabelWithString: item)
+            label.font = .systemFont(ofSize: 13)
+            label.preferredMaxLayoutWidth = width - 20
+            label.widthAnchor.constraint(equalToConstant: width - 20).isActive = true
+            row.addArrangedSubview(dot)
+            row.addArrangedSubview(label)
+            stack.addArrangedSubview(row)
+        }
+        stack.setFrameSize(NSSize(width: width, height: stack.fittingSize.height))
+        return stack
+    }
+
+    private func message(_ title: String, _ detail: String, install: Bool = false, notes: [String] = []) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = detail
+        if !notes.isEmpty { alert.accessoryView = Self.updateNotesView(notes) }
         alert.addButton(withTitle: install ? "安装并重启" : "好")
         if install { alert.addButton(withTitle: "稍后") }
         alert.window.level = .floating
@@ -140,7 +169,7 @@ final class Updater: NSObject, ObservableObject {
                 let release = try Release.verified(data)
                 guard release.build > current else {
                     phase = .idle
-                    if manual { _ = message("PaperDeck 已是最新版本", "当前版本 " + version) }
+                    if manual { _ = message("PaperDeck 已是最新版本", "当前版本 " + version, notes: release.build == current && release.version == version ? release.highlights : []) }
                     return
                 }
                 guard ready(), NSApp.modalWindow == nil else {
@@ -150,7 +179,7 @@ final class Updater: NSObject, ObservableObject {
                 }
                 if manual || !automatic {
                     phase = .available(release.version)
-                    guard message("PaperDeck " + release.version + " 可用", "将验证更新签名和文件完整性，安装 Mac 测试版并重启。此版本尚未通过 Apple 公证。已保存的投稿和设置会保留。", install: true) else { return }
+                    guard message("PaperDeck " + release.version + " 可用", "将验证更新签名和文件完整性，安装 Mac 测试版并重启。此版本尚未通过 Apple 公证。已保存的投稿和设置会保留。", install: true, notes: release.highlights) else { return }
                 }
                 let unattended = !manual && automatic
                 phase = .installing(release.version)

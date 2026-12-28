@@ -218,6 +218,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let review: PaperStore
     private let ieee: IEEEStore
     private let springer: IEEEStore
+    private let cmt = AccountDeck.current?.cmt ?? PaperStore.cmtStore()
     private let publishers = AccountDeck.current?.publishers ?? PublisherStores()
     private static var current:Preferences?
     private static var repairing=false
@@ -265,7 +266,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                            ieee:requested && enabled[1] ? accounts.ieee:nil,
                                            springer:requested && enabled[2] ? accounts.springer:nil,
                                            taylor:requested && enabled[3] ? accounts.taylor:nil,
-                                           wiley:requested && enabled[4] ? accounts.wiley:nil, extras:requested ? accounts.extras?.filter(\.profile.enabled):nil)
+                                           wiley:requested && enabled[4] ? accounts.wiley:nil,
+                                           cmt:requested && enabled[5] ? accounts.cmt:nil, extras:requested ? accounts.extras?.filter(\.profile.enabled):nil)
         do {
             try MacAutoLogin.replace(selected,vault:vault,at:AccountVault.location)
             return true
@@ -293,7 +295,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
               UserDefaults.standard.object(forKey:deviceChoice) as? Bool != false else {return}
         NSApp.activate(ignoringOtherApps:true)
         if let current { current.panel.makeKeyAndOrderFront(nil);return }
-        let logins=[review.login,ieee.login,springer.login]+(AccountDeck.current?.publishers.stores.map(\.login) ?? [])+additional
+        var logins=[review.login,ieee.login,springer.login]+(AccountDeck.current?.publishers.stores.map(\.login) ?? [])+additional
+        if let cmt=AccountDeck.current?.cmt, !logins.contains(where:{$0 === cmt.login}) {logins.append(cmt.login)}
         let retry=logins.filter { $0.enabled && ($0.needsLoginRepair || (migrate && $0.portal == .ieee)) }
         guard !retry.isEmpty else {return}
         repairing=true
@@ -313,6 +316,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     case .ieee: if !ieee.refreshing {ieee.refresh(quiet:true)}
                     case .openReview: if !review.refreshing {review.refresh(quiet:true)}
                     case .springer: if !springer.refreshing {springer.refresh(quiet:true)}
+                    case .cmt: AccountDeck.current?.cmt.refresh(quiet:true)
                     case .taylor, .wiley: AccountDeck.current?.publishers.stores.first{$0.login === login}?.refresh(quiet:true)
                     }
                 }
@@ -342,7 +346,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             guard !finished,Self.current === self,locked,!saving else {return}
             configureRows(.init())
             loadProfiles(names)
-            for (row,name) in zip(rows,[names?.review,names?.ieee,names?.springer,names?.taylor,names?.wiley]) {
+            for (row,name) in zip(rows,[names?.review,names?.ieee,names?.springer,names?.taylor,names?.wiley,names?.cmt]) {
                 row.protect(name,owner:self)
             }
             updatePickers()
@@ -373,7 +377,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 for row in rows.dropFirst(Portal.managed.count) {
                     row.unlock(accounts.extras?.first(where:{$0.profile.id == row.login.accountID})?.secret)
                 }
-                for (row,record) in zip(rows,[accounts.review,accounts.ieee,accounts.springer,accounts.taylor,accounts.wiley]) {
+                for (row,record) in zip(rows,[accounts.review,accounts.ieee,accounts.springer,accounts.taylor,accounts.wiley,accounts.cmt]) {
                     row.unlock(record)
                 }
                 updatePickers()
@@ -389,7 +393,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func configureRows(_ accounts:AccountVault.Accounts){
         let entries=[(review.login,accounts.review),(ieee.login,accounts.ieee),(springer.login,accounts.springer),
-                     (publishers.taylor.login,accounts.taylor),(publishers.wiley.login,accounts.wiley)]
+                     (publishers.taylor.login,accounts.taylor),(publishers.wiley.login,accounts.wiley),(cmt.login,accounts.cmt)]
         accountArea.frame.size.height=Layout.securityHeight+CGFloat(entries.count)*Layout.rowHeight+40
         rows=entries.enumerated().map { index, entry in
             let y=Layout.securityHeight+CGFloat(entries.count-1-index)*Layout.rowHeight
@@ -485,7 +489,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         mark()
     }
     private func draftVault(_ edits:[AccountSecret?]) throws -> AccountVault.Accounts {
-        var result=AccountVault.Accounts(review:edits[0],ieee:edits[1],springer:edits[2],taylor:edits[3],wiley:edits[4])
+        var result=AccountVault.Accounts(review:edits[0],ieee:edits[1],springer:edits[2],taylor:edits[3],wiley:edits[4],cmt:edits[5])
         var seen=Set<String>(), extras=[AccountVault.Extra](), aliases=[String:String]()
         for (i,row) in rows.enumerated() {
             guard let secret=edits[i] else {continue}
@@ -843,6 +847,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func setBusy(_ value:Bool) {
         saving=value
         review.login.savingPreferences=value
+        cmt.login.savingPreferences=value
         ieee.login.savingPreferences=value
         springer.login.savingPreferences=value
         publishers.stores.forEach{$0.login.savingPreferences=value}
@@ -970,6 +975,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         UserDefaults.standard.set(true,forKey:"shownSetup")
         review.login.savingPreferences=false
+        cmt.login.savingPreferences=false
         ieee.login.savingPreferences=false
         springer.login.savingPreferences=false
         publishers.stores.forEach{$0.login.savingPreferences=false}
@@ -986,7 +992,10 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             else if changed || toggled {login.enable()}
             let start=enabled && deviceOK && !login.paused && !login.limited
             starting=starting || start
-            if let journal=publishers.stores.first(where:{$0.login === login}) {
+            if login.portal == .cmt {
+                if changed && row.original?.account != record?.account { cmt.resetLogin(refreshAfter:start) }
+                else if start { cmt.login.hide(); cmt.refresh() }
+            } else if let journal=publishers.stores.first(where:{$0.login === login}) {
                 if changed || toggled { journal.automaticRefresh=enabled }
                 if changed && row.original?.account != record?.account {
                     login.setDashboardConnected(false)

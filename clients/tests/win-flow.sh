@@ -22,5 +22,5 @@ base=Path('windows/PaperDeck.cs').read_text()
 s=s.rstrip()[:-1]+base[base.index('    static string Target'):base.index('    async void Portal')]+'}'
 (p/'Flow.cs').write_text(s)
 PY
-"$DOTNET_ROOT/dotnet" "$DOTNET_ROOT/sdk/8.0.428/Roslyn/bincore/csc.dll" -nologo -nowarn:0649,0169 -noconfig -nostdlib+ -out:"$run/Test.dll" "${refs[@]}" "$run/Flow.cs" tests/WinFlowTest.cs
+"$DOTNET_ROOT/dotnet" "$DOTNET_ROOT/sdk/8.0.428/Roslyn/bincore/csc.dll" -nologo -nowarn:0649,0169 -noconfig -nostdlib+ -out:"$run/Test.dll" "${refs[@]}" "$run/Flow.cs" windows/WidgetLayout.cs tests/WinFlowTest.cs
 "$DOTNET_ROOT/dotnet" "$run/Test.dll" "$stage/win/assets"

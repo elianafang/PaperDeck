@@ -175,5 +175,67 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     let saved = try String(contentsOf:trackerURL,encoding:.utf8)
     try check(!saved.contains("P-4") && !saved.contains(hub.absoluteString), "cache not cleared")
     try check(prefs.stringArray(forKey:SubmissionBlocks.key)?.allSatisfy { Data(base64Encoded:$0)?.count == 32 } == true, "raw identifiers")
+    try verifyDashboardDeletion(dir,prefs)
     print("PASS Elsevier manual re-add, automatic tracking, permanent delete, revisions, batches and data minimization")
+}
+
+// Exercise the desktop, overview and WidgetKit projections from the same live stores.
+// A removed history row changes the local record count, never the active paper count.
+@MainActor
+private func verifyDashboardDeletion(_ dir: URL, _ prefs: UserDefaults) throws {
+    func require(_ test: Bool, _ message: String) throws {
+        if !test { throw SubmissionReadError("Dashboard deletion: " + message) }
+    }
+    let conferenceRows = (1...17).map { i in
+        Paper(number: String(i), title: "Conference study \(i)", status: .pending, reviews: nil,
+              averageRating: nil, authorRoles: [.first])
+    }
+    let venue = Venue(name:"Conference", detail:"", console:"Test/2027", pending:17, withdrawn:0, rejected:0, papers:conferenceRows)
+    let conference = PaperStore(seed: Snapshot(date:"test", venues:[venue]), cache:dir.appendingPathComponent("counts-review.json"), defaults:prefs)
+    let papers = (1...27).map { i in
+        IEEEManuscript(number:"Count-\(i)", title:"Journal example \(i)",
+                       status:i<=23 ? "Under Review":"Rejected", publication:"Test", overview:nil)
+    }
+    let file=dir.appendingPathComponent("counts-ieee.json")
+    let stamp=Date(timeIntervalSince1970:12345)
+    try JSONEncoder().encode(IEEESnapshot(date:stamp, manuscripts:papers)).write(to:file)
+    let journal=IEEEStore(cache:file, defaults:prefs)
+    func checkState(_ reviews:Int, _ journals:Int, _ history:Int) throws {
+        let venues = conference.displaySnapshot.venues
+        let rows = journal.displaySnapshot!.manuscripts
+        let index = SubmissionIndex(venues:venues, ieee:rows, elsevier:[])
+        let total = reviews + journals
+        try require(index.totals.total == total && index.totals.pending == total, "total")
+        try require(index.conferenceTotals.total == reviews && index.ieeeTotals.total == journals, "source count")
+        try require(index.statistics(venues[0]).total == reviews, "venue count")
+        let feed=PanelFeed(id:"ieee",name:"IEEE",total:index.ieeeTotals.total,records:rows.count,timestamp:"test",
+                           status:IEEEStore.refreshOutcome(rows,automatic:false))
+        try require(feed.historyCount == history, "history count")
+        if case .succeeded(let text)=feed.footerStatus {
+            try require(text=="已复用登录 · 本机 \(journals+history) 条", "refresh footer")
+        } else {throw SubmissionReadError("Expected successful refresh")}
+        let filtered = SubmissionIndex(venues:venues, ieee:rows, elsevier:[],role:.first)
+        try require(filtered.totals.total == reviews, "author filter")
+        let details=WidgetPapers(index,venues:venues,journals:rows,trackers:[])
+        try require(details.items.count == total && details.preview().listCount == total,"widget count")
+        let widget=WidgetSnapshot(pending:index.totals.pending,accepted:index.totals.accepted,
+                                 conferences:reviews,journals:journals,lastUpdate:stamp,needsAttention:false,preview:details.preview())
+        let path=dir.appendingPathComponent("counts-widget.json")
+        _ = try WidgetSnapshot.publish(widget,at:path)
+        try require(WidgetSnapshot.load(from:path)?.detailCount == total, "published snapshot")
+        try require(journal.snapshot?.date == stamp, "refresh time unchanged")
+    }
+    try checkState(17,23,4)
+    try require(try journal.removeSubmission(papers[0].attemptID,mode:.temporary),"active journal")
+    try checkState(17,22,4)
+    try require(try journal.removeSubmission(papers[24].attemptID,mode:.permanent),"closed journal")
+    try checkState(17,22,3)
+    try require(try conference.removeSubmission(venue.attemptID(conferenceRows[0]),mode:.permanent),"active conference")
+    try checkState(16,22,3)
+    try require(PanelFeed.summary(active:22,records:25,filtered:false)=="22 篇 · 历史 3 篇","journal label")
+    try require(PanelFeed.summary(active:2,records:25,filtered:true)=="2 篇","filter would inflate history")
+    try require(PanelFeed.summary(active:0,records:1,filtered:false)=="历史 1 篇","history-only venue")
+    let restored=IEEEStore(cache:file,defaults:prefs)
+    try require(restored.snapshot?.manuscripts.count == 25,"restart after two deletions")
+    print("PASS removal projections: 40 -> 39 -> 39 -> 38, IEEE records 27 -> 26 -> 25, active, historical, author and widget counts")
 }

@@ -135,6 +135,7 @@ sealed partial class PaperDeck {
             await Emit(new{kind="pinError",ticket,name,mode,blocked=failed>=5,hasPin=File.Exists(FileFor(Gate))});
         }finally{checking=false;}
     }
+    partial void DesktopCommand(Dictionary<string,string> req);
     async void Command(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Local||home.CoreWebView2.Source!=Local)return;
         string name=null;
@@ -143,6 +144,7 @@ sealed partial class PaperDeck {
             if(raw==null||raw.Length>8192)return;
             var req=json.Deserialize<Dictionary<string,string>>(raw);
             var cmd=req["cmd"];
+            if(cmd=="widget"){DesktopCommand(req);return;}
             if(cmd=="init"){
                 LockEditor();await Emit(new{kind="init",hasPin=File.Exists(FileFor(Gate)),accounts=Logins().ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;
             }
@@ -210,7 +212,10 @@ sealed partial class PaperDeck {
             var host=new Uri(baseUrl).Host;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);
             string reader=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
-            remote=new WebView2{Dock=DockStyle.Fill,TabStop=false};
+            // A collapsed widget must not turn the publisher dashboard into
+            // a phone-sized page while a background refresh is in progress.
+            remote=new WebView2{Dock=DockStyle.Fill,TabStop=false,
+                MinimumSize=new System.Drawing.Size(WidgetLayout.Pixels(1024,Dpi),WidgetLayout.Pixels(720,Dpi))};
             Controls.Add(remote);remote.SendToBack();home.BringToFront();
             await InitProfile(remote,profile);Configure(remote);
             var c=remote.CoreWebView2;
@@ -235,7 +240,7 @@ sealed partial class PaperDeck {
             };
             c.Navigate(baseUrl);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            double submitted=0;
+            double submitted=0,identifiedAt=0;
             while(timer.Elapsed.TotalSeconds<95){
                 await Task.Delay(900);
                 if(IsDisposed||popup!=null){reason="offline";break;}
@@ -269,7 +274,10 @@ sealed partial class PaperDeck {
                 if(new[]{"manual","limit","verify","denied"}.Contains(phase)){reason=phase;break;}
                 if(phase=="credentials"||phase=="identify"&&(name=="Springer Nature"||name=="Wiley")){
                     bool identifying=phase=="identify";
-                    if(identifying&&identified)continue;
+                    if(identifying&&identified){
+                        if(name=="Wiley"&&timer.Elapsed.TotalSeconds-identifiedAt>12){reason="manual";break;}
+                        continue;
+                    }
                     if(attempted){
                         if(timer.Elapsed.TotalSeconds-submitted>12){reason="manual";break;}
                         continue;
@@ -279,7 +287,7 @@ sealed partial class PaperDeck {
                     var fields=json.Serialize(new {username=login["username"],password=identifying?"":login["password"]});
                     var fill=File.ReadAllText(Path.Combine(assets,"fill.js")).Replace("__PROVIDER__",name).Replace("__CREDENTIAL__",fields);
                     if(c.Source!=page.AbsoluteUri||!loaded)continue;
-                    if(identifying)identified=true;
+                    if(identifying){identified=true;identifiedAt=timer.Elapsed.TotalSeconds;}
                     else {
                         File.WriteAllText(Pending(profile),"pending");
                         attempted=true;submitted=timer.Elapsed.TotalSeconds;

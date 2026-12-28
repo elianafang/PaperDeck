@@ -3,9 +3,9 @@ import WebKit
 
 enum Portal: String, Codable, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
-    case taylor = "Taylor & Francis", wiley = "Wiley"
+    case taylor = "Taylor & Francis", wiley = "Wiley", cmt = "CMT"
 
-    static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley]
+    static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley,.cmt]
     var usesAuthorDashboard: Bool { self == .taylor || self == .wiley }
     var key: String {
         switch self {
@@ -14,6 +14,7 @@ enum Portal: String, Codable, Sendable {
         case .springer: return "springer"
         case .taylor: return "taylor"
         case .wiley: return "wiley"
+        case .cmt: return "cmt"
         }
     }
     var authorDashboard: URL? {
@@ -29,6 +30,7 @@ enum Portal: String, Codable, Sendable {
         case .ieee: return UUID(uuidString:"64C27807-E586-4631-BEE9-76238160D8B5")!
         case .springer: return UUID(uuidString:"E96AD23A-60D5-4E53-AB52-34F7EB934193")!
         case .taylor: return UUID(uuidString:"C090F27A-E344-42CF-B1AB-55B21F6E99B3")!
+        case .cmt: return UUID(uuidString:"3021EDAC-81AB-4EA9-880C-3622BFF1E94B")!
         case .wiley: return UUID(uuidString:"4B391C85-38F7-4804-94A8-B80B24C8D789")!
         }
     }
@@ -38,15 +40,37 @@ enum Portal: String, Codable, Sendable {
         if self == .springer {
             return ["link.springernature.com","my-profile.springernature.com","idp.springernature.com"].contains(host)
         }
-        if self == .taylor { return ["rp.tandfonline.com","accounts.taylorfrancis.com"].contains(host) }
+        if self == .taylor {
+            // Submission Portal SSO uses both brokers. Neither is a password page.
+            return ["rp.tandfonline.com","accounts.taylorfrancis.com"].contains(host)
+                || (host == "new-api.taylorfrancis.com" && url.path == "/user-auth/authorize")
+                || (host == "api.taylorfrancis.com" && url.path == "/v2/auth/user/auth/authorize")
+                || (host == "new-api.taylorfrancis.com" && (url.path == "/user-auth/callback" || url.path.hasPrefix("/user-auth/callback/")))
+        }
         if self == .wiley { return ["authors.wiley.com","wiley.scienceconnect.io"].contains(host) }
+        if self == .cmt { return host == "cmt3.research.microsoft.com" }
         if self == .openReview { return host == "openreview.net" }
         return host == "ieee.org" || host.hasSuffix(".ieee.org") ||
             // Publishing Portal redirects through this SSO broker. passwordPage remains IEEE-only.
             ["usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"].contains(host)
     }
+    // Only the interactive publisher window may follow these OAuth redirects.
+    // Keep them separate from permits(), which also protects background automation.
+    func isORCIDRoute(_ url: URL) -> Bool {
+        guard usesAuthorDashboard, url.scheme == "https", url.user == nil, url.password == nil,
+              url.port == nil || url.port == 443, let host=url.host else { return false }
+        if host == "orcid.org" { return true }
+        if self == .taylor {
+            return host == "api.taylorfrancis.com" &&
+                ["/v2/auth/user/auth/orcid","/v2/auth/user/auth/orcid/callback"].contains(url.path)
+        }
+        guard ["wiley.scienceconnect.io","scienceconnect.io"].contains(host) else { return false }
+        return ["/api/oauth/2/orcid/start","/api/oauth/2/orcid/callback",
+                "/proxy/api/oauth/2/orcid/start","/proxy/api/oauth/2/orcid/callback"].contains(url.path)
+    }
     func passwordPage(_ url:URL) -> Bool {
         guard permits(url) else { return false }
+        if self == .cmt { return url.path == "/User/Login" && url.fragment == nil }
         if self == .taylor {
             return url.host=="accounts.taylorfrancis.com" && url.path=="/identity" &&
                 url.fragment?.split(separator:"?").first == "/login"
@@ -97,6 +121,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private(set) var needsLoginRepair = false
     private var openedSignIn = false
     private var identified = false
+    private var identifiedAt: TimeInterval?
     private var loginPageSince: TimeInterval?
     private lazy var dataStore = WKWebsiteDataStore(forIdentifier: accountID ?? portal.storeID)
     var enabled: Bool { defaults.bool(forKey: enabledKey) }
@@ -138,6 +163,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         attemptedAt = nil
         openedSignIn = false
         identified = false
+        identifiedAt = nil
         loginPageSince = nil
     }
 
@@ -156,12 +182,59 @@ final class PortalLogin: NSObject, WKUIDelegate {
 
     func hide() { window?.orderOut(nil) }
 
+    private weak var windowHint:NSTextField?
+    private weak var windowRead:NSButton?
+    private weak var windowHome:NSButton?
+    func consoleFeedback(_ status:SubmissionRefreshStatus) {
+        guard let label=windowHint else {return}
+        let message:String
+        var busy=false
+        switch status {
+        case .running(let s): message=s; busy=true
+        case .partial(let s),.failed(let s): message=s
+        case .succeeded(let s): message=s ?? "已读取"
+        default:
+            message = portal == .cmt ? "在 My Conferences 批量读取，或选择会议后切换到 Author Console" :
+                "可在官网登录页选择 ORCID，登录后读取投稿"
+        }
+        label.stringValue=message
+        label.toolTip=message
+        windowRead?.isEnabled = !busy
+        windowHome?.isEnabled = !busy
+    }
+    var readConsole: (() -> Void)?
+    var conferenceList: (() -> Void)?
+    @objc private func readAuthorConsole() { readConsole?() }
+    @objc private func showConferenceList() { conferenceList?() }
     func show(_ web: WKWebView) {
         if window == nil {
             let w = NSWindow(contentRect: web.frame, styleMask:[.titled,.resizable,.closable,.miniaturizable],
                              backing:.buffered, defer:false)
             w.isReleasedWhenClosed = false
-            w.contentView = web
+            if portal == .cmt || portal.usesAuthorDashboard {
+                let host=NSView(frame:web.frame)
+                let home=NSButton(title:portal == .cmt ? "我的会议" : "重新打开",target:self,action:#selector(showConferenceList))
+                let hint=NSTextField(labelWithString:"")
+                hint.lineBreakMode = .byTruncatingTail
+                hint.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+                let read=NSButton(title:"读取投稿",target:self,action:#selector(readAuthorConsole))
+                windowHome=home; windowHint=hint; windowRead=read
+                let bar=NSStackView(views:[home,hint,read])
+                bar.distribution = .equalSpacing
+                consoleFeedback(.idle)
+                for v in [bar,web] as [NSView] { host.addSubview(v); v.translatesAutoresizingMaskIntoConstraints=false }
+                NSLayoutConstraint.activate([
+                    bar.leadingAnchor.constraint(equalTo:host.leadingAnchor,constant:12),
+                    bar.trailingAnchor.constraint(equalTo:host.trailingAnchor,constant:-12),
+                    bar.topAnchor.constraint(equalTo:host.topAnchor,constant:8),
+                    web.topAnchor.constraint(equalTo:bar.bottomAnchor,constant:8),
+                    web.leadingAnchor.constraint(equalTo:host.leadingAnchor),
+                    web.trailingAnchor.constraint(equalTo:host.trailingAnchor),
+                    web.bottomAnchor.constraint(equalTo:host.bottomAnchor)
+                ])
+                w.contentMinSize=NSSize(width:720,height:460)
+                w.contentView=host
+            } else { w.contentView = web }
             let name = windowName
             hostObservation = web.observe(\.url,options:[.initial,.new]) { [weak w] view, _ in
                 let host = view.url?.host ?? "投稿登录"
@@ -177,7 +250,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if action.targetFrame == nil, let url = action.request.url, portal.permits(url) {
+        if action.targetFrame == nil, let url = action.request.url, portal.permits(url) || (visible && portal.isORCIDRoute(url)) {
             webView.load(action.request)
         }
         return nil
@@ -331,6 +404,8 @@ final class PortalLogin: NSObject, WKUIDelegate {
     const text = (document.body?.innerText || '').toLowerCase();
     if (/too many (?:requests|attempts|login|access)|rate[ -]?limit|(?:access|request|login|attempt) limit|temporarily (?:blocked|locked)|try again (?:later|in [0-9])|访问次数过多|请求过于频繁|请求次数过多|操作频繁/.test(text)) return 'limit';
     const visible = e => !!e?.getClientRects().length;
+    if (location.origin==='https://cmt3.research.microsoft.com' && location.pathname==='/User/Login' &&
+        [...document.querySelectorAll('#loginForm .alert-danger')].some(visible)) return 'denied';
     if (/邮箱或密码错误|密码不正确|邮箱或密码不正确|invalid email or password|incorrect (?:email|password|username)|invalid (?:credentials|username|password|email|user name)|password is incorrect|authentication failed|account (?:is )?locked|wrong password|sign in unsuccessful|password combination.{0,50}does not match|unable to sign in|username or password (?:is|are) (?:incorrect|invalid)/.test(text)) return 'denied';
     if (/\bcaptcha\b|人机验证|验证码|one.time (?:passcode|password)|verification code|enter (?:the |a )?code|two.factor authentication|multi.factor authentication|verify (?:your|the) identity|additional verification|security code|check your (?:email|inbox)|verify it.s you|authenticator app/.test(text)
       || [...document.querySelectorAll('input[autocomplete="one-time-code"],iframe[title*="captcha" i],iframe[title*="challenge" i]')].some(visible)) return 'verify';
@@ -349,10 +424,12 @@ final class PortalLogin: NSObject, WKUIDelegate {
     const publisherForm = isTF || isWiley;
     const isSN = provider === 'Springer Nature';
     const isOR = provider === 'OpenReview';
+    const isCMT = provider === 'CMT';
     const trusted = () => window===window.top && !location.username && !location.password &&
       (isTF ? location.origin==='https://accounts.taylorfrancis.com' && /^\/identity\/?$/.test(location.pathname) && location.hash.split('?')[0]==='#/login'
             : isWiley ? location.origin==='https://wiley.scienceconnect.io' && location.pathname==='/login' && !location.hash.replace(/^#$/,'')
             : isSN ? location.origin==='https://idp.springernature.com' && /^\/auth\/personal(?:\/springernature(?:\/(?:login|password))?)?$/.test(location.pathname)
+            : isCMT ? location.origin==='https://cmt3.research.microsoft.com' && location.pathname==='/User/Login' && !location.hash
             : isOR ? location.origin==='https://openreview.net' && location.pathname==='/login'
             : provider==='IEEE' && location.origin==='https://services10.ieee.org' && location.pathname==='/idp/SSO.saml2');
     if (!trusted()) return 'manual';
@@ -361,8 +438,8 @@ final class PortalLogin: NSObject, WKUIDelegate {
     };
     const visible = e => !!e?.getClientRects().length && !e.disabled && !e.readOnly;
     const user = document.querySelector(isTF ? 'input#inputEmail[name="inputEmail"]' :
-      isWiley ? 'input[name="email"],input#email-input,input[autocomplete="username"]' : isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
-    const secret = document.querySelector(publisherForm ? 'input[type="password"]:not([autocomplete="new-password"])' : isOR ? '#password-input' : isSN ? 'input[type="password"]:not([autocomplete="new-password"])' : 'input[name="pf.pass"]');
+      isWiley ? 'input[name="email"],input#email-input,input[autocomplete="username"]' : isCMT ? '#loginForm #emailTextbox' : isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
+    const secret = document.querySelector(publisherForm ? 'input[type="password"]:not([autocomplete="new-password"])' : isCMT ? '#loginForm #passwordTextbox' : isOR ? '#password-input' : isSN ? 'input[type="password"]:not([autocomplete="new-password"])' : 'input[name="pf.pass"]');
     if (isSN && /create (?:your |an? )?account|reset your password|create (?:a |your )?password/i.test(document.querySelector('h1')?.innerText||'')) return 'manual';
     if (publisherForm && (/reset|sign\s*up|register|new password|注册|找回密码|重置密码/i.test(document.querySelector('h1')?.innerText||'') ||
         document.querySelector('input[autocomplete="new-password"],input[autocomplete="one-time-code"]'))) return 'manual';
@@ -376,6 +453,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     const submit = [...(form || document).querySelectorAll('button,input[type="submit"],input[type="image"],input[type="button"]')].find(e => {
        if (!e.getClientRects().length || e.form !== form) return false;
        const label=(e.innerText || (e.type==='image' ? e.alt : e.value) || e.getAttribute?.('aria-label') || e.title || '').trim();
+       if (isCMT) return e.type==='submit' && /^log\s*in$/i.test(label);
        if (isTF) return e.type==='submit' && e.id==='loginBtn' && /^(login|log in|登录)$/i.test(label);
        if (isWiley) return e.type==='submit' && (identify ? e.id==='sign-in-btn' && /^(continue|next|继续|下一步)$/i.test(label) : /^(log\s*in|sign\s*in|continue|登录|继续)$/i.test(label));
        return identify ? /^(?:continue|next)$/i.test(label) : isOR ? /^login to openreview$/i.test(label) : isSN ? /^(?:log\s*in|sign\s*in|continue)$/i.test(label) : /^sign\s*in$/i.test(label);
@@ -386,6 +464,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
       (publisherForm ? form && (!form.getAttribute('action') || form.getAttribute('action')==='#') &&
           new URL(form.action || location.href).origin===location.origin && !submit.hasAttribute('formaction') &&
           !form.target && !submit.formTarget && (identify || form.querySelectorAll('input[type=password]').length===1) :
+       isCMT ? form?.id==='loginForm' && form.method==='post' && !form.getAttribute('action') &&
+          new URL(form.action).origin===location.origin && !form.target && !submit.formTarget &&
+          !submit.hasAttribute('formaction') && form.querySelectorAll('input[type=password]').length===1 :
        isOR ? submit.type==='button' && (!form || !form.hasAttribute('action')) :
        (!isSN || identify || form?.querySelectorAll('input[type=password]').length===1) && form?.method.toLowerCase()==='post' && new URL(form.action).origin===location.origin) &&
       (!submit.hasAttribute('formaction') || new URL(submit.formAction).origin===location.origin) &&
@@ -462,7 +543,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         if let attemptedAt {
             let elapsed=now-attemptedAt
             if state=="form", elapsed>10 {
-                throw SubmissionReadError(site+" 仍停留在登录表单，请检查官网提示")
+                throw SubmissionReadError(site + (portal == .ieee ? " 仍停留在登录表单，请点 ↗ 检查官网提示" : " 仍停留在登录表单，请检查官网提示"))
             }
             if state=="action", elapsed>6 { throw manual }
             if portal == .ieee, !recoveredDashboard, elapsed>12, ["blank","redirect","expired","handoff"].contains(state) {
@@ -484,6 +565,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
         let ready = try? await web.callAsyncJavaScript(Self.validate+"return identify ? 'identify' : 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String
         let identifying = ready=="identify"
         if identifying && identified {
+            if portal == .wiley, let identifiedAt, now-identifiedAt > 12 {
+                throw SubmissionReadError("Wiley 仍停留在邮箱页，请在官网继续登录或选择 ORCID")
+            }
             if now-(loginPageSince ?? now)>35 { throw manual }
             return
         }
@@ -517,6 +601,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         guard web.url==url,!web.isLoading,(!visible || portal != .openReview),canSignIn,!attempted else { throw manual }
         if identifying {
             identified=true
+            identifiedAt=now
             let result = try? await web.callAsyncJavaScript(Self.validate+Self.fill,
                 arguments:["account":credential.account,"password":"","provider":site],in:nil,contentWorld:.defaultClient) as? String
             if result=="manual" || result=="wait" { throw manual }
@@ -525,7 +610,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         attemptedAt=ProcessInfo.processInfo.systemUptime
         // attemptedAt already limits this refresh to one submission. Only an
         // explicit refusal or security challenge should survive an IEEE restart.
-        if portal == .springer || portal == .openReview { pause() }
+        if portal == .springer || portal == .openReview || portal == .cmt { pause() }
         submissionInFlight = true
         let result = try? await web.callAsyncJavaScript(Self.validate+Self.fill,
             arguments:["account":credential.account,"password":credential.password,"provider":site],in:nil,contentWorld:.defaultClient) as? String

@@ -81,7 +81,11 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
 
     @Published private(set) var snapshot: IEEESnapshot?
     @Published private(set) var refreshing = false
-    @Published private(set) var status = SubmissionRefreshStatus.idle
+    @Published private(set) var status = SubmissionRefreshStatus.idle {
+        didSet { login.consoleFeedback(status) }
+    }
+    private var manualSignIn = false
+    private var readCurrentDashboard = false
     static let springerDashboard = URL(string:"https://link.springernature.com/home/")!
     var isSpringer: Bool { login.portal == .springer }
     var active: Bool { snapshot != nil || login.enabled || login.dashboardConnected || login.accountID != nil || login.visible || connecting }
@@ -111,7 +115,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     private var task: Task<Void, Never>?
 
     init(portal: Portal = .ieee, cache: URL? = nil, defaults: UserDefaults = .standard, accountID:UUID?=nil) {
-        precondition(portal != .openReview)
+        precondition(portal != .openReview && portal != .cmt)
         login = PortalLogin(portal, defaults: defaults, accountID:accountID)
         blocks = SubmissionBlocks(defaults)
         alerts = SubmissionAlertHistory(defaults)
@@ -126,7 +130,44 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             self.status = .retryReady
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
-        navigation.allowedMainURL = portal.permits
+        navigation.allowedMainURL = { [weak self] url in
+            guard let self else { return false }
+            if portal.isORCIDRoute(url) {
+                guard self.login.visible else { return false }
+                self.manualSignIn = true
+                self.login.consoleFeedback(.partial("请在 ORCID 官网完成登录与授权，再返回投稿列表"))
+                return true
+            }
+            return portal.permits(url)
+        }
+        navigation.interactiveSignIn = { [weak login] url in
+            login?.visible == true && portal.isORCIDRoute(url)
+        }
+        if let dashboard=portal.authorDashboard {
+            navigation.onFinish = { [weak self] url in
+                guard let self, self.manualSignIn, self.login.visible, !self.refreshing,
+                      dashboard.host == url.host, url.path == "/dashboard" else { return }
+                self.login.readConsole?()
+            }
+            login.conferenceList = { [weak self] in
+                guard let self, !self.refreshing, self.login.canStartRequest() else { return }
+                // Start from the publisher, never replay a previous POST or OAuth URL.
+                self.manualSignIn = true
+                self.navigation.load(dashboard, in:self.browser)
+                self.login.consoleFeedback(.idle)
+            }
+            login.readConsole = { [weak self] in
+                guard let self, !self.refreshing, let url=self.browser.url, !self.browser.isLoading,
+                      self.navigation.failure == nil, self.login.canStartRequest() else { return }
+                guard dashboard.host == url.host, portal.permits(url), url.path == "/dashboard" else {
+                    self.login.consoleFeedback(.failed("请先完成官网登录，返回作者投稿列表后再读取"))
+                    return
+                }
+                self.readCurrentDashboard = true
+                self.manualSignIn = true
+                self.refresh()
+            }
+        }
     }
 
 
@@ -169,6 +210,13 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             login.show(browser)
             return
         }
+        // A failed background attempt may already have a challenge or an
+        // error on screen. Reveal that page without submitting the form again.
+        if !refreshing, case .failed = status, navigation.failure == nil,
+           let current=browser.url, isLoginPage(current) || current == Self.dashboard {
+            login.show(browser)
+            return
+        }
         if !refreshing { login.retryLegacyIEEE() }
         if login.canSignIn {
             // Opening the official window must use the same single sign-in
@@ -194,7 +242,10 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         task = Task {
             defer {
                 refreshing = false
-                if login.portal.usesAuthorDashboard { connecting = false }
+                if login.portal.usesAuthorDashboard {
+                    connecting = false
+                    readCurrentDashboard = false
+                }
                 task = nil
                 login.finish()
             }
@@ -231,13 +282,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 try save(IEEESnapshot(date:Date(),manuscripts:merged))
                 UserDefaults.standard.removeObject(forKey:"IEEE.lastReadError")
                 login.signedIn()
-                let kept = merged.filter { $0.retained == true }.count
-                if kept > 0 {
-                    status = .partial("官网 \(merged.count-kept) 条 · 保留 \(kept) 条待核对")
-                } else {
-                    let method = login.attempted ? "自动登录" : "已复用登录"
-                    status = .succeeded("\(method) · \(merged.count) 条")
-                }
+                status = Self.refreshOutcome(merged, automatic: login.attempted)
             } catch {
                 if login.portal == .ieee && CommandLine.arguments.contains("--refresh-ieee") {
                     // No URLs, submission data or identifiers in diagnostics.
@@ -251,7 +296,13 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 }
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = (Task.isCancelled || error is CancellationError) ? .cancelled : .failed(error.localizedDescription)
-                if !(error is CancellationError) && !quiet && !login.visible && !Task.isCancelled && browser.url != nil { login.show(browser) }
+                // A refresh never brings IEEE to the foreground, even when initiated
+                // by the toolbar or by saving preferences. Only connect() shows it.
+                guard login.portal != .ieee else { return }
+                if !(error is CancellationError) && !quiet && !login.visible && !Task.isCancelled && browser.url != nil {
+                    login.show(browser)
+                    login.consoleFeedback(status)
+                }
             }
         }
     }
@@ -311,33 +362,46 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         let manual=SubmissionReadError("请在投稿平台打开 " + portal.rawValue + "，登录后刷新")
         login.begin()
         // Don't navigate away from an in-progress sign-in or challenge.
-        if !(login.visible && browser.url != nil && browser.url?.host != url.host && navigation.failure == nil) {
+        if !readCurrentDashboard && !(login.visible && browser.url != nil && browser.url?.host != url.host && navigation.failure == nil) {
+            manualSignIn = false
             navigation.load(url,in:browser)
         }
         let end=ProcessInfo.processInfo.systemUptime + (quiet && !login.enabled ? 40 : 120)
         var last=""
         var showedLogin = login.visible
+        var loadingSince: TimeInterval?
         while ProcessInfo.processInfo.systemUptime < end {
             try await Task.sleep(nanoseconds:500_000_000)
             try login.checkLimit()
             if let error=navigation.failure { throw error }
-            guard !browser.isLoading, let page=browser.url, portal.permits(page) else {continue}
             if !quiet && (showedLogin || connecting) && !login.visible { throw CancellationError() }
+            if browser.isLoading || browser.url == nil {
+                let now = ProcessInfo.processInfo.systemUptime
+                if loadingSince == nil { loadingSince=now }
+                if now-(loadingSince ?? now) > 20 {
+                    throw SubmissionReadError(portal.rawValue + " 加载较慢，请等待网页或点「重新打开」")
+                }
+                continue
+            }
+            loadingSince=nil
+            guard let page=browser.url else { continue }
+            if portal.isORCIDRoute(page) {
+                manualSignIn = true
+                status = .partial("请在 ORCID 官网完成登录与授权，返回列表后可点「读取投稿」")
+                return
+            }
+            guard portal.permits(page) else { throw manual }
             if page.host != url.host {
                 last=""
-                if login.enabled && !login.paused || login.attempted {
+                if !manualSignIn && ((login.enabled && !login.paused) || login.attempted) {
                     do {
                         try await login.advance(browser)
                         if login.attempted {status = .running("正在自动登录…")}
                         continue
                     } catch {
-                        if login.limited || quiet || login.needsLoginRepair {throw error}
-                        if !login.visible { login.show(browser) }
-                        showedLogin=true
-                        status = .running(error.localizedDescription)
-                        // A challenge stays in the same window; never repeat a submit.
-                        if !login.paused && !login.attempted { throw error }
-                        continue
+                        // Keep the actual form intact. Do not loop on the same challenge.
+                        if !quiet { manualSignIn = true }
+                        throw error
                     }
                 }
                 // Let silent sign-in redirects finish before treating the session as expired.
@@ -348,7 +412,12 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 }
                 if !login.visible { login.show(browser) }
                 showedLogin = true
-                status = .running("请在官网窗口完成登录")
+                manualSignIn = true
+                if portal.passwordPage(page) {
+                    status = .partial("请在官网登录（可选 ORCID），返回列表后可点「读取投稿」")
+                    return
+                }
+                status = .running("正在前往官网登录页…")
                 continue
             }
             guard page.path == "/dashboard" else { continue }
@@ -363,8 +432,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             try Task.checkCancellation()
             try save(IEEESnapshot(date:Date(),manuscripts:rows))
             login.signedIn()
-            let kept=rows.filter { $0.retained == true }.count
-            status = kept==0 ? .succeeded((login.attempted ? "自动登录 · " : "已复用登录 · ")+"已同步 \(rows.count) 条") : .partial("官网 \(rows.count-kept) 条 · 保留 \(kept) 条待核对")
+            status = Self.refreshOutcome(rows, automatic: login.attempted)
             return
         }
         throw manual
@@ -420,13 +488,25 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         snapshot = updated
     }
 
+    // Keep the authentication result separate from local totals. Selection,
+    // profile merging and deletion can all change those without a new login.
+    static func refreshOutcome(_ rows: [IEEEManuscript], automatic: Bool) -> SubmissionRefreshStatus {
+        let kept = rows.filter { $0.retained == true }.count
+        if kept > 0 { return .partial("本机 \(rows.count) 条 · 其中 \(kept) 条待核对") }
+        return .succeeded(automatic ? "自动登录" : "已复用登录")
+    }
+
     func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
         guard var next = snapshot, let i = next.manuscripts.firstIndex(where: { $0.attemptID == id }) else { return false }
         guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
         let paper = next.manuscripts.remove(at: i)
         try save(next, notify: false)
         if mode == .permanent { blocks.block(paper.removalID) }
-        if case .succeeded = status { status = .succeeded() }
+        if case .partial = status {
+            // A local deletion is not a successful network refresh.
+            let kept = next.manuscripts.filter { $0.retained == true }.count
+            status = .partial(kept > 0 ? "本机 \(next.manuscripts.count) 条 · 其中 \(kept) 条待核对" : "上次官网未返回全部记录")
+        }
         return true
     }
 
@@ -559,7 +639,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             try await Task.sleep(nanoseconds: 400_000_000)
         }
         if let current = browser.url, isLoginPage(current) || current.host=="usermanagement.chronoshub.tech" || current.path=="/app/login" {
-            throw SubmissionReadError("等待 IEEE 登录超时")
+            throw SubmissionReadError("IEEE 登录超时，请点 ↗ 查看官网提示")
         }
         throw SubmissionReadError(timeoutMessage)
     }

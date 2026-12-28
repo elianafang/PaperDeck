@@ -44,7 +44,7 @@ enum PortableExport {
         }
         for v in venues {
             for p in v.papers ?? [] {
-                append(v.attemptID(p),"OpenReview",v.displayName,p.number,p.title,p.status,p.byline,p.authorRoles,p.submittedAt,
+                append(v.attemptID(p),v.platform,v.displayName,p.number,p.title,p.status,p.byline,p.authorRoles,p.submittedAt,
                        key:v.console,rating:p.averageRating ?? "",assessment:p.overallAssessments?.joined(separator:" / ") ?? "")
             }
         }

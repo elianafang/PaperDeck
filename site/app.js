@@ -8,7 +8,9 @@ const states = {pending:'在投', accepted:'录用', rejected:'拒稿', withdraw
 const venues = {
   cvpr: {name:'CVPR 2027', schedule:'Rebuttal 2027/01/25 → 02/01 08:00 | Notification 2027/02/25', brief:'Rebuttal 01/25→02/01 08:00 | Notification 02/25'},
   arr: {name:'ACL ARR 2026 年 10 月', schedule:'Rebuttal 2026/11/24 – 11/30 | Notification 2026/12/17 · 元评审', brief:'Rebuttal 11/24–11/30 | Notification 12/17'},
-  ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'}
+  ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'},
+  cmt: {name:'DemoConf 2027', platform:'CMT · macOS'},
+  taylor: {name:'Taylor & Francis'}, wiley: {name:'Wiley'}
 };
 // Venue, paper, role, initial outcome, score or editorial stage, review scores or journal.
 const sample = [
@@ -26,11 +28,14 @@ const sample = [
   ['elsevier','Finding Edges in Motion','last','accepted','Accepted','Image and Vision Computing'],
   ['arr','Reading Between Tables','first','pending','3.50/5','3.5/5'],
   ['cvpr','Audio-Guided Video Retrieval','corresponding','withdrawn','—'],
-  ['springer','Mapping Forest Canopies','second','pending','With Editor','Scientific Reports']
+  ['springer','Mapping Forest Canopies','second','pending','With Editor','Scientific Reports'],
+  ['cmt','Tracing Changes in Urban Networks','first','pending','—'],
+  ['taylor','Learning in Community Archives','corresponding','pending','Under Review','Social History'],
+  ['wiley','Seasonal Trends in River Ecology','last','pending','With Editor','Freshwater Biology']
 ];
 
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
-  ({venue,title,role,state,detail,id, reviewsCompleted:venue==="elsevier" && state==="accepted"?2:0, scores:venue==='arr'?extra:null, journal:venues[venue].schedule?null:extra}));
+  ({venue,title,role,state,detail,id, reviewsCompleted:venue==="elsevier" && state==="accepted"?2:0, scores:venue==='arr'?extra:null, journal:extra && !venues[venue].schedule ? extra : null}));
 let papers = initialPapers();
 let filter = '', selected = null, expanded = new Set(['conference','arr']);
 const list = el('submissions');
@@ -72,9 +77,9 @@ function paperRow(p) {
     <div>投稿日期　${p.venue==='arr'?'2026-10-':'2026-11-'}${12+p.id}</div>
     ${current(p)?'':'<div>历史投稿 · 不计入统计</div>'}</div></div>`;
 }
-const keys=['conference','ieee','elsevier','springer'];
-const sources=['OpenReview','IEEE','Elsevier','Springer Nature'];
-const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42'];
+const keys=['conference','ieee','elsevier','springer','cmt','taylor','wiley'];
+const sources=['OpenReview','IEEE','Elsevier','Springer Nature',venues.cmt.platform,venues.taylor.name,venues.wiley.name];
+const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42','2027-02-03 10:24:43','2027-02-03 10:24:44','2027-02-03 10:24:45'];
 let syncTimes=initialTimes.slice();
 const connected=new Set(keys.slice(0,2));
 const sourceFor=p=>venues[p.venue].schedule?'conference':p.venue;
@@ -189,8 +194,9 @@ function miniSource(rows, i) {
       p.venue==='arr'?'ARR 2026.10':venues[p.venue].name;
     names.set(name,(names.get(name)||0)+1);
   }
-  const progress=['有评分','审稿中','有审回','审稿中'][i];
-  const n=group.filter(p=>i===0?/\d/.test(p.detail):i!==2?p.detail==='Under Review':p.reviewsCompleted>0).length;
+  const ratings=keys[i]==='conference'||keys[i]==='cmt';
+  const progress=ratings?'有评分':keys[i]==='elsevier'?'有审回':'审稿中';
+  const n=group.filter(p=>ratings?/\d/.test(p.detail):i!==2?p.detail==='Under Review':p.reviewsCompleted>0).length;
   const busy=el('refresh').disabled&&!demo.classList.contains('checking');
   const line=[...names].sort(([a,u],[b,v])=>v-u||a.localeCompare(b)).map(([name,n])=>
     '<span>'+name+' <b class="quantity">×'+n+'</b></span>').join('<i aria-hidden="true">·</i>');
@@ -237,16 +243,19 @@ function render() {
     Object.entries(states).filter(([key])=>key==='pending'||key==='accepted').map(([key,label]) => makeFilter(key,count(records,key)+' '+label,label)).join('');
   el('inventory').querySelector('.legend').innerHTML = Object.entries(roles).map(([key,label]) =>
     makeFilter(key,dot(key)+label+' '+count(records,key)+' 篇',label)).join('');
-  const groupLabel = (name, n) => `<span>${name==='OpenReview'?'会议':'期刊'}投稿</span><small>${name}</small><b>${n} 篇</b>`;
-  let conference = '', journal = '', total = 0;
+  const groupLabel = (name, n) => `<span>${name==='OpenReview'||name===venues.cmt.platform?'会议':'期刊'}投稿</span><small>${name}</small><b>${n} 篇</b>`;
+  let conference = '', otherConferences = '', journal = '', total = 0;
   for (const key of groups) {
     const rows = visible.filter(p=>p.venue===key);
     const {name,schedule} = venues[key];
     const activeRows=rows.filter(current);
-    const head=schedule ? '<div class="peer detail-head"><span>编号</span><span>论文标题</span><span class="score">Average Rating'+(key==='arr'?'<small>Overall Assessment</small>':'')+'</span><span>状态</span></div>' :
+    const head=(schedule || key==='cmt') ? '<div class="peer detail-head"><span>编号</span><span>论文标题</span><span class="score">Average Rating'+(key==='arr'?'<small>Overall Assessment</small>':'')+'</span><span>状态</span></div>' :
       '<div class="editorial detail-head"><span>论文标题 / <span class="journal-name">期刊 / </span>编号</span><span>投稿状态</span></div>';
     const body=head+rows.map(paperRow).join('');
-    if (!schedule) {
+    if (key==='cmt') {
+      otherConferences += section(key,groupLabel(venues.cmt.platform,activeRows.length),
+        '<div class="data labels"><span>'+name+'</span></div>'+body,'group');
+    } else if (!schedule) {
       journal += section(key,groupLabel(name,activeRows.length),body,'group');
     } else {
       total += activeRows.length;
@@ -258,7 +267,7 @@ function render() {
   if (conference) conference = section('conference',groupLabel('OpenReview',total),
     '<div class="data labels"><span>会议 · AoE</span><span>稿件</span><span>在投</span><span>录用</span></div>'+conference,'group');
   const filterNote = filter ? `<button class="clear" data-filter="">${states[filter] || roles[filter]} · ${visible.length} 篇　清除筛选 ×</button>` : '';
-  list.innerHTML = filterNote + conference + journal + (!connected.size?'<button class="more-sources">＋ 投稿平台</button>':'');
+  list.innerHTML = filterNote + conference + otherConferences + journal + (!connected.size?'<button class="more-sources">＋ 投稿平台</button>':'');
   el('expand').disabled=!connected.size;
   if (!el('check-update').disabled) el('refresh').disabled=!connected.size;
   list.scrollTop = scroll;
@@ -342,7 +351,10 @@ const updates = [
   [9, 'pending','IEEE TMM 进入外审','Under Review'],
   [5, 'accepted',venues.arr.name+' 新录用 1 篇'],
   [14,'pending','Springer Nature 进入外审','Under Review'],
-  [10,'accepted','Elsevier 新录用 1 篇','Accepted']
+  [10,'accepted','Elsevier 新录用 1 篇','Accepted'],
+  [15,'accepted',venues.cmt.name+' 新录用 1 篇'],
+  [16,'accepted','Taylor & Francis 新录用 1 篇','Accepted'],
+  [17,'pending','Wiley 进入外审','Under Review']
 ];
 el('refresh').onclick = () => {
   previewAlert('');
@@ -367,7 +379,7 @@ el('refresh').onclick = () => {
     el('refresh').disabled = !connected.size;
     const time=new Date([...syncTimes].sort().pop().replace(' ','T')+'+08:00');
     time.setUTCMinutes(time.getUTCMinutes()+1);
-    syncTimes=sources.map((_,i)=>!connected.has(keys[i])?syncTimes[i]:new Date(time.getTime()+8*3600000-(2-i)*1000).toISOString().slice(0,19).replace('T',' '));
+    syncTimes=sources.map((_,i)=>!connected.has(keys[i])?syncTimes[i]:new Date(time.getTime()+8*3600000-(sources.length-1-i)*1000).toISOString().slice(0,19).replace('T',' '));
     el('stamp').textContent = message;
     if (update) previewAlert(message);
     render();

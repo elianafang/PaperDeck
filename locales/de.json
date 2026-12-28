@@ -12,6 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
+    "whatsNew": "Was ist neu in 1.2.26?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -34,6 +35,7 @@
     "publisherDashboard": "Wie verbinde ich Taylor & Francis oder Wiley?"
   },
   "faqA": {
+    "whatsNew": "Das neue Windows-Widget nutzt dieselben Konten, Einstellungen und Beiträge wie das normale Fenster. Auf dem Mac gibt es Microsoft CMT (Vorschau), stille IEEE-Aktualisierungen, korrigierte Archivzahlen nach dem Löschen und Versionshinweise bei der Updatesuche. Die ORCID-Weiterleitung bei Wiley und Taylor & Francis wurde verbessert. Bestätigen Sie den Zugriff auf der offiziellen Website.",
     "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
     "submissionAlerts": "Aktivieren Sie Mitteilungen in den Einstellungen und erlauben Sie sie in macOS. Nach dem ersten Import meldet eine erfolgreiche Aktualisierung neue Einreichungen sowie Änderungen an Status, Bewertungen und verfügbaren Gutachtenzahlen. Titel bleiben verborgen.",
@@ -47,7 +49,7 @@
     "limit": "Gespeicherte Beiträge bleiben sichtbar. Ab der angezeigten Uhrzeit erneut aktualisieren.",
     "ieee": "Auf dem Mac liest PaperDeck „My Manuscripts“ im IEEE Publishing Portal. Bei fehlenden Einträgen kennzeichnet das Widget in der Mitteilungszentrale den letzten bekannten Stand. Windows und Android nutzen weiterhin Research Exchange und setzen die drei Filter nach Möglichkeit auf „All“.",
     "update": "Der Mac sucht beim Start und alle 12 Stunden nach Updates. Per Rechtsklick können Sie die automatische Installation abschalten.",
-    "compare": "Mac bietet ein Desktop-Widget. Windows und Android unterstützen automatische Anmeldung und regelmäßige Aktualisierung. Android lädt Einreichungen von OpenReview und IEEE nach der Anmeldung und aktualisiert sie im Vordergrund. Geräte synchronisieren sich nicht.",
+    "compare": "Mac und Windows bieten Desktop-Widgets. Unter Windows wechseln Sie über ··· oder das Infobereichsmenü zum normalen Fenster. Android aktualisiert im Vordergrund und beim erneuten Öffnen. Daten bleiben auf dem jeweiligen Gerät.",
     "trackedAuthor": "Öffne am Mac die Einstellungen, auf anderen Geräten das Menü ⋯. Gib deinen Namen wie auf der Publikation an. Trenne Varianten durch Kommas.",
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben.",
     "springer": "In der Demo genügt ein Klick auf ▦. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",

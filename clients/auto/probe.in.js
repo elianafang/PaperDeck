@@ -2,6 +2,7 @@
  const provider='__PROVIDER__';
  if(window!==window.top||location.protocol!=='https:'||location.username||location.password||location.port)return 'manual';
  const host=location.hostname,path=location.pathname;
+ if((provider==='Wiley'||provider==='Taylor & Francis') && (host==='orcid.org'||path.includes('/orcid/')))return 'manual';
  const state=(()=>{/*CLASSIFY*/})();
  if(state==='limit'||/^429\b/.test(document.body?.innerText||''))return 'limit';
  if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';

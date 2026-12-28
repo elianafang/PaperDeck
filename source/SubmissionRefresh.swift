@@ -57,6 +57,11 @@ struct SubmissionReadError: LocalizedError {
 @MainActor
 final class SubmissionNavigation: NSObject, WKNavigationDelegate {
     var onLimit: ((String?) -> Void)?
+    var onFinish: ((URL) -> Void)?
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if navigation === current, failure == nil, let url=webView.url { onFinish?(url) }
+    }
+    var interactiveSignIn: ((URL) -> Bool)?
     var allowedMainURL: ((URL) -> Bool)?
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -97,6 +102,11 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
+            // An interactive identity provider may serve a verification document with HTTP 403.
+            if http.statusCode == 403, let url=http.url, interactiveSignIn?(url) == true {
+                decisionHandler(.allow)
+                return
+            }
             if http.statusCode == 503 {
                 unavailableURL = http.url
                 failure = SubmissionReadError("官网服务暂不可用（HTTP 503），请稍后刷新")

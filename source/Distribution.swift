@@ -6,6 +6,13 @@ struct Release: Decodable {
     let build: Int
     let sha256: String
     let bytes: Int
+    // Older signed feeds did not include release notes.
+    let notes: [String]?
+    var highlights: [String] {
+        Array((notes ?? []).filter {
+            (1...56).contains($0.count) && !$0.contains(where: { $0.isNewline })
+        }.prefix(5))
+    }
     static let website = URL(string: "https://paperdeck.pilab.work/")!
     static let publisher = "wPbpdK+6mjbDeR9AnveIQMCwvHW4QI3yXSlh6K3h4Nw="
     var archive: URL { Self.website.appendingPathComponent("releases/PaperDeck-\(version).zip") }

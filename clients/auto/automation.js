@@ -68,11 +68,12 @@
  function draw(){
    refresh.disabled=!!active||!ready;
    refresh.textContent=active?'刷新中…':'↻ 刷新';
-   const rows=[];
+   const rows=[],pulses=[];
    for(const name of names.flatMap(keys)){
      const until=state.until[name]||0;
      const warning=!!(state.failed[name]||state.pause[name]||until>Date.now());
      if(!withPapers.has(provider(name)) && !warning && active!==name && !(dashboard(name)&&state.sessions[name]))continue;
+     if(window.desktopUI?.health)pulses.push({source:provider(name),busy:active===name,warning,updated:state.last[name]||0});
      const msg=active===name?'正在刷新…':until>Date.now()?'访问受限，'+new Date(until).toLocaleString()+' 后可刷新':
        state.pause[name]||state.messages[name]||(state.accounts[name]?'已连接':'本机记录');
      const cell=button('',()=>{
@@ -88,6 +89,7 @@
      rows.push({node:row,priority:active===name?1:warning?0:2});
    }
    renderSyncRows(card,rows);
+   window.desktopUI?.health?.(pulses);
    summary.hidden=!available;
    update.textContent=available?'更新至 '+available:updateText;update.disabled=updating;
    if($('check-now')){$('check-now').textContent=update.textContent;$('check-now').disabled=updating;}
@@ -123,7 +125,7 @@
      pair.append(row,button(n==='Elsevier'?'单次读取':'官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
      area.append(pair);
    }
-   area.append(E('p','Taylor & Francis 请用 Submission Portal 账号，Wiley 请用 CONNECT 账号。也可只使用官网登录。'));
+   area.append(E('p','Taylor & Francis 请用 Submission Portal 账号，Wiley 请用 CONNECT 账号。也可打开官网选择 ORCID，完成授权后回到列表点「读取投稿」。'));
    const line=E('label','自动刷新'), interval=E('select');
    for(const v of [0,15,30,60,120])interval.add(new Option(v?'每 '+v+' 分钟':'仅手动',String(v)));
    interval.value=String(state.period);interval.onchange=()=>{state.period=Number(interval.value);save();};

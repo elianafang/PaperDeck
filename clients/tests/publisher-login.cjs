@@ -39,6 +39,11 @@ async function check(browser,dir) {
     [wi,connect+'#reset',second],
     [wi,connect,second+'<h1>Reset your password</h1>'],
     [wi,connect,second+'<p>Incorrect password</p>'],
+    [wi,'https://orcid.org/signin',second],
+    [tf,'https://orcid.org/oauth/authorize',login],
+    [wi,'https://scienceconnect.io/proxy/api/oauth/2/orcid/callback?code=demo',second],
+    [tf,'https://api.taylorfrancis.com/v2/auth/user/auth/orcid/callback',login],
+    [tf,'https://new-api.taylorfrancis.com/user-auth/authorize',login],
     [wi,'https://different.invalid/login',second],
     [wi,'https://authors.wiley.com/dashboard',second]
   ]){

@@ -198,7 +198,10 @@ struct Venue: Codable {
     }
     // https://aclrollingreview.org/acguidelines#meta-review-form
     var overallAssessmentMaximum: Int? { isARR ? 5 : nil }
+    var isCMT: Bool { console.hasPrefix("cmt:") }
+    var platform: String { isCMT ? "CMT" : "OpenReview" }
     var url: URL {
+        if isCMT { return CMTConsole.url(String(console.dropFirst(4))) ?? CMTConsole.home }
         var page = URLComponents(string: "https://openreview.net/group")!
         page.queryItems = [URLQueryItem(name: "id", value: console)]
         return page.url!
@@ -436,7 +439,8 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let journals = IEEEStore()
         let springer = IEEEStore(portal:.springer)
         springerStore=springer
-        AccountDeck.current=AccountDeck(conferences,journals,springer,publishers)
+        let deck=AccountDeck(conferences,journals,springer,publishers)
+        AccountDeck.current=deck
         Preferences.additionalBusy={AccountDeck.current?.busy == true || AccountDeck.current?.publishers.busy == true}
         let elsevier = ElsevierStore()
         conferenceStore = conferences
@@ -446,7 +450,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self, desktopShown else { return }
             maximizePanel()
         }
-        let stores: [any SubmissionRemoving] = [conferences, journals, springer, elsevier] + publishers.stores
+        let stores: [any SubmissionRemoving] = [conferences, deck.cmt, journals, springer, elsevier] + publishers.stores
         let remove: RemoveSubmission = { [weak self] id, mode in
             var removed=false
             for store in stores + (AccountDeck.current?.extras ?? []) {
@@ -676,6 +680,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let submenu = NSMenu(title: item.title)
         for (title, action) in [
             ("打开 OpenReview", #selector(openConference)),
+            ("打开 CMT", #selector(openCMT)),
             ("打开 IEEE", #selector(openJournal)),
             ("打开 Springer Nature", #selector(openSpringer)),
             ("打开 Taylor & Francis", #selector(openTaylor)),
@@ -688,6 +693,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return item
     }
 
+    @MainActor @objc private func openCMT() { AccountDeck.current?.open(.cmt) }
     @MainActor @objc private func openConference() { conferenceStore?.connect() }
     @MainActor @objc private func exportRecords() {
         NSApp.activate(ignoringOtherApps:true)

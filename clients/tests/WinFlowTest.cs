@@ -13,6 +13,8 @@ namespace System.Windows.Forms { enum DockStyle { Fill } }
 namespace Microsoft.Web.WebView2.Core {
     class CoreWebView2WebMessageReceivedEventArgs { public string Source; public string TryGetWebMessageAsString()=>""; }
     enum CoreWebView2WebErrorStatus { OperationCanceled }
+    class Options { public string ProfileName; }
+    class MockEnvironment { public Options CreateCoreWebView2ControllerOptions()=>new Options(); }
     class Arg {
         public string Uri; public bool Cancel; public int HttpStatusCode=200,StatusCode=200;
         public bool IsSuccess=true; public CoreWebView2WebErrorStatus WebErrorStatus;
@@ -27,15 +29,21 @@ namespace Microsoft.Web.WebView2.WinForms {
         public static int submits, profiles;
         public static string last;
         public bool TabStop;
+        public System.Drawing.Size MinimumSize;
         public System.Windows.Forms.DockStyle Dock;
         public void SendToBack(){}
         public void BringToFront(){}
         public void Dispose(){}
         public Task EnsureCoreWebView2Async(object e)=>Task.CompletedTask;
+        public Task EnsureCoreWebView2Async(object e,Options o){
+            if(o.ProfileName!="pd_fixture")throw new Exception("missing login profile");
+            return Task.CompletedTask;
+        }
         public WebView2 CoreWebView2=>this;
         public event EventHandler<Arg> NavigationStarting,NavigationCompleted,WebResourceResponseReceived;
         public string Source="https://paperdeck.local/index.html";
         public void Navigate(string url){
+            if(MinimumSize.Width<1024||MinimumSize.Height<720)throw new Exception("small dashboard viewport");
             var a=new Arg{Uri=url};
             NavigationStarting?.Invoke(this,a);
             Source=url;
@@ -53,7 +61,8 @@ namespace Microsoft.Web.WebView2.WinForms {
             else if(code.Contains("return 'sent'")){
                 if(!code.Contains("fixture-only"))throw new Exception("Missing simulated input");
                 submits++;success=true;
-                Navigate(Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
+                Navigate(Source.Contains("taylorfrancis")?"https://rp.tandfonline.com/dashboard/":
+                    Source.Contains("wiley")?"https://authors.wiley.com/dashboard":Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("ieee")?"https://ieee.submission.researchexchange.com/submission/dashboard":"https://openreview.net/");
                 return Task.FromResult("\"sent\"");
             }else if(scenario=="blocked")val="verify";
             else if(scenario=="denied")val="denied";
@@ -64,6 +73,10 @@ namespace Microsoft.Web.WebView2.WinForms {
                 Navigate("https://idp.springernature.com/auth/personal/springernature");val="wait";
             }else if(Source.StartsWith("https://ieee.submission.")){
                 Navigate("https://services10.ieee.org/idp/SSO.saml2");val="wait";
+            }else if(Source=="https://rp.tandfonline.com/dashboard/"){
+                Navigate("https://accounts.taylorfrancis.com/identity/#/login");val="wait";
+            }else if(Source=="https://authors.wiley.com/dashboard"){
+                Navigate("https://wiley.scienceconnect.io/login");val="wait";
             }else val="credentials";
             return Task.FromResult(JsonSerializer.Serialize(val));
         }
@@ -76,7 +89,10 @@ class SimJson {
 sealed partial class PaperDeck {
     const string Local="https://paperdeck.local/index.html";
     readonly WebView2 home=new WebView2();
-    object env,popup;
+    readonly MockEnvironment env=new MockEnvironment();
+    const int Dpi=144;
+    object popup;
+    void Portal(string target,string profile=null)=>throw new Exception("unexpected portal");
     List<WebView2> Controls=new List<WebView2>();
     SimJson json=new SimJson();
     bool IsDisposed=false;
@@ -114,22 +130,32 @@ sealed partial class PaperDeck {
         if(app.Consume("IEEE",ticket)!=owner)throw new Exception("missing editor grant");
         try{app.Consume("IEEE",ticket);throw new Exception("duplicate grant");}catch(UnauthorizedAccessException){}
         Console.WriteLine("PASS setup, denial, PIN change, legacy, single-use scoped edit, refresh after lock");
+        StoreSecret("OpenReview",app.json.Serialize(new {username="demo",password="fixture-only"}));
         StoreSecret("Springer Nature",app.json.Serialize(new {username="demo",password="fixture-only"}));
         foreach(string name in new[]{"Taylor & Francis","Wiley"}){
             var route=name=="Wiley"?"wiley":"taylor";
             var home=Target("https://paperdeck.local/connect/"+route);
             var expected=name=="Wiley"?"https://authors.wiley.com/dashboard":"https://rp.tandfonline.com/dashboard/";
             var host=new Uri(expected).Host;
-            var login=name=="Wiley"?"https://wiley.scienceconnect.io/login":"https://accounts.taylorfrancis.com/identity/";
+            var orcid=new Uri("https://orcid.org/signin");
+            var broker=new Uri(name=="Wiley"?"https://scienceconnect.io/proxy/api/oauth/2/orcid/callback":"https://api.taylorfrancis.com/v2/auth/user/auth/orcid");
+            if(!InteractiveOrcid(orcid,host)||!InteractiveOrcid(broker,host)||Allowed(orcid,host)||
+               InteractiveOrcid(new Uri("https://orcid.org.example.invalid/signin"),host)||
+               InteractiveOrcid(orcid,"link.springernature.com")||PasswordPage(name,orcid)||PasswordPage(name,broker))
+                throw new Exception("ORCID isolation");
+            if(name!="Wiley" && (!Allowed(new Uri("https://new-api.taylorfrancis.com/user-auth/authorize"),host)
+                || !Allowed(new Uri("https://api.taylorfrancis.com/v2/auth/user/auth/authorize"),host)
+                || Allowed(new Uri("https://api.taylorfrancis.com/unrelated"),host)))throw new Exception("SSO route");
+            var login=name=="Wiley"?"https://wiley.scienceconnect.io/login":"https://accounts.taylorfrancis.com/identity/#/login";
             if(home!=expected||!Allowed(new Uri(home),host)||!Allowed(new Uri(login),host)
               ||Allowed(new Uri("https://"+host+".example.invalid/dashboard"),host)||Allowed(new Uri("https://openreview.net/login"),host)
-              ||PasswordPage(name,new Uri(login))||IsListHost(host,new Uri(login).Host)||Sites.Contains(name))
+              ||!PasswordPage(name,new Uri(login))||PasswordPage(name,new Uri(home))||IsListHost(host,new Uri(login).Host)||!Sites.Contains(name))
                 throw new Exception(name+" portal isolation");
-            Console.WriteLine("PASS "+name+" dashboard and session-only login host");
+            StoreSecret(name,app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
+            Console.WriteLine("PASS "+name+" dashboard and isolated login host");
         }
         foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley"}){
             var modes=new[]{"fresh","session","blocked","denied","429","attack"};
-            if(name=="Taylor & Francis"||name=="Wiley")modes=modes.Skip(1).ToArray();
             if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
             foreach(string mode in modes){
                 WebView2.profiles=0;

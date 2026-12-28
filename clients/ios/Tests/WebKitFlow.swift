@@ -18,7 +18,7 @@ final class TestWeb:WKWebView {
         let dashboard=provider.authorDashboard?.absoluteString ?? (sn ? "https://link.springernature.com/home/" : or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")
         let signin=provider == .taylor ? "https://accounts.taylorfrancis.com/identity/#/login" :
             provider == .wiley ? "https://wiley.scienceconnect.io/login" : sn ? "https://idp.springernature.com/auth/personal/springernature" : or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
-        let url=mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
+        let url=mode=="orcid" ? "https://orcid.org/signin" : mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
         loaded.append(url)
         var login=sn ? #"<h1>Log in</h1><form method="post" action="/auth/personal" onsubmit="accept();return false"><input type="email"><input type="password"><button>Log in</button></form>"# : or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
         #"<form method="post" action="/idp/SSO.saml2" onsubmit="return false"><input name="pf.username"><input type="password" name="pf.pass"><button type="submit" onclick="accept()">Sign in</button></form><a href="/help">Unable to sign in?</a><a href="/recovery">Unable to sign in</a>"#
@@ -183,12 +183,17 @@ struct Flow {
         print("PASS vault save, denial and unlock")
         for source in [Portal.taylor,.wiley,.openReview,.ieee,.springer] {
             web.provider=source
-            for mode in (source == .springer || source.usesAuthorDashboard) ? ["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
+            for mode in (source == .springer || source.usesAuthorDashboard) ? (source.usesAuthorDashboard ? ["orcid"] : [])+["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
                 defaults.set(mode=="prompt",forKey:CookieChoice.key)
                 print("START",source,mode)
                 let run=PortalRun(source,assets:assets,defaults:defaults)
                 web.mode=mode
                 var sawChallenge=false, sawDenial=false
+                if mode=="orcid" {
+                    run.presentPage={message,host in
+                        if message.contains("ORCID") && host=="orcid.org" {sawChallenge=true}
+                    }
+                }
                 if mode=="denied" {
                     let showError:(String,String)->Void={message,_ in
                         if message.contains("密码"){sawDenial=true}
@@ -207,6 +212,12 @@ struct Flow {
                     var firstVisit:Int?
                     for cycle in 0..<130 {
                         try await Task.sleep(nanoseconds:120_000_000)
+                        if web.mode=="orcid", sawChallenge, !web.isLoading {
+                            let untouched=try await web.evaluateJavaScript("[...document.querySelectorAll('input:not([type=hidden])')].every(e=>!e.value)") as? Bool
+                            precondition(!run.attempted && untouched==true)
+                            web.mode="reuse"
+                            _=web.load(URLRequest(url:URL(string:"https://example.invalid")!))
+                        }
                         if sawDenial && cycle>=25 {
                             let kept=try await web.evaluateJavaScript("window.attempts===1 && document.querySelector('[role=alert]')?.innerText==='Invalid credentials'") as? Bool
                             precondition(kept==true && run.showingPage && defaults.bool(forKey:"denied."+source.rawValue))
@@ -257,9 +268,9 @@ struct Flow {
                 }
                 defer {drive.cancel()}
                 do {
-                    let raw=try await run.run(in:web,account:login,interactive:mode=="prompt" || (mode=="denied" && source == .ieee))
+                    let raw=try await run.run(in:web,account:login,interactive:mode=="orcid" || mode=="prompt" || (mode=="denied" && source == .ieee),visible:mode=="orcid")
                     if mode=="prompt" {precondition(sawChallenge && !defaults.bool(forKey:"paused."+source.rawValue))}
-                    guard ["signup","login","reuse","prompt"].contains(mode),run.attempted==(mode != "reuse"),raw.contains("Example ") else {exit(2)}
+                    guard ["signup","login","reuse","prompt","orcid"].contains(mode),run.attempted==(!["reuse","orcid"].contains(mode)),raw.contains("Example ") else {exit(2)}
                     if source == .ieee {
                         let ok=try await web.evaluateJavaScript("[...document.querySelectorAll('select')].every(e=>e.selectedIndex===1)") as? Bool
                         precondition(ok==true)

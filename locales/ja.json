@@ -12,6 +12,7 @@
     "openHelp": "「このまま開く」が見つからない場合"
   },
   "faq": {
+    "whatsNew": "1.2.26 の新機能は？",
     "multiAccount": "同じサービスに複数のアカウントを追加できますか？",
     "textScale": "文字サイズを変えるには？",
     "submissionAlerts": "Mac で投稿状況の通知を受け取るには？",
@@ -34,6 +35,7 @@
     "publisherDashboard": "Taylor & Francis や Wiley と連携するには？"
   },
   "faqA": {
+    "whatsNew": "Windows の新しいデスクトップウィジェットは通常のウィンドウとアカウント、設定、論文を共有します。Mac では Microsoft CMT（試験提供）、IEEE のバックグラウンド更新、更新内容の表示に対応し、削除後の履歴件数を修正しました。Wiley と Taylor & Francis の ORCID ログイン時の画面遷移を改善しました。認証は公式サイトで行ってください。",
     "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
     "textScale": "Mac の環境設定、Windows と Android の設定で 80%～150% に調整できます。初期値は 100% です。",
     "submissionAlerts": "環境設定で通知を有効にし、macOS でも許可します。初回の取り込み以降、更新成功時に新しい投稿や状態・評価・取得できる査読件数の変化を通知します。タイトルは表示されません。",
@@ -47,7 +49,7 @@
     "limit": "保存済みの論文は引き続き表示されます。表示された時刻になったら更新してください。",
     "ieee": "Mac 版は IEEE Publishing Portal の My Manuscripts を読み取ります。一時的に表示されない投稿には、通知センターで前回の記録であることを示します。Windows 版と Android 版は引き続き Research Exchange で 3 つのフィルターを All に設定します。",
     "update": "Mac では起動時と12時間ごとに更新を確認します。更新ボタンを右クリックして自動インストールを無効にできます。",
-    "compare": "Mac はデスクトップウィジェットに対応。Windows と Android は自動ログインと定期更新に対応します。Android はアカウント接続後に OpenReview と IEEE の投稿を取得し、アプリの使用中に更新します。端末間の自動同期はありません。",
+    "compare": "Mac と Windows はデスクトップウィジェットに対応しています。Windows は「···」またはトレイメニューから通常のウィンドウに戻せます。Android はアプリの使用中と再開時に更新します。データは端末ごとに保存されます。",
     "trackedAuthor": "Mac では環境設定、その他の端末では右上の ⋯ を開きます。 論文に記載した名前を入力します。複数の表記はコンマで区切ります。",
     "feedback": "Mac はメニューバーの猫、他の端末は ⋯ からフィードバックを選びます。本文と任意の連絡先だけをメールサービス経由で送ります。パスワードや未公開情報は書かないでください。",
     "springer": "デモでは▦から選択できます。アプリでは Springer Nature に接続し、Your research → Submitted を確認してください。サンプルデータでのみ検証済みです。接続できない場合も前回の記録を保持します。",

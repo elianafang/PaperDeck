@@ -14,6 +14,11 @@ login_scripts(base.parent,out)
 portal=(source/'PortalLogin.swift').read_text()
 error=(source/'SubmissionRefresh.swift').read_text().split('struct SubmissionReadError:',1)[1].split('\n}',1)[0]
 vault=(source/'PasswordProtection.swift').read_text().replace('import AppKit','import Foundation')
+# CMT is still a Mac-only preview. Exclude its cases and optional fields from iOS.
+portal=portal.replace(', cmt = "CMT"','').replace(',.wiley,.cmt]',',.wiley]')
+portal='\n'.join(line for line in portal.split('\n') if not line.strip().startswith(('case .cmt:', 'if self == .cmt {')))
+vault=(vault.replace(', cmt: AccountSecret?', '').replace(', cmt:String?', '')
+       .replace(' && cmt == nil','').replace('            cmt=accounts.cmt?.account\n',''))
 # Preserve the original envelope. The optional field also decodes pre-tracker vaults.
 marker='var empty: Bool { review == nil && ieee == nil && springer == nil && taylor == nil && wiley == nil && (extras ?? []).isEmpty }'
 if vault.count(marker)!=1:raise RuntimeError('Review the shared vault schema before generating iOS assets')

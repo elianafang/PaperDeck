@@ -17,7 +17,8 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         let sn=AccountSecret(account:"reader@example.invalid",password:"fixture-three")
         let tf=AccountSecret(account:"tf@example.invalid",password:"test-taylor-secret")
         let wi=AccountSecret(account:"wi@example.invalid",password:"test-wiley-secret")
-        let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn,taylor:tf,wiley:wi)
+        let cm=AccountSecret(account:"cm@example.invalid",password:"test-cmt-secret")
+        let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm)
         let auto=MacAutoLogin.file(path)
         if CommandLine.arguments.last=="--publishers" {
             let app=NSApplication.shared
@@ -45,9 +46,9 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         switch CommandLine.arguments.last {
         case "--create":
             let v=try AccountVault.create("mock-123",at:path).saving(pair)
-            try MacAutoLogin.replace(.init(review:nil,ieee:b,springer:sn,taylor:tf,wiley:wi),vault:v,at:path)
+            try MacAutoLogin.replace(.init(review:nil,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm),vault:v,at:path)
             let bytes=try Data(contentsOf:auto)
-            for s in [a.account,b.account,b.password,sn.account,sn.password,tf.account,tf.password,wi.account,wi.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
+            for s in [a.account,b.account,b.password,sn.account,sn.password,tf.account,tf.password,wi.account,wi.password,cm.account,cm.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
             print("PASS local test key and encrypted login file")
         case "--browser":
             guard AccountVault.location.path == path.path else {exit(2)}
@@ -69,12 +70,12 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             #endif
         case "--upgrade-read":
             guard try MacAutoLogin.read(.ieee,at:path)==b,
-                  try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi,
+                  try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm,
                   (try? MacAutoLogin.read(.openReview,at:path))==nil else { exit(6) }
             print("PASS upgraded process read opted-in fixture credentials without re-saving")
         case "--repair-test":
             let original = try Data(contentsOf:path)
-            let selected:Set<Portal> = [.ieee,.springer,.taylor,.wiley]
+            let selected:Set<Portal> = [.ieee,.springer,.taylor,.wiley,.cmt]
             let prior=try Data(contentsOf:auto)
             guard (try? MacAutoLogin.restore(password:"wrong-fixture",enabled:selected,at:path)) == nil,
                   try Data(contentsOf:auto)==prior else {exit(8)}
@@ -83,7 +84,7 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             legacy.removeValue(forKey:"service")
             try JSONSerialization.data(withJSONObject:legacy).write(to:auto)
             try MacAutoLogin.restore(password:"mock-123",enabled:selected,at:path)
-            guard try MacAutoLogin.read(.ieee,at:path)==b, try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi,
+            guard try MacAutoLogin.read(.ieee,at:path)==b, try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm,
                   (try? MacAutoLogin.read(.openReview,at:path))==nil, try Data(contentsOf:path)==original
             else {exit(9)}
             print("PASS legacy migration, original vault unchanged, opted-out account skipped and wrong password rejected")
@@ -92,6 +93,7 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             precondition((try? MacAutoLogin.read(.springer,at:path))==sn)
             precondition((try? MacAutoLogin.read(.taylor,at:path))==tf)
             precondition((try? MacAutoLogin.read(.wiley,at:path))==wi)
+            precondition((try? MacAutoLogin.read(.cmt,at:path))==cm)
             precondition((try? MacAutoLogin.read(.openReview,at:path))==nil)
             let v=try AccountVault.unlock("mock-123",at:path).0
             let next=try AccountVault.create("mock-456",at:path,replacing:v).saving(pair)
@@ -155,6 +157,26 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             login.begin()
             let formTF=#"<form><input name="inputEmail" id="inputEmail"><input type="password" name="password"><button id="loginBtn" type="submit">LOGIN</button></form>"#
             let formWI=##"<form action="#"><input type="hidden" name="email" value="\##(secret.account)"><input type="password" name="password"><button type="submit">Sign in</button></form>"##
+            let route = portal == .wiley ? ["https://wiley.scienceconnect.io/api/oauth/2/orcid/start",
+                "https://scienceconnect.io/proxy/api/oauth/2/orcid/start","https://scienceconnect.io/api/oauth/2/orcid/start",
+                "https://scienceconnect.io/proxy/api/oauth/2/orcid/callback?code=mock"] :
+                ["https://api.taylorfrancis.com/v2/auth/user/auth/orcid","https://api.taylorfrancis.com/v2/auth/user/auth/orcid/callback?code=mock"]
+            for link in route + ["https://orcid.org/oauth/authorize","https://orcid.org/signin"] {
+                let url=URL(string:link)!
+                precondition(portal.isORCIDRoute(url) && !portal.passwordPage(url) && !Portal.springer.isORCIDRoute(url))
+            }
+            for link in ["https://orcid.org.evil.invalid/signin","http://orcid.org/signin",
+                "https://id@orcid.org/signin","https://orcid.org:8080/signin","https://scienceconnect.io/other",
+                "https://api.taylorfrancis.com/v2/auth/user/auth/orcid/fake"] {
+                let url=URL(string:link)!
+                precondition(!portal.isORCIDRoute(url) && !portal.permits(url))
+            }
+            let orcidURL=URL(string:"https://orcid.org/signin")!
+            let fake=try await load(portal == .taylor ? formTF : formWI,orcidURL)
+            try await login.advance(view)
+            let untouched=try await view.evaluateJavaScript("document.querySelector('input[type=password]').value === ''") as? Bool
+            guard fake.isEmpty, untouched==true, !login.attempted else {throw SubmissionReadError("ORCID boundary")}
+            print("PASS",portal.rawValue,"interactive ORCID redirects, no password injection or list capture")
             func page(_ html:String) async throws {
                 _=try await load(html,provider)
                 if portal == .taylor { _=try await view.evaluateJavaScript("location.hash='#/login'") }

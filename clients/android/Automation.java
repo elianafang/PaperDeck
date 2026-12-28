@@ -237,10 +237,23 @@ final class Automation {
         foreground=false;lockEditor();
         if(job!=null)job.finish(job.attempted?"manual":"offline",null);
     }
+    static boolean interactiveOrcid(String name,Uri u){
+        String h=u.getHost(),p=u.getEncodedPath();
+        if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
+        if(!"Taylor & Francis".equals(name)&&!"Wiley".equals(name))return false;
+        if("orcid.org".equals(h))return true;
+        if("Taylor & Francis".equals(name))return "api.taylorfrancis.com".equals(h) &&
+            Arrays.asList("/v2/auth/user/auth/orcid","/v2/auth/user/auth/orcid/callback").contains(p);
+        return ("scienceconnect.io".equals(h)||"wiley.scienceconnect.io".equals(h)) &&
+            Arrays.asList("/api/oauth/2/orcid/start","/api/oauth/2/orcid/callback","/proxy/api/oauth/2/orcid/start","/proxy/api/oauth/2/orcid/callback").contains(p);
+    }
     static boolean permits(String name,Uri u){
         String h=u.getHost();
         if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
-        if("Taylor & Francis".equals(name))return Arrays.asList("rp.tandfonline.com","accounts.taylorfrancis.com").contains(h);
+        if("Taylor & Francis".equals(name))return Arrays.asList("rp.tandfonline.com","accounts.taylorfrancis.com").contains(h) ||
+            ("new-api.taylorfrancis.com".equals(h) && ("/user-auth/authorize".equals(u.getEncodedPath()) ||
+                "/user-auth/callback".equals(u.getEncodedPath()) || (u.getEncodedPath()!=null&&u.getEncodedPath().startsWith("/user-auth/callback/")))) ||
+            ("api.taylorfrancis.com".equals(h) && "/v2/auth/user/auth/authorize".equals(u.getEncodedPath()));
         if("Wiley".equals(name))return Arrays.asList("authors.wiley.com","wiley.scienceconnect.io").contains(h);
         if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
         if("OpenReview".equals(name))return "openreview.net".equals(h);
@@ -251,7 +264,7 @@ final class Automation {
         final String name,profile;
         WebView browser;
         boolean attempted,identified,loginOpened,recovered,loaded;
-        long submittedAt;
+        long submittedAt,identifiedAt;
         int generation;
         final String token=UUID.randomUUID().toString();
         final Runnable deadline=()->finish(attempted?"manual":"timeout",null);
@@ -342,7 +355,11 @@ final class Automation {
                         case "denied":case "verify":case "manual":finish(mode,null);return;
                         case "identify":
                             if((!"Springer Nature".equals(name)&&!"Wiley".equals(name))||attempted){finish("manual",null);return;}
-                            if(identified){again(g);return;}
+                            if(identified){
+                                if("Wiley".equals(name)&&SystemClock.elapsedRealtime()-identifiedAt>12000)finish("manual",null);
+                                else again(g);
+                                return;
+                            }
                             submit(g,true);return;
                         case "credentials":
                             if(attempted){
@@ -383,7 +400,7 @@ final class Automation {
                 JSONObject record=new JSONObject(encrypt(profile,prefs.getString(profile,""),false));
                 String secret=obj("username",record.getString("username"),"password",identifying?"":record.getString("password")).toString();
                 String js=read("fill.js").replace("__PROVIDER__",name).replace("__CREDENTIAL__",secret);
-                if(identifying)identified=true;
+                if(identifying){identified=true;identifiedAt=SystemClock.elapsedRealtime();}
                 else {
                     if(!prefs.edit().putBoolean("pending."+profile,true).commit())throw new IOException();
                     attempted=true;submittedAt=SystemClock.elapsedRealtime();

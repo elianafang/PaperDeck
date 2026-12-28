@@ -7,26 +7,29 @@ import WebKit
 @MainActor final class AccountDeck {
     static var current:AccountDeck?
     let publishers:PublisherStores
-    let review:PaperStore, ieee:IEEEStore, springer:IEEEStore
+    let review:PaperStore, cmt:PaperStore, ieee:IEEEStore, springer:IEEEStore
     private(set) var reviews=[PaperStore](), journals=[IEEEStore]()
     private var names:AccountVault.Names?
     private var observations=[AnyCancellable]()
     private var changes=[AnyCancellable]()
     private var filter=[Portal:UUID]()
     private var running=Set<Portal>()
-    var busy:Bool { !running.isEmpty || reviews.contains(where:\.refreshing) || journals.contains(where:\.refreshing) }
+    var busy:Bool { cmt.refreshing || !running.isEmpty || reviews.contains(where:\.refreshing) || journals.contains(where:\.refreshing) }
     var extras:[any SubmissionRemoving] { reviews.map{$0 as any SubmissionRemoving}+journals.map{$0 as any SubmissionRemoving} }
-    var extraLogins:[PortalLogin] {reviews.map(\.login)+journals.map(\.login)}
-    var extraStatuses:[SubmissionRefreshStatus] {reviews.map(\.status)+journals.map(\.status)}
-    var visibleLogin:Bool { (reviews.map(\.login)+journals.map(\.login)).contains(where:\.visible) }
-    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores) {
+    var extraLogins:[PortalLogin] {[cmt.login]+reviews.map(\.login)+journals.map(\.login)}
+    var extraStatuses:[SubmissionRefreshStatus] {[cmt.status]+reviews.map(\.status)+journals.map(\.status)}
+    var visibleLogin:Bool { extraLogins.contains(where:\.visible) }
+    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores, cmt:PaperStore?=nil) {
         self.publishers=publishers
         review=r; ieee=i; springer=s
+        self.cmt=cmt ?? PaperStore.cmtStore()
+        self.cmt.objectWillChange.sink { [weak self] in self?.review.objectWillChange.send() }.store(in:&changes)
         reload([])
         NotificationCenter.default.publisher(for:.init("PaperDeck.profiles")).sink { [weak self] n in
             self?.reload(n.object as? [UUID] ?? [])
         }.store(in:&changes)
         NotificationCenter.default.publisher(for:.init("PaperDeck.trackedNameChanged")).sink { [weak self] _ in
+            self?.cmt.reassignAuthors()
             self?.reviews.forEach{$0.reassignAuthors()}
             self?.journals.forEach{$0.reassignAuthors()}
         }.store(in:&changes)
@@ -57,12 +60,12 @@ import WebKit
         let previous=reviews, prior=journals
         reviews=[]; journals=[]; names=index
         var start=Set<UUID>()
-        var seen=Set([Portal.openReview.storeID,Portal.ieee.storeID,Portal.springer.storeID,Portal.taylor.storeID,Portal.wiley.storeID])
+        var seen=Set(Portal.managed.map(\.storeID))
         for p in profiles where seen.insert(p.id).inserted {
             let url=file.deletingLastPathComponent().appendingPathComponent("Profiles/"+p.id.uuidString+".json")
             let login:PortalLogin
-            if p.portal == .openReview {
-                let store=previous.first{$0.login.accountID==p.id} ?? PaperStore(seed:.init(date:"尚未同步",venues:[]),cache:url,accountID:p.id)
+            if p.portal == .openReview || p.portal == .cmt {
+                let store=previous.first{$0.login.accountID==p.id && $0.login.portal==p.portal} ?? PaperStore(seed:.init(date:"尚未同步",venues:[]),cache:url,accountID:p.id,portal:p.portal)
                 reviews.append(store);login=store.login
                 store.objectWillChange.sink{[weak self] in self?.review.objectWillChange.send()}.store(in:&observations)
             } else {
@@ -88,7 +91,7 @@ import WebKit
                 let round=SubmissionAlertHistory.Round()
                 for login in list {
                     guard logins(site).contains(where:{$0 === login}) else {continue}
-                    let r=([review]+reviews).first{$0.login === login}
+                    let r=([review,cmt]+reviews).first{$0.login === login}
                     let j=([ieee,springer]+publishers.stores+journals).first{$0.login === login}
                     @MainActor func syncing()->Bool {r?.refreshing == true || j?.refreshing == true}
                     if syncing() {
@@ -122,7 +125,7 @@ import WebKit
         changed()
     }
     private func logins(_ portal:Portal)->[PortalLogin] {
-        if portal == .openReview {return ([review]+reviews).map(\.login)}
+        if portal == .openReview || portal == .cmt {return ([review,cmt]+reviews).map(\.login).filter{$0.portal==portal}}
         return ([ieee,springer]+publishers.stores+journals).map(\.login).filter{$0.portal==portal}
     }
     func selected(_ login:PortalLogin)->Bool {
@@ -130,7 +133,7 @@ import WebKit
         return id == (login.accountID ?? login.portal.storeID)
     }
     func open(_ portal:Portal) {
-        if let match=([review]+reviews).first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
+        if let match=([review,cmt]+reviews).first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
         else {([ieee,springer]+publishers.stores+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
     }
     func label(_ login:PortalLogin)->String {
@@ -142,7 +145,7 @@ import WebKit
         guard list.count>1 else {return fallback}
         let options=list.filter(selected)
         let rows=options.map { login -> SubmissionRefreshStatus in
-            if let item=([review]+reviews).first(where:{$0.login===login}) {return item.status}
+            if let item=([review,cmt]+reviews).first(where:{$0.login===login}) {return item.status}
             return ([ieee,springer]+publishers.stores+journals).first(where:{$0.login===login})?.status ?? .idle
         }
         if rows.count==1 {return rows[0]}
@@ -152,7 +155,7 @@ import WebKit
         return rows.first(where:{if case .succeeded=$0 {return true};return false}) ?? fallback
     }
     func state(_ login:PortalLogin)->String {
-        let r=([review]+reviews).first{$0.login === login}
+        let r=([review,cmt]+reviews).first{$0.login === login}
         let j=([ieee,springer]+publishers.stores+journals).first{$0.login === login}
         switch r?.status ?? j?.status ?? .idle {
         case .failed,.partial,.retryReady:return " · 待检查"
@@ -191,7 +194,7 @@ import WebKit
         var venues=[Venue]()
         for s in sorted {
             for v in s.venues {
-                guard let i=venues.firstIndex(where:{$0.console==v.console}) else {venues.append(v);continue}
+                guard let i=venues.firstIndex(where:{$0.identity==v.identity}) else {venues.append(v);continue}
                 guard let rows=v.papers else {continue}
                 var seen=Set(venues[i].papers?.map(\.number) ?? [])
                 venues[i].papers=(venues[i].papers ?? [])+rows.filter{seen.insert($0.number).inserted}
@@ -215,10 +218,18 @@ import WebKit
 }
 extension PaperStore {
     func combined(_ filtered:Bool=false)->Snapshot {
-        guard let group=AccountDeck.current,group.review===self,!group.reviews.isEmpty else {return snapshot}
-        return AccountDeck.merged(([self]+group.reviews).filter{!filtered || group.selected($0.login)}.map(\.snapshot))
+        guard let group=AccountDeck.current,group.review===self else {return snapshot}
+        let sets=([self,group.cmt]+group.reviews).filter{!filtered || group.selected($0.login)}.map(\.snapshot)
+        return AccountDeck.merged(sets)
     }
-    var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(.openReview,fallback:status) ?? status}
+    func platformSnapshot(_ site:Portal)->Snapshot {
+        guard let group=AccountDeck.current, group.review===self else {
+            return login.portal==site ? snapshot : Snapshot(date:"尚未同步",venues:[])
+        }
+        let slots=([self,group.cmt]+group.reviews).filter{$0.login.portal==site && group.selected($0.login)}
+        return AccountDeck.merged(slots.map(\.snapshot))
+    }
+    var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(login.portal,fallback:status) ?? status}
     var displaySnapshot:Snapshot {combined(true)}
 }
 extension IEEEStore {

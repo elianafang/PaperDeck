@@ -48,7 +48,9 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     @Published var expanded: Set<String> = []
     @Published private(set) var snapshot: Snapshot
     @Published private(set) var refreshing = false
-    @Published private(set) var status = SubmissionRefreshStatus.idle
+    @Published private(set) var status = SubmissionRefreshStatus.idle {
+        didSet { if login.portal == .cmt { login.consoleFeedback(status) } }
+    }
     private let cache: URL
     private let blocks: SubmissionBlocks
     let alerts: SubmissionAlertHistory
@@ -61,15 +63,21 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     private let navigation = SubmissionNavigation()
     private var task: Task<Void, Never>?
 
+    static func cmtStore() -> PaperStore {
+        let file=AccountVault.location.deletingLastPathComponent().appendingPathComponent("cmt.json")
+        return PaperStore(seed:Snapshot(date:"尚未同步",venues:[]),cache:file,portal:.cmt)
+    }
+
     init(seed: Snapshot, cache: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("PaperDeck/snapshot.json"), defaults: UserDefaults = .standard, accountID:UUID?=nil) {
+        .appendingPathComponent("PaperDeck/snapshot.json"), defaults: UserDefaults = .standard, accountID:UUID?=nil, portal:Portal = .openReview) {
+        precondition(portal == .openReview || portal == .cmt)
         self.cache = cache
         blocks = SubmissionBlocks(defaults)
         alerts = SubmissionAlertHistory(defaults)
-        login = PortalLogin(.openReview, defaults: defaults, accountID:accountID)
+        login = PortalLogin(portal, defaults: defaults, accountID:accountID)
         snapshot = (try? JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: cache))) ?? seed
         super.init()
-        snapshot.venues = snapshot.venues.map { filteredVenue($0) }
+        snapshot.venues = snapshot.venues.filter { $0.isCMT == (portal == .cmt) }.map { filteredVenue($0) }
         reassignAuthors()
         if login.limited { status = .failed(login.limitMessage) }
         login.onRetryReady = { [weak self] in
@@ -77,7 +85,16 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
             self.status = .retryReady
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
-        navigation.allowedMainURL = Portal.openReview.permits
+        navigation.allowedMainURL = portal.permits
+        if portal == .cmt {
+            login.readConsole = { [weak self] in self?.refresh() }
+            login.conferenceList = { [weak self] in
+                guard let self, !self.refreshing else { return }
+                guard self.login.canStartRequest() else {self.status = .failed(self.login.limitMessage);return}
+                self.login.consoleFeedback(.idle)
+                self.navigate(CMTConsole.home)
+            }
+        }
     }
 
 
@@ -114,6 +131,14 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     func connect() {
         opened=true
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
+        if login.portal == .cmt {
+            if !refreshing && (browser.url == nil || navigation.failure != nil || (!login.visible && !login.needsAttention && !login.paused)) {
+                navigate(CMTConsole.home)
+            }
+            login.show(browser)
+            if refreshing { login.consoleFeedback(status) }
+            return
+        }
         if !refreshing && (browser.url == nil || navigation.failure != nil || browser.url?.path != "/login") {
             navigate(URL(string:"https://openreview.net/login")!)
         }
@@ -126,7 +151,7 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
         clock.started()
         refreshing = true
-        status = .running("正在连接 OpenReview…")
+        status = .running("正在连接 " + login.portal.rawValue + "…")
         task = Task {
             defer {
                 if !login.visible { browser.stopLoading() }
@@ -136,6 +161,10 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
             }
             do {
                 login.begin()
+                if login.portal == .cmt {
+                    try await refreshCMT(quiet:quiet)
+                    return
+                }
                 try await authenticate()
                 login.signedIn()
                 let apiScript = Bundle.main.url(forResource: "OpenReviewPortal", withExtension: "js")
@@ -196,6 +225,12 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
             } catch {
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
+                if login.portal == .cmt {
+                    if !quiet && !Task.isCancelled && (login.needsAttention || browser.url?.path == "/User/Login") {
+                        login.show(browser)
+                    }
+                    return
+                }
                 if !quiet && !Task.isCancelled && login.enabled && login.paused && browser.url?.path == "/login" { login.show(browser) }
             }
         }
@@ -212,7 +247,7 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         guard let i = venues.firstIndex(where: { venue in
             venue.papers?.contains { venue.attemptID($0) == id } == true
         }), let papers = venues[i].papers else { return false }
-        guard !refreshing else { throw SubmissionReadError("OpenReview 正在刷新，请稍后重试。") }
+        guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
         let venue = venues[i]
         // Keep even an empty console as a sync target; deletion isn't a new refresh.
         venues[i] = updatedVenue(venue, papers: papers.filter { venue.attemptID($0) != id })
@@ -568,5 +603,147 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         let json = try await waitForText(script, at: url, seconds: 15,
                                          timeoutMessage: "未读到投稿 #" + number + " 的元评审列表")
         return try JSONDecoder().decode([String].self, from: Data(json.utf8))
+    }
+}
+
+extension PaperStore {
+    // CMT is a set of per-conference Author Consoles. Only a stable, complete
+    // author table can replace a conference. Other roles are never imported.
+    private func readCMT(_ script:String, expected:String?) async throws -> CMTConsole {
+        let deadline=ProcessInfo.processInfo.systemUptime + 48
+        var prior:CMTConsole?
+        var waitingSince:TimeInterval?
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            try Task.checkCancellation()
+            try login.checkLimit()
+            try await Task.sleep(for:.milliseconds(350))
+            if let failure=navigation.failure { throw failure }
+            guard let url=browser.url, login.portal.permits(url), !browser.isLoading else {
+                prior=nil
+                continue
+            }
+            if login.portal.passwordPage(url) {
+                prior=nil
+                try await login.advance(browser)
+                continue
+            }
+            guard let text=try? await browser.callAsyncJavaScript(script,arguments:[:],in:nil,contentWorld:.defaultClient) as? String,
+                  browser.url==url, !browser.isLoading,
+                  let page=try? JSONDecoder().decode(CMTConsole.self,from:Data(text.utf8)) else { continue }
+            if page.kind == .wait || page.kind == .login {
+                prior=nil
+                let now=ProcessInfo.processInfo.systemUptime
+                if waitingSince == nil { waitingSince=now }
+                if now-(waitingSince ?? now)>12 {break}
+                continue
+            }
+            guard prior==page else {prior=page;continue}
+            switch page.kind {
+            case .role:
+                throw SubmissionReadError("请切换至 Author Console 后点「读取投稿」")
+            case .partial:
+                throw SubmissionReadError("请清除筛选并选择 All 后重新读取")
+            case .selectMine:
+                throw SubmissionReadError("请在 My Conferences 中读取，或进入会议的 Author Console")
+            case .list, .empty:
+                guard expected == nil else {throw SubmissionReadError("未进入指定会议")}
+            case .author,.emptyAuthor:
+                guard let key=page.site, CMTConsole.url(key) != nil,
+                      expected == nil || expected?.lowercased() == key.lowercased() else {
+                    throw SubmissionReadError("会议与目标不一致")
+                }
+            default: throw SubmissionReadError("无法识别 CMT 作者页面")
+            }
+            return page
+        }
+        throw SubmissionReadError("未读到 CMT 作者列表，请在官网进入 Author Console 后点「读取投稿」")
+    }
+
+    // Apply the normal removal, author, count, cache and notification rules
+    // to CMT. Capture a single baseline for the whole multi-conference pass.
+    func importCMT(_ page:CMTConsole, expected:String?, baseline:Bool) throws {
+        guard login.portal == .cmt else { throw SubmissionReadError("平台不匹配") }
+        var venues=snapshot.venues
+        let venue=try page.venue(expected:expected,previous:venues)
+        let updated=filteredVenue(updatedVenue(venue,papers:venue.papers ?? []))
+        let prior=venues.first(where:{$0.console==venue.console})
+        if let i=venues.firstIndex(where:{$0.console==venue.console}) { venues[i]=updated }
+        else { venues.append(updated) }
+        try save(venues:venues)
+        alerts.report("CMT · "+updated.displayName,before:prior?.alertRows ?? [],after:updated.alertRows,
+                      hasBaseline:baseline,notify:!needsBaseline)
+    }
+
+    private func refreshCMT(quiet:Bool) async throws {
+        guard let path=Bundle.main.url(forResource:"CMTPortal",withExtension:"js"),
+              let js=try? String(contentsOf:path,encoding:.utf8) else {throw SubmissionReadError("缺少 CMT 读取组件")}
+        let script="return (\n"+js+"\n)"
+        let readingWindow=login.visible && !quiet
+        if !readingWindow { navigate(CMTConsole.home) }
+        let first=try await readCMT(script,expected:nil)
+        try await syncCMT(first,readingWindow:readingWindow) { key,link in
+            self.navigate(link)
+            return try await self.readCMT(script,expected:key)
+        }
+    }
+
+    func syncCMT(_ first:CMTConsole, readingWindow:Bool,
+                 load: (String,URL) async throws -> CMTConsole) async throws {
+        guard login.portal == .cmt, [.author,.list,.empty,.emptyAuthor].contains(first.kind)
+        else { throw SubmissionReadError("请从 CMT 作者控制台读取") }
+        let baseline=snapshot.date != "尚未同步" && !needsBaseline
+        login.signedIn()
+        if first.kind == .author {
+            try importCMT(first,expected:nil,baseline:baseline)
+            needsBaseline=false
+            status = .succeeded("已读取当前会议")
+            if readingWindow { login.hide() }
+            return
+        }
+        guard first.kind == .list else {
+            if snapshot.venues.isEmpty {
+                try save(venues:[])
+                needsBaseline=false
+                status = .succeeded("暂无投稿")
+            } else { status = .partial("未读到稿件，已保留本机记录") }
+            return
+        }
+        let targets=first.targetSites(previous:snapshot.venues)
+        var failures=[String](), completed=0
+        if first.partial == true { failures.append("会议列表不完整，请展开 My Conferences 后读取") }
+        for key in targets {
+            try Task.checkCancellation()
+            try login.checkLimit()
+            guard let link=CMTConsole.url(key) else {continue}
+            status = .running("正在读取 "+key+"…")
+            do {
+                let page=try await load(key,link)
+                if page.kind == .emptyAuthor {
+                    if snapshot.venues.contains(where:{$0.console.lowercased()=="cmt:"+key.lowercased() && $0.count>0}) {
+                        failures.append(key+" · 未读到投稿，已保留本机记录")
+                    }
+                    continue
+                }
+                try importCMT(page,expected:key,baseline:baseline)
+                completed+=1
+            } catch is CancellationError { throw CancellationError() }
+            catch {
+                try login.checkLimit()
+                failures.append(key+" · "+error.localizedDescription)
+                if login.needsAttention || login.paused || browser.url?.path == "/User/Login" || navigation.failure != nil { break }
+            }
+        }
+        if completed==0 && failures.isEmpty && snapshot.venues.isEmpty {
+            try save(venues:[])
+            needsBaseline=false
+        }
+        if completed>0 { needsBaseline=false }
+        if let firstIssue=failures.first {
+            let message="已更新 \(completed)/\(targets.count) 个会议 · "+firstIssue
+            status = completed>0 ? .partial(message) : .failed(message)
+        } else {
+            status = .succeeded(completed>0 ? "已更新 \(completed) 个会议" : "暂无投稿")
+            if readingWindow { login.hide() }
+        }
     }
 }

@@ -2,7 +2,8 @@ import Foundation
 
 // IDs identify attempts, not titles. In particular two venues can use the same paper number.
 extension Venue {
-    func attemptID(_ paper: Paper) -> String { "or:" + console + ":" + paper.number }
+    var identity:String { isCMT ? console.lowercased() : "or:" + console }
+    func attemptID(_ paper: Paper) -> String { identity + ":" + paper.number }
 }
 extension IEEEManuscript {
     var attemptID: String {
@@ -37,6 +38,8 @@ struct SubmissionIndex {
     private(set) var decisions: [String: Decision] = [:]
     private var closed: Set<String> = []
     private(set) var conferenceTotals = SubmissionCounts()
+    private(set) var cmtTotals = SubmissionCounts()
+    private(set) var openReviewTotals = SubmissionCounts()
     private var journalCounts: [String:SubmissionCounts] = [:]
     func journalTotals(_ source:String) -> SubmissionCounts { journalCounts[source] ?? SubmissionCounts() }
     var springerTotals: SubmissionCounts { journalTotals("Springer Nature") }
@@ -138,6 +141,7 @@ struct SubmissionIndex {
             }
             counts[venue.console] = stats
             conferenceTotals = conferenceTotals + stats
+            if venue.isCMT { cmtTotals = cmtTotals + stats } else { openReviewTotals = openReviewTotals + stats }
         }
         var journalStates = [String:[PaperStatus?]]()
         for paper in ieee where include(paper.attemptID, paper.authorRoles, role) {

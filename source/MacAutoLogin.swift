@@ -129,7 +129,8 @@ enum MacAutoLogin {
                                            ieee:enabled.contains(.ieee) ? stored.ieee:nil,
                                            springer:enabled.contains(.springer) ? stored.springer:nil,
                                            taylor:enabled.contains(.taylor) ? stored.taylor:nil,
-                                           wiley:enabled.contains(.wiley) ? stored.wiley:nil, extras:stored.extras?.filter(\.profile.enabled))
+                                           wiley:enabled.contains(.wiley) ? stored.wiley:nil,
+                                           cmt:enabled.contains(.cmt) ? stored.cmt:nil, extras:stored.extras?.filter(\.profile.enabled))
         guard !selected.empty, unlocked else {throw unavailable}
         try replace(selected,vault:vault,at:location)
     }
@@ -169,6 +170,7 @@ enum MacAutoLogin {
             case .springer:selected=accounts.springer
             case .taylor:selected=accounts.taylor
             case .wiley:selected=accounts.wiley
+            case .cmt:selected=accounts.cmt
             }
             guard let record=selected, unlocked else {throw unavailable}
             return record

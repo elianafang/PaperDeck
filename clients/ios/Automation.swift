@@ -39,6 +39,7 @@ enum CookieChoice {
         // A short observer handles asynchronous consent managers, including SSO redirects.
         let observer="""
         (() => {
+           if (location.hostname==='orcid.org' || location.pathname.includes('/orcid/')) return;
            const accept=()=>\(code.trimmingCharacters(in:.whitespacesAndNewlines));
            if (accept()) return;
            const timer=setInterval(()=>{if(accept())clearInterval(timer)},500);
@@ -80,6 +81,10 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     private var page=0, loaded=false
     private var failure:String?
     private(set) var attempted=false
+    private var usingORCID=false
+    private func interactiveRoute(_ url:URL) -> Bool {
+        showingPage && presentPage != nil && source.isORCIDRoute(url)
+    }
     private var pauseKey:String {"paused."+profileKey}
     private var retryKey:String {"retry."+source.rawValue}
     init(_ source:Portal, assets:URL, profile:String?=nil, defaults:UserDefaults = .standard) {
@@ -89,7 +94,13 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     func webView(_ webView:WKWebView, decidePolicyFor action:WKNavigationAction, decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
         guard let frame=action.targetFrame,let url=action.request.url,url.scheme=="https" else {decisionHandler(.cancel);return}
         if frame.isMainFrame {
-            guard source.permits(url) else {failure="请在官网完成登录";decisionHandler(.cancel);return}
+            if source.isORCIDRoute(url) {
+                guard interactiveRoute(url) else {failure="请在官网完成 ORCID 登录";decisionHandler(.cancel);return}
+                usingORCID=true
+                note="请在 ORCID 官网完成登录与授权"
+            } else if !source.permits(url) {
+                failure="请在官网完成登录";decisionHandler(.cancel);return
+            }
             page+=1;loaded=false
             currentHost=url.host ?? ""
             if showingPage {presentPage?(note,currentHost)}
@@ -98,7 +109,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     }
     func webView(_ webView:WKWebView,decidePolicyFor response:WKNavigationResponse, decisionHandler:@escaping (WKNavigationResponsePolicy)->Void){
         if response.isForMainFrame,let http=response.response as? HTTPURLResponse {
-            guard let url=http.url,source.permits(url) else {failure="登录跳转需要确认";decisionHandler(.cancel);return}
+            guard let url=http.url,source.permits(url) || interactiveRoute(url) else {failure="登录跳转需要确认";decisionHandler(.cancel);return}
             if http.statusCode==429 {
                 let message=limit(http.value(forHTTPHeaderField:"Retry-After"))
                 if presentPage != nil {limitedMessage=message}
@@ -177,7 +188,16 @@ final class PortalRun: NSObject, WKNavigationDelegate {
             #if os(iOS)
             if web.window?.windowScene?.activationState == .background { continue }
             #endif
-            guard loaded,!web.isLoading,let url=web.url,source.permits(url) else {continue}
+            guard loaded,!web.isLoading,let url=web.url else {continue}
+            if source.isORCIDRoute(url) {
+                try show("请在 ORCID 官网完成登录与授权")
+                continue
+            }
+            guard source.permits(url) else {continue}
+            if usingORCID && url.host != root.host {
+                try show("请完成官网登录，返回作者投稿列表后自动读取")
+                continue
+            }
             let original=page
             let mode=(try? await web.callAsyncJavaScript("return "+probe,arguments:["manualOnly":loginFailure != nil || attempted],in:nil,contentWorld:.defaultClient) as? String) ?? "wait"
             guard page==original,!Task.isCancelled,web.url==url else {continue}
@@ -223,7 +243,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
             case "home":
                 if !recovered {recovered=true; web.load(URLRequest(url:root))}
             case "identify":
-                guard source == .springer || source == .wiley, !identified,!attempted,maySubmit,let account,source.passwordPage(url),web.url==url else {
+                guard source == .springer || source == .wiley, !identified,!attempted,!usingORCID,maySubmit,let account,source.passwordPage(url),web.url==url else {
                     if elapsed>8 {try show("请在官网确认 "+source.rawValue+" 账号")}
                     continue
                 }
@@ -237,7 +257,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
                     if Date().timeIntervalSince(submitted)>10 {try show("请在官网确认登录，未重复提交")}
                     continue
                 }
-                guard maySubmit,let account,source.passwordPage(url) else {
+                guard !usingORCID,maySubmit,let account,source.passwordPage(url) else {
                     try show("请在官网完成登录或检查账号设置");continue
                 }
                 try Task.checkCancellation()

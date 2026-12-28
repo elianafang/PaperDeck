@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.25/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.26/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -8,6 +8,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Conference-OpenReview-007ec6" alt="Conference OpenReview" height="20">
+  <img src="https://img.shields.io/badge/Mac%20preview-CMT-5360ab" alt="CMT (macOS)" height="20">
   <img src="https://img.shields.io/badge/Journal-IEEE-0969a8" alt="Journal IEEE" height="20">
   <img src="https://img.shields.io/badge/Journal-Elsevier-e46b21" alt="Journal Elsevier" height="20">
   <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
@@ -39,15 +40,15 @@
 
 ## 📦 Download and install
 
-**v1.2.25** adds automatic sign-in and multiple accounts for Taylor & Francis and Wiley. PaperDeck reuses active sessions and tries to sign in again when they expire.
+**v1.2.26** adds a Windows desktop widget. Switch to a standard window from the ··· or tray menu and keep the same accounts, settings and papers. Mac adds CMT tracking (preview), silent IEEE refresh and release notes, and fixes history counts after deletion.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.25/PaperDeck-1.2.25-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.25/PaperDeck-1.2.25-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.25/PaperDeck-1.2.25-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/PaperDeck-1.2.26-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.25/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -60,9 +61,10 @@
 | Platform | How to connect | What you can track |
 | --- | --- | --- |
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
+| Microsoft CMT (Mac preview) | Open CMT and sign in, then read submissions from My Conferences. You can also add multiple accounts in Preferences. | Imports papers and statuses from conference Author Consoles. Tested with simulated submissions. |
 | IEEE | Sign in with your IEEE account. | On Mac, PaperDeck reads My Manuscripts in IEEE Publishing Portal. If a paper is temporarily missing, the Notification Center widget labels its last saved status. Windows and Android still use Research Exchange and try to set all three filters to All. |
 | Elsevier | On Mac, enter the manuscript number and the corresponding author’s last and first names. Revision suffixes such as R1 are preserved. On Windows and Android, search by number through Elsevier China. | Complete any verification on the official site. Recheck these records manually. Saved Author Hub tracking codes still support scheduled refresh. |
-| Taylor & Francis and Wiley (experimental) | Save your Submission Portal or Wiley CONNECT credentials in Settings, or sign in on the official site. | Tracks submissions visible on your author dashboard. Complete additional verification on the official site. Tested with simulated submissions. |
+| Taylor & Francis and Wiley (experimental) | Save your platform credentials or authorize ORCID on the official site. | Mac tries to read the author dashboard on return. On Windows and Android, select **Read submissions**. Keep your ORCID password on the ORCID site. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
 ## ❓ FAQ

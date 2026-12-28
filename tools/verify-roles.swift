@@ -165,6 +165,13 @@ func verifyRoles() {
     do {
         let providers:[Portal]=[.openReview,.ieee,.springer,.taylor,.wiley]
         precondition(Set(providers.map(\.storeID)).count == providers.count)
+        for path in ["new-api.taylorfrancis.com/user-auth/authorize?state=mock",
+                     "api.taylorfrancis.com/v2/auth/user/auth/authorize",
+                     "new-api.taylorfrancis.com/user-auth/callback/example"] {
+            let broker=URL(string:"https://"+path)!
+            precondition(Portal.taylor.permits(broker) && !Portal.taylor.passwordPage(broker) && !Portal.wiley.permits(broker))
+        }
+        precondition(!Portal.taylor.permits(URL(string:"https://new-api.taylorfrancis.com/unrelated")!))
         for portal in [Portal.taylor,.wiley] {
             let link=portal.authorDashboard!
             precondition(portal.permits(link) && !portal.passwordPage(link))

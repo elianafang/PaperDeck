@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.25.0")]
+[assembly: AssemblyVersion("1.2.26.0")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -25,7 +25,27 @@ sealed partial class PaperDeck:Form {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch(EntryPointNotFoundException) {}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var app=new PaperDeck();app.Shown+=async (sender,e)=>await Cleanup(args);Application.Run(app);
+        // Launching the shortcut again brings back a hidden widget. Keep one
+        // writer per signed-in user's local dashboard and WebView2 profile.
+        string sid;
+        using(var identity=System.Security.Principal.WindowsIdentity.GetCurrent())
+            sid=identity.User.Value;
+        using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
+                @"Local\PaperDeck.Reveal."+sid,out var first)){
+            if(!first){signal.Set();return;}
+            using(var app=new PaperDeck()){
+                System.Threading.RegisteredWaitHandle registration=null;
+                app.Shown+=async (sender,e)=>{
+                    registration=System.Threading.ThreadPool.RegisterWaitForSingleObject(signal,(state,timedOut)=>{
+                        try{app.BeginInvoke(new Action(app.Reveal));}
+                        catch(InvalidOperationException){} // The user is quitting.
+                    },null,System.Threading.Timeout.Infinite,false);
+                    await Cleanup(args);
+                };
+                try{Application.Run(app);}
+                finally{registration?.Unregister(null);}
+            }
+        }
     }
     PaperDeck(){
         Text="PaperDeck";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -33,7 +53,7 @@ sealed partial class PaperDeck:Form {
         ClientSize=new Size(750,810);MinimumSize=new Size(395,510);
         BackColor=Color.FromArgb(8,8,9);
         home.DefaultBackgroundColor=BackColor;
-        Controls.Add(home); Shown+=Init;
+        Controls.Add(home); SetupWidget(); Shown+=Init;
     }
     static void Configure(WebView2 v) {
         var c=v.CoreWebView2;
@@ -53,6 +73,7 @@ sealed partial class PaperDeck:Form {
             await home.EnsureCoreWebView2Async(env);Configure(home);
             var c=home.CoreWebView2;
             c.Settings.IsWebMessageEnabled=true;
+            c.Settings.IsZoomControlEnabled=false;
             c.WebMessageReceived+=Command;
             c.SetVirtualHostNameToFolderMapping("paperdeck.local",Path.Combine(assets,"ui"),CoreWebView2HostResourceAccessKind.Deny);
             c.NavigationStarting+=(s,e)=>{
@@ -118,12 +139,25 @@ sealed partial class PaperDeck:Form {
     }
     static bool IsListHost(string original,string host) =>
         host==original || original=="link.springernature.com" && host=="my-profile.springernature.com";
+    // Only a visible publisher window may handle ORCID. No secrets on these pages.
+    static bool InteractiveOrcid(Uri u,string original) {
+        if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="" ||
+           (original!="authors.wiley.com" && original!="rp.tandfonline.com"))return false;
+        if(u.Host=="orcid.org")return true;
+        if(original=="rp.tandfonline.com")return u.Host=="api.taylorfrancis.com" &&
+            (u.AbsolutePath=="/v2/auth/user/auth/orcid" || u.AbsolutePath=="/v2/auth/user/auth/orcid/callback");
+        return (u.Host=="wiley.scienceconnect.io" || u.Host=="scienceconnect.io") &&
+            new[]{"/api/oauth/2/orcid/start","/api/oauth/2/orcid/callback","/proxy/api/oauth/2/orcid/start","/proxy/api/oauth/2/orcid/callback"}.Contains(u.AbsolutePath);
+    }
     static bool Allowed(Uri u,string original) {
         if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="")return false;
         if(original=="webapps.elsevier.cn")return u.Host==original && u.AbsolutePath.StartsWith("/st-wechat/",StringComparison.Ordinal);
         if(original=="www.editorialmanager.com")return u.Host==original || u.Host=="id.elsevier.com" || u.Host=="auth.elsevier.com";
         if(IsListHost(original,u.Host))return true;
-        if(original=="rp.tandfonline.com")return u.Host=="accounts.taylorfrancis.com";
+        if(original=="rp.tandfonline.com")return u.Host=="accounts.taylorfrancis.com" ||
+            (u.Host=="new-api.taylorfrancis.com" && (u.AbsolutePath=="/user-auth/authorize" ||
+              u.AbsolutePath=="/user-auth/callback" || u.AbsolutePath.StartsWith("/user-auth/callback/",StringComparison.Ordinal))) ||
+            (u.Host=="api.taylorfrancis.com" && u.AbsolutePath=="/v2/auth/user/auth/authorize");
         if(original=="authors.wiley.com")return u.Host=="wiley.scienceconnect.io";
         if(original=="link.springernature.com")return u.Host=="idp.springernature.com";
         return original.StartsWith("ieee.") && new[]{"ieee.org","researchexchange.com","scienceconnect.io"}.Any(d=>u.Host==d||u.Host.EndsWith("."+d,StringComparison.Ordinal));
@@ -147,8 +181,8 @@ sealed partial class PaperDeck:Form {
             var c=remote.CoreWebView2;
             c.NavigationStarting+=(s,e)=>{
                 Uri url;
-                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||!Allowed(url,host)){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
-                domain.Text=url.Host;read.Enabled=false;
+                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||(!Allowed(url,host)&&!InteractiveOrcid(url,host))){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
+                domain.Text=url.Host+(url.Host=="orcid.org"?" · 请完成 ORCID 登录与授权":"");read.Enabled=false;
             };
             c.NavigationCompleted+=(s,e)=>{read.Enabled=e.IsSuccess && IsListHost(host,remote.Source.Host);};
             if(host=="webapps.elsevier.cn")back.Text="按稿号查询";

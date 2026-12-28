@@ -97,8 +97,8 @@ public final class MainActivity extends Activity {
         return host.equals(h)||host.equals("link.springernature.com")&&"my-profile.springernature.com".equals(h);
     }
     private boolean allowed(Uri u){
-        if("rp.tandfonline.com".equals(host))return Automation.permits("Taylor & Francis",u);
-        if("authors.wiley.com".equals(host))return Automation.permits("Wiley",u);
+        if("rp.tandfonline.com".equals(host))return Automation.permits("Taylor & Francis",u)||Automation.interactiveOrcid("Taylor & Francis",u);
+        if("authors.wiley.com".equals(host))return Automation.permits("Wiley",u)||Automation.interactiveOrcid("Wiley",u);
         if("link.springernature.com".equals(host))return Automation.permits("Springer Nature",u);
         String h=u.getHost();
         return "https".equals(u.getScheme()) && h!=null && u.getUserInfo()==null && (u.getPort()==-1 || u.getPort()==443)

@@ -41,10 +41,10 @@ struct WidgetPapers {
                               accepted: paper.status == .accepted, conference: true,
                               rating: score(paper.averageRating, venue.ratingMaximum),
                               assessment: assessments.isEmpty ? nil : assessments.joined(separator: " · "),
-                              source: "OpenReview", submitted: stamp(paper.submittedAt),
+                              source: venue.platform, submitted: stamp(paper.submittedAt),
                               roles: index.resolved(venue.attemptID(paper),paper.authorRoles).map(\.rawValue),
                               schedule: schedule, zone: schedule == nil ? nil : (venue.isARR ? "时区未注明" : clock.label),
-                              venueCount: index.statistics(venue).total, sourceCount: index.conferenceTotals.total)
+                              venueCount: index.statistics(venue).total, sourceCount: venue.isCMT ? index.cmtTotals.total : index.openReviewTotals.total)
                 papers.append((Item(id: venue.attemptID(paper), row: row), paper.submittedAt ?? 0))
             }
         }
