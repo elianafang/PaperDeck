@@ -27,10 +27,10 @@
 </p>
 
 <p align="center">
-  <a href="https://paperdeck.pilab.work/poster/?lang=en"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-en.gif" width="1024" alt="PaperDeck on macOS: filter by author, reveal the desktop widget, expand review scores and refresh submissions."></a>
+  <a href="https://paperdeck.pilab.work/poster/?lang=en"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@e0dfa683fce1bdc9ed65d8bc16649537681edebe/docs/paperdeck-wide-en.gif" width="1024" alt="PaperDeck tracks six platforms on macOS. Switch accounts, filter by author role, check review scores and see an acceptance alert in Notification Center."></a>
 </p>
 
-<p align="center"><em>Click the preview to watch the video on multi-account sign-in, review scores and desktop alerts.</em></p>
+<p align="center"><em>Click the preview to watch the full PaperDeck demo.</em></p>
 
 ## 📦 Download and install
 

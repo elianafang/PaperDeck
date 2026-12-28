@@ -27,10 +27,10 @@
 </p>
 
 <p align="center">
-  <a href="https://paperdeck.pilab.work/poster/?lang=zh"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@main/docs/paperdeck-wide-zh.gif" width="1024" alt="PaperDeck 桌面演示：按作者身份筛选，点按桌面查看小组件，展开评分并一键刷新投稿。"></a>
+  <a href="https://paperdeck.pilab.work/poster/?lang=zh"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@e0dfa683fce1bdc9ed65d8bc16649537681edebe/docs/paperdeck-wide-zh.gif" width="1024" alt="PaperDeck 六平台投稿总览，演示切换账号、按作者身份筛选、查看评审分数、刷新后接收录用通知及查看通知中心小组件。"></a>
 </p>
 
-<p align="center"><em>点击上方预览观看宣传片，了解多账号登录、评审分数和桌面提醒。</em></p>
+<p align="center"><em>点击上方动图，观看 PaperDeck 完整宣传片。</em></p>
 
 ## 📦 下载安装
 
