@@ -63,7 +63,7 @@ struct WidgetLinks {
             if(!modal.open||$('settings')!==settings)failures.push('account lost draft');
             if(!modal.open)$('more').click();
             $('elsevier-once').click();
-            const input=document.querySelector('#tracker-once input');
+            const input=document.querySelector('#tracker-once [data-els=link]');
             if(!input)failures.push('Elsevier entry');
             if(!modal.open||$('settings')!==settings||settings.elements.author.value!=='Unsaved Name'||zone.selectedIndex!==1)
                 failures.push('Elsevier lost draft');

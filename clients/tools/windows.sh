@@ -17,7 +17,7 @@ PY
 compile_client() {
  "$DOTNET_ROOT/dotnet" "$DOTNET_ROOT/sdk/8.0.428/Roslyn/bincore/csc.dll" -nologo -noconfig -nostdlib+ -target:winexe -platform:x64 -optimize+ -utf8output -codepage:65001 -win32icon:"$pkg/logo.ico" -r:"$ref/"{mscorlib,System,System.Core,System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Security,System.Net.Http,System.IO.Compression}.dll windows/Release.cs "$stage/Publisher.cs" "$@"
 }
-compile_client -out:"$pkg/PaperDeck.exe" -r:"$pkg/"Microsoft.Web.WebView2.{Core,WinForms}.dll windows/{PaperDeck,Automation,Updates,WidgetLayout,WidgetWindow}.cs
+compile_client -out:"$pkg/PaperDeck.exe" -resource:"$pkg/assets/elsevier-step.js",elsevier-step.js -r:"$pkg/"Microsoft.Web.WebView2.{Core,WinForms}.dll windows/{PaperDeck,Elsevier,Automation,Updates,WidgetLayout,WidgetWindow}.cs
 compile_client -out:"$pkg/PaperDeck.Update.exe" windows/UpdateHelper.cs
 zipfile=${2:-"$PWD/dist/PaperDeck-1.2.27-windows-x64.zip"}
 (cd "$pkg";zip -q -X "$zipfile" PaperDeck.exe PaperDeck.Update.exe Microsoft.Web.WebView2.{Core,WinForms}.dll WebView2Loader.dll LICENSE.txt NOTICE.txt assets/{reader,probe,fill}.js assets/update-public.pem assets/ui/{index.html,automation.js,automation.css,model.js,deck.js,deck.css,icon.png,touch.png})

@@ -159,11 +159,24 @@ const Deck = (() => {
           pending.delete(p.ieeeBoard);
         }
       }
-      // The same paper can appear under a full journal name or a journal code.
-      if(online && p.source==='Elsevier' && p.number && !db.has(p.id)){
-        const candidates=[...db.values()].filter(old=>old.source==='Elsevier' && old.number===p.number &&
-          titleKey(p.title) && titleKey(old.title)===titleKey(p.title));
-        if(candidates.length===1){p.id=candidates[0].id;p.venue=candidates[0].venue;}
+      // Match revisions only after an official result. Never rewrite the submitted number.
+      if(online && p.source==='Elsevier' && p.number){
+        const base=n=>n.toUpperCase().replace(/R\d+$/,'');
+        const version=n=>Number(n.match(/R(\d+)$/i)?.[1]||0);
+        const matches=[...db.values()].filter(old=>old.source==='Elsevier' && old.number &&
+          ((norm(old.venue)===norm(p.venue) && base(p.number) && base(old.number)===base(p.number)) ||
+           (old.number.toUpperCase()===p.number.toUpperCase() && titleKey(p.title) && titleKey(old.title)===titleKey(p.title))));
+        matches.sort((a,b)=>version(b.number)-version(a.number));
+        const latest=matches[0];
+        if(latest && version(latest.number)>version(p.number))continue;
+        if(latest && latest.number.toUpperCase()===p.number.toUpperCase() && !db.has(p.id)){
+          p.id=latest.id;p.venue=latest.venue;p.number=latest.number;
+        }
+        for(const old of matches){
+          if(old.id===p.id)continue;
+          if(!db.has(p.id))db.set(p.id,latest);
+          assigned.set(old.id,p.id);db.delete(old.id);
+        }
       }
       // A sparse card can temporarily lose an assigned manuscript ID.
       if(online && ['Taylor & Francis','Wiley'].includes(p.source) && p.number==='待分配稿号' && !db.has(p.id)){

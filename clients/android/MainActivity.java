@@ -16,6 +16,7 @@ public final class MainActivity extends Activity {
     LinearLayout layout, bar;
     FrameLayout background;
     Automation automation;
+    Elsevier elsevier;
     WebView home, site;
     Button read, reload;
     TextView label;
@@ -33,6 +34,7 @@ public final class MainActivity extends Activity {
         root.addView(background);root.addView(layout);
         setContentView(root);
         automation=new Automation(this);
+        elsevier=new Elsevier(this);
         home=browser();
         home.addJavascriptInterface(automation.new Bridge(),"PaperDeck");
         home.setWebChromeClient(new WebChromeClient());
@@ -213,7 +215,12 @@ public final class MainActivity extends Activity {
         layout.removeView(old);layout.removeView(bar);layout.removeView(label);
         old.destroy();home.setVisibility(View.VISIBLE);
     }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==Elsevier.REQUEST&&(results.length==0||results[0]!=android.content.pm.PackageManager.PERMISSION_GRANTED))elsevier.denied();
+    }
     @Override public void onBackPressed(){
+        if(elsevier.back())return;
         if(site!=null){if(site.canGoBack())site.goBack();else dismiss();}
         else home.evaluateJavascript("if(document.querySelector('dialog[open]'))document.querySelector('dialog[open]').close();else location.href='"+BASE+"minimize';",null);
     }
@@ -221,6 +228,6 @@ public final class MainActivity extends Activity {
         super.onResume();automation.foreground=true;automation.updates.resume();
         home.evaluateJavascript("window.dispatchEvent(new Event('focus'))",null);
     }
-    @Override protected void onPause(){automation.pause();CookieManager.getInstance().flush();super.onPause();}
-    @Override public void onDestroy(){if(site!=null)dismiss();layout.removeView(home);home.destroy();super.onDestroy();}
+    @Override protected void onPause(){elsevier.pause();automation.pause();CookieManager.getInstance().flush();super.onPause();}
+    @Override public void onDestroy(){elsevier.close();if(site!=null)dismiss();layout.removeView(home);home.destroy();super.onDestroy();}
 }

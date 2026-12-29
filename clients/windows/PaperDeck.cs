@@ -53,7 +53,7 @@ sealed partial class PaperDeck:Form {
         ClientSize=new Size(750,810);MinimumSize=new Size(395,510);
         BackColor=Color.FromArgb(8,8,9);
         home.DefaultBackgroundColor=BackColor;
-        Controls.Add(home); SetupWidget(); Shown+=Init;
+        Controls.Add(home); SetupWidget(); Shown+=Init; FormClosed+=(s,e)=>CloseEls();
     }
     static void Configure(WebView2 v) {
         var c=v.CoreWebView2;
@@ -77,7 +77,7 @@ sealed partial class PaperDeck:Form {
             c.WebMessageReceived+=Command;
             c.SetVirtualHostNameToFolderMapping("paperdeck.local",Path.Combine(assets,"ui"),CoreWebView2HostResourceAccessKind.Deny);
             c.NavigationStarting+=(s,e)=>{
-                if(e.Uri==Local)return;
+                if(e.Uri==Local){CloseEls();return;}
                 e.Cancel=true;
                 if(c.Source==Local && popup==null &&
                   (e.Uri=="https://paperdeck.local/connect/questions"||e.Uri=="https://paperdeck.local/connect/feedback")){

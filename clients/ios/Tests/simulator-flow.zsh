@@ -22,8 +22,8 @@ with open(sys.argv[1],'wb') as f:plistlib.dump(info,f)
 PY
 xcrun --sdk iphonesimulator swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
     -target "$(uname -m)-apple-ios17.0-simulator" -parse-as-library -D PAPERDECK_TEST_FIXTURE -module-name Fixture \
-    -module-cache-path "$stage/cache" Tests/{SimulatorFlow,WebKitFlow,WidgetLinks,AccountFlow,WidgetLayout}.swift Widget/Overview.swift \
-    Safari/SafariWebExtensionHandler.swift PaperDeck.swift Accounts.swift Automation.swift Vault.swift Shared/Shared.swift -o "$app/Fixture"
+    -module-cache-path "$stage/cache" Tests/{SimulatorFlow,ElsevierFixture,WebKitFlow,WidgetLinks,AccountFlow,WidgetLayout}.swift Widget/Overview.swift \
+    Safari/SafariWebExtensionHandler.swift PaperDeck.swift ElsevierSession.swift Accounts.swift Automation.swift Vault.swift Shared/Shared.swift -o "$app/Fixture"
 codesign --force -s - --entitlements "$stage/fixture.entitlements" "$app"
 if [[ "$device" = build ]];then exit 0;fi
 xcrun simctl list -j devices | python3 -c 'import json,sys; assert any(d["name"]=="PaperDeck Test" and d["state"]=="Booted" and d["udid"]==sys.argv[1] for devices in json.load(sys.stdin)["devices"].values() for d in devices)' "$device"

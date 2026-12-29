@@ -172,6 +172,9 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
     }
     private func due(){
+        if hasElsevier && schedule.minutes > 0 && presentedViewController == nil && portal == nil {
+            home.evaluateJavaScript("window.elsevier?.refresh(true, \(schedule.minutes))")
+        }
         if defaults.object(forKey:"lastRun") != nil {schedule.migrate(Shared.snapshot)}
         let sources=schedule.due()
         guard !sources.isEmpty,availableSources?.isDisjoint(with:sources) != true else {return}
@@ -247,7 +250,10 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                   let p=Portal(rawValue:String(key.prefix{$0 != "~"})) else {return}
             start(true,only:p,profile:key)
         case "refresh":start(true)
+        case "elsevier":
+            elsevier.command(command, available: portal == nil && presentedViewController == nil)
         case "summary":
+            hasElsevier = command["hasElsevier"] as? Bool == true
             guard let data=try? JSONSerialization.data(withJSONObject:command["value"] ?? [:]),
                   let digest=try? JSONDecoder().decode(Digest.self,from:data),digest != Shared.snapshot else {return}
             let caption=UIFont.preferredFont(forTextStyle:.caption1)
@@ -274,6 +280,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
     }
     func pause(){
+        if ready { elsevier.pause() }
         if presentedViewController is UIHostingController<AccountSheet> {
             store.lock()
             dismiss(animated:false)
@@ -287,6 +294,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard ready,!preparing,running==nil,portal==nil,presentedViewController==nil,!store.busy,
               view.window?.windowScene?.activationState == .foregroundActive else {return}
         preparing=true
+        if manual && only == nil { home.evaluateJavaScript("window.elsevier?.refresh(false)") }
         if manual {home.evaluateJavaScript("window.busySync(true)")}
         Task { @MainActor in
             // Also release the controls if the device locks or no source is connected.
@@ -332,6 +340,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if only==nil {availableSources=Set(connected.map{$0.2})}
         let selected=only != nil ? targets.filter{$0.0==only && $0.2==(profile ?? only?.rawValue)}:connected.filter{manual || scheduled.contains($0.2)}
         guard !selected.isEmpty else {
+            if manual && hasElsevier && only == nil { return }
             if manual && !store.locked {accounts()}
             else if manual {home.evaluateJavaScript("notice('请在账号设置中启用本机自动登录')")}
             return
@@ -430,6 +439,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
 
     private let home = WKWebView()
+    private var hasElsevier = false
+    private lazy var elsevier = ElsevierSession(parent: self, home: home, resources: resources)
     private let resources = Bundle.main.resourceURL!.appendingPathComponent("DeckAssets")
     private var portal: WKWebView?
     private var entry: URL?
@@ -506,7 +517,9 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
         guard webView === home else {portalFailed(webView,"追踪页面已关闭");return}
-        // Reload the bundled UI, never resubmit a login or interrupt a visible challenge.
+        // The lost dashboard owned the in-memory query ticket. Never replay the form.
+        elsevier.stop()
+        // Reload the bundled UI without resubmitting an account login.
         ready=false
         homeNavigation=nil
         if let lastRecovery,Date().timeIntervalSince(lastRecovery)<15 {dashboardFailed();return}

@@ -37,10 +37,12 @@ try{
   storageOK=false;notice('无法读取本机数据，已暂停写入。请检查存储权限。');
 }
 function save(next,name=author,zone=conferenceZone,resetView=false,removed=removalTokens){
+  let data;
   try{
     if(!storageOK)throw Error();
     // Commit the removal and its local exclusion together, including on quota failure.
-    const data={version:1,author:name,conferenceZone:zone,papers:next};
+    data={version:1,author:name,conferenceZone:zone,papers:next};
+    window.elsevier?.persist(data,next);
     if(removed.size)data.removed=[...removed];
     localStorage.setItem(key,JSON.stringify(data));
   }catch{throw Error('无法保存，请检查本机存储空间和权限。');}
@@ -50,6 +52,7 @@ function save(next,name=author,zone=conferenceZone,resetView=false,removed=remov
   if(name!==author && roleFilter){roleFilter='';folded=normalFolds||folded;}
   removalTokens=removed;
   records=next;author=name;conferenceZone=zone;
+  window.elsevier?.reconcile(data);
   if(author) $('author-start').hidden=true;
   render();
 }
@@ -246,6 +249,7 @@ function appendPaper(group,p,journal){
       progress.append(item);
     }
     b.append(dates,progress);
+    window.elsevier?.paper(b,p);
   }
   const scores=E('div','','paper-scores');
   const metric=(label,value,kind)=>{
@@ -290,6 +294,7 @@ function removeSubmission(id,permanent=false){
     return members.length>1?{...rest,transferMode,transferIDs:members}:rest;
   });
   save(remaining,author,conferenceZone,!remaining.length,removed);
+  if(paper.source==='Elsevier')window.elsevier?.removed(paper.id);
   const rows=Deck.describe(remaining,author);
   const active=rows.filter(r=>r.active).length;
   done((permanent?'已永久删除，不再自动添加':'已从本机删除')+' · 在投与录用 '+active+' 篇 · 历史 '+(rows.length-active)+' 条');
@@ -378,6 +383,7 @@ $('more').onclick=()=>{
   }
   menu.append(button('帮助',()=>support('questions')),button('反馈',feedback));
   $('view').prepend(menu);
+  window.elsevier?.settings($('settings'));
   const f=$('settings');f.elements.author.value=author;
   const picker=f.elements.conferenceZone;
   for(const [value,title] of Deck.zones)picker.add(new Option(title,value));
@@ -463,20 +469,7 @@ function connect(i){
   trackerForm($('view'),()=>modal.close());
 }
 function trackerForm(container,finish){
-  const input=E('input');input.type='text';input.spellcheck=false;input.autocomplete='off';input.maxLength=32768;
-  input.placeholder='Editorial Manager 期刊网址或 Elsevier 中国详情页';
-  const label=E('label','其他查询方式');label.append(input);
-  const error=E('p');error.setAttribute('role','alert');error.hidden=true;
-  input.oninput=()=>{error.hidden=true;input.removeAttribute('aria-invalid')};
-  function go(path){input.value='';finish();location.href=bridge+path}
-  container.append(button('按稿号查询',()=>go('elsevier-cn'),'primary wide'),
-    E('p','按官网要求填写稿件编号及通讯作者的英文姓和名。完成验证后点「读取投稿」。再次查看进展时请手动复查。'),
-    label,button('打开链接',()=>{
-    const path=Deck.elsevierLink(input.value);
-    if(path){go(path);return}
-    error.textContent='请使用 Editorial Manager 期刊网址或 Elsevier 中国详情页，也可以直接按稿号查询。';
-    error.hidden=false;input.setAttribute('aria-invalid','true');error.scrollIntoView({block:'nearest'});
-  },'wide'),error);
+  return window.elsevier.form(container,finish);
 }
 Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
@@ -486,16 +479,20 @@ Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
 // Both automatic refresh and official-page imports may assign a final
 // manuscript ID while the editor or a removal prompt is still open.
 function applySyncedRows(rows,profile){
-  const form=$('form'),editedId=form?.dataset.paperId;
   const assigned=new Map();
   const incoming=removalTokens.size?window.submissionRemoval.filter(rows,true):{rows,removed:removalTokens};
-  const next=Deck.merge(records,incoming.rows,true,assigned,profile);
+  const previous=records,next=Deck.merge(records,incoming.rows,true,assigned,profile);
   save(next,author,conferenceZone,false,incoming.removed);
+  updateDraftIDs(assigned);
+  if(incoming.rows.some(p=>p.source==='Elsevier'))window.elsevier?.notify(previous,next,assigned);
+  return incoming.rows.length;
+}
+function updateDraftIDs(assigned){
+  const form=$('form'),editedId=form?.dataset.paperId;
   if(modal.open){
     for(const [oldID,newID] of assigned)draftIDs.set(oldID,newID);
     if(editedId)form.dataset.paperId=liveID(editedId);
   }
-  return incoming.rows.length;
 }
 window.receivePapers=(payload,profile)=>{
   try{
@@ -517,7 +514,7 @@ if(platform==='ios'){
   $('empty-copy').textContent='选择投稿平台，在官网登录后自动导入投稿。';
   $('begin').textContent='连接投稿平台';
   $('begin').onclick=()=>$('connections').scrollIntoView({block:'center'});
-  $('foot').textContent='登录后自动读取投稿。下次点「连接」可复用官网会话。Elsevier 请按稿号查询，完成验证后读取。';
+  $('foot').textContent='登录后自动读取投稿。下次点「连接」可复用官网会话。Elsevier 可按稿号查询，保存后可直接复查。';
 }
 render();
 if(web && 'serviceWorker' in navigator){

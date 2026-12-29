@@ -73,7 +73,7 @@
      rows.push({node:line,priority:row&&!row.ok?0:2});
    }
    renderSyncRows(status,rows);
-   post('summary',{value:{active:papers.length,pending:papers.filter(p=>p.status==='pending').length,
+   post('summary',{hasElsevier:window.elsevier?.has()??false,value:{active:papers.length,pending:papers.filter(p=>p.status==='pending').length,
      accepted:papers.filter(p=>p.status==='accepted').length,roles:Deck.roles.map(r=>papers.filter(p=>p.authorRoles.includes(r)).length),
      venues,updated,health,fontPercent:textSize.percent}});
  }
@@ -117,7 +117,7 @@
    $('elsevier-once').disabled=refresh.disabled;
    $('clear').disabled=refresh.disabled;
    $('clear').textContent=refresh.disabled?'刷新结束后可清空记录':'清空本机论文记录';
-   document.querySelectorAll('#tracker-once button').forEach(open=>open.disabled=refresh.disabled);
+   document.querySelectorAll('#tracker-once button').forEach(open=>{if(!open.closest('.els-form.is-busy'))open.disabled=refresh.disabled});
  }
  window.busySync=active=>{
    refresh.disabled=active;refresh.textContent=active?'刷新中…':'↻ 刷新';
@@ -149,11 +149,11 @@
    const tracker=E('div');
    tracker.id='tracker-once';tracker.hidden=true;
    function hideTracker(){
-     tracker.querySelector('input').value='';
+     tracker.querySelectorAll('input').forEach(el=>el.value='');
      tracker.hidden=true;tracker.replaceChildren();
      once.setAttribute('aria-expanded','false');
    }
-   const once=button('Elsevier 单次读取',()=>{
+   const once=button('Elsevier 按稿号查询',()=>{
      if(!tracker.hidden){hideTracker();return}
      trackerForm(tracker,hideTracker);
      tracker.hidden=false;once.setAttribute('aria-expanded','true');

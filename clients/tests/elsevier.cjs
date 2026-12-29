@@ -64,6 +64,11 @@ async function verify(browser,dir) {
  assert.deepEqual([restored.venue,restored.detail,restored.date,restored.statusUpdatedOn,
    restored.reviewsCompleted,restored.reviewsAccepted,restored.reviewsInvited],
    ['Journal A','Under Review','2026-02-04','2026-12-29','0','1','1']);
+ const revision={source:'Elsevier',publication:restored.venue,title:restored.title,number:restored.number+'R2',status:'Under Review'};
+ const [newer,...rest]=D.merge([{...restored,note:'retain'}],[revision],true);
+ assert.deepEqual([newer.number,newer.note,rest.length],[revision.number,'retain',0]);
+ assert.deepEqual(D.merge([newer],[{...revision,number:restored.number+'R1',status:'Rejected'}],true),[newer]);
+ assert.equal(D.merge([newer],[{...revision,number:restored.number+'R3',publication:'Another journal'}],true).length,2);
  const partial=await check(status,result.replace(card('amount-reviewersCompleted','评审完成 2+'),'')+
    '<div>接受评审邀请：0</div><div>更新时间：2026年2月31日</div>');
  const [missing]=D.merge([restored],partial.rows,true);
@@ -105,16 +110,17 @@ async function verify(browser,dir) {
    const auto=await page.evaluate(()=>JSON.parse(localStorage.getItem('paperdeck.auto.1')));
    assert.ok(!auto.accounts.Elsevier && !auto.sessions.Elsevier && !auto.pause.Elsevier && !auto.failed.Elsevier);
  }
- await dialog.locator('input').fill(hub);
+ await dialog.locator('summary').click();
+ await dialog.locator('[data-els=link]').fill(hub);
  await dialog.getByRole('button',{name:'打开链接'}).click({timeout:3500});
- assert.ok(await dialog.getByRole('alert').isVisible());
- const cta=dialog.getByRole('button',{name:'按稿号查询'});
+ assert.match(await dialog.locator('.els-message').innerText(),/详情页/);
+ const cta=dialog.getByRole('button',{name:'查询',exact:true});
  assert.ok(await cta.isVisible());
  if(platform==='ios'){
    await page.evaluate(()=>{document.getElementById('modal').close();document.getElementById('more').click();document.getElementById('elsevier-once').click();window.busySync(true);});
-   assert.equal(await page.locator('#tracker-once button:disabled').count(),2);
+   assert.equal(await page.locator('#tracker-once button:enabled').count(),0);
    await page.evaluate(()=>window.busySync(false));
-   assert.equal(await page.locator('#tracker-once button:enabled').count(),2);
+   assert.ok(await page.locator('#tracker-once button:enabled').count()>=4);
  }
  const fixture=await page.evaluate(samples=>{
    const group=document.createElement('div');
@@ -132,8 +138,8 @@ async function verify(browser,dir) {
  assert.deepEqual(fixture[1].counts,['—','0','3+']);
  await page.evaluate(()=>document.getElementById('progress-check').remove());
  if(platform!=='ios'){
-   const request=page.waitForRequest('https://paperdeck.local/connect/elsevier-cn',{timeout:3500});
-   await cta.click();await request;
+   await cta.click();
+   assert.match(await dialog.locator('.els-message').innerText(),/确认授权/);
  }
  assert.deepEqual(errors,[]);
  console.log('PASS',platform,'retired UUID blocked, safe links, China query and result, author frames, dates, duplicate merge, verification, official route');

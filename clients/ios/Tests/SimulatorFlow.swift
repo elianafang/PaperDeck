@@ -150,8 +150,12 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
             throw SubmissionReadError("IEEE reset missed a marker or affected another site")
         }
         defaults.set(true,forKey:"reset.OpenReview")
-        deck.activate()
-        try await waitFor{!defaults.bool(forKey:"reset.OpenReview")}
+        // Initial reset can finish before the controller's import has yielded.
+        try await waitFor {
+            if !defaults.bool(forKey:"reset.OpenReview") { return true }
+            deck.activate()
+            return false
+        }
         guard await markers()==Set(["unrelated.invalid"]) else {throw SubmissionReadError("OpenReview reset scope")}
         print("PASS WebKit session isolation after IEEE and OpenReview switches")
         try await Task.sleep(nanoseconds:350_000_000)
@@ -206,6 +210,30 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         try await waitForJS("!window.retrySentinel && records[0].id==='a' && typeof window.busySync==='function' && document.querySelector('.sync-status').innerText.includes('未刷新')")
         precondition(retry.isHidden)
         print("PASS repeated termination guard, manual retry and damaged status cache recovery")
+        func queryPanel() -> UIStackView? {
+            deck.view.subviews.compactMap { $0 as? UIStackView }.first {
+                $0.arrangedSubviews.first is UIButton && $0.arrangedSubviews.last is WKWebView
+            }
+        }
+        _ = try await home.evaluateJavaScript("""
+            connect(2);
+            for(const [key,text] of Object.entries({number:'ABC-01R1',last:'Test',first:'Sample'}))
+                document.querySelector('[data-els='+key+']').value=text;
+            document.querySelector('[data-els=consent]').click();
+            document.querySelector('.els-actions button').click();
+        """)
+        try await waitFor { queryPanel()?.alpha == 1 }
+        let remote = queryPanel()!.arrangedSubviews.last as! WKWebView
+        let challenge = try await remote.evaluateJavaScript("document.body.innerText.includes('安全验证') && !window.webkit?.messageHandlers?.deck")
+        precondition(challenge as? Bool == true)
+        remote.loadHTMLString(ElsevierFixture.details("0"), baseURL: ElsevierLinks.chinaURL("offline_reference")!)
+        try await waitFor { queryPanel() == nil }
+        try await waitForJS("records.length===2 && records.some(p=>p.number==='ABC-01R1'&&String(p.reviewsCompleted)==='0') && !modal.open && window.elsevier.has()")
+        _ = try await home.evaluateJavaScript("window.elsevier.refresh(false)")
+        try await waitForJS("records.length===2 && records.some(p=>String(p.reviewsCompleted)==='1')")
+        try await waitFor { queryPanel() == nil }
+        _ = try await home.evaluateJavaScript("save(records.filter(p=>p.id==='a'))")
+        print("PASS Elsevier local form, isolated WKWebView, challenge and silent recheck")
         let site=OfflineQuery(frame:stack.bounds)
         deck.openQueryFixture(in:site)
         let toolbar=stack.arrangedSubviews.compactMap{$0 as? UIToolbar}.first!

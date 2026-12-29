@@ -173,6 +173,7 @@ final class Automation {
         try{
             JSONObject request=new JSONObject(raw);
             String cmd=request.getString("cmd");
+            if("elsevier".equals(cmd)){activity.elsevier.command(request);return;}
             name=request.optString("name");
             if("init".equals(cmd)){
                 JSONObject accounts=new JSONObject();

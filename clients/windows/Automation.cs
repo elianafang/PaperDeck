@@ -135,6 +135,7 @@ sealed partial class PaperDeck {
             await Emit(new{kind="pinError",ticket,name,mode,blocked=failed>=5,hasPin=File.Exists(FileFor(Gate))});
         }finally{checking=false;}
     }
+    partial void ElsevierCommand(Dictionary<string,string> req);
     partial void DesktopCommand(Dictionary<string,string> req);
     async void Command(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Local||home.CoreWebView2.Source!=Local)return;
@@ -144,6 +145,7 @@ sealed partial class PaperDeck {
             if(raw==null||raw.Length>8192)return;
             var req=json.Deserialize<Dictionary<string,string>>(raw);
             var cmd=req["cmd"];
+            if(cmd=="elsevier"){ElsevierCommand(req);return;}
             if(cmd=="widget"){DesktopCommand(req);return;}
             if(cmd=="init"){
                 LockEditor();await Emit(new{kind="init",hasPin=File.Exists(FileFor(Gate)),accounts=Logins().ToDictionary(n=>n,n=>File.Exists(FileFor(n)))});return;

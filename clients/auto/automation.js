@@ -290,13 +290,14 @@
    view.append(button('改用官网手动登录',()=>{openKey(name);},'wide'));
  }
  [...$('sources').children].forEach((node,i)=>{
-   node.querySelector('button').textContent=i===2?'单次读取':'官网';
+   node.querySelector('button').textContent=i===2?'查询投稿':'官网';
    node.querySelector('button').onclick=()=>openPortal(i);
    if(names[i]!=='Elsevier')node.append(button('设置',()=>editLogin(names[i])));
  });
  function queue(list,manual=false){
    if(!ready)return;
-   let any=false;
+   const monitoring=list===names && !!window.elsevier?.refresh(!manual,state.period);
+   let any=monitoring;
    for(const name of (list===names?list.flatMap(keys):list)){
      if(name==='Elsevier')continue;
      if(!manual&&state.profiles[name]?.enabled===false)continue;
@@ -307,7 +308,7 @@
    }
    if(manual && !waiting.length&&!active){
      if(!any)choosePlatform();
-     else notice('点底部的平台名称，查看登录或限流提示。');
+     else if(!monitoring)notice('点底部的平台名称，查看登录或限流提示。');
    }
    pump();draw();
  }
@@ -412,6 +413,11 @@
     if(dashboard(name)&&!state.accounts[name])state.sessions[name]=true;
     finish(name,'官网读取 · '+n+' 篇 · '+clock(Date.now()));
     if(!dashboard(name)||state.accounts[name])post({cmd:'verified',name});
+ };
+ window.elsevierStatus=(msg,ok)=>{
+   state.messages.Elsevier=msg;state.failed.Elsevier=!ok;
+   if(ok)state.last.Elsevier=Date.now();
+   save();draw();
  };
  const wake=()=>{if(!document.hidden)tick();};
  document.addEventListener('visibilitychange',wake);
