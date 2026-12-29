@@ -40,15 +40,15 @@
 
 ## 📦 Download and install
 
-**1.2.27** shows Elsevier review invitations, acceptances and completed reviews. Mac can recheck active Elsevier submissions hourly and opens fewer sign-in windows for CMT and other platforms. On Windows, the desktop widget now stays in sync when you remove a paper.
+**1.2.27** adds manuscript lookup, automatic rechecks and review alerts for Elsevier. Mac shows fewer sign-in prompts for CMT and other platforms. On Windows, deleting a paper now updates counts in both the desktop widget and the main window.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -63,7 +63,7 @@
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
 | Microsoft CMT (preview) | Sign in and read submissions from My Conferences. Add more accounts in settings. | View papers and statuses from each conference’s Author Console. |
 | IEEE | Sign in with your IEEE account. | Track My Manuscripts in IEEE Publishing Portal. If a background refresh requires verification, open the portal to complete it. |
-| Elsevier | On Mac, enter the manuscript number and the corresponding author’s last and first names. Revision suffixes such as R1 are preserved. On Windows and Android, search by number through Elsevier China. | Mac can recheck active papers hourly using saved, valid results. Recheck manually on Windows and Android. Complete any verification on the official site. |
+| Elsevier | Enter the manuscript number, including any revision suffix, and the corresponding author’s last and first names. Look up legacy UUID entries once by number. | With automatic rechecks enabled, Mac and Windows check active papers while running. Android catches up when you return to the app. Complete any verification on the official page. |
 | Taylor & Francis and Wiley (experimental) | Save your platform credentials or authorize ORCID on the official site. | Mac tries to read the author dashboard on return. On Windows and Android, select **Read submissions**. Keep your ORCID password on the ORCID site. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
@@ -79,9 +79,11 @@ Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows
 </details>
 
 <details>
-<summary><strong>How do I get submission alerts on Mac?</strong></summary>
+<summary><strong>How do I get submission alerts?</strong></summary>
 
 Enable alerts in Preferences and allow macOS notifications. After the initial import, successful refreshes can alert you to new submissions and changes in status or scores. PaperDeck compares submitted reviews on OpenReview and invited, accepted and completed counts on Elsevier when available in both snapshots. Changes are grouped by paper and titles stay private.
+
+On Windows and Android, turn on alerts in the Elsevier settings and allow system notifications. After the first import, you can receive alerts for new papers and changes in status or available review counts.
 
 </details>
 
@@ -98,7 +100,7 @@ PaperDeck reuses your session first. When it expires, PaperDeck can try signing 
 <details>
 <summary><strong>Why did my conferences refresh while my journal data stayed the same?</strong></summary>
 
-Check the journal platform’s timestamp and message. If it has limited requests, wait until the indicated retry time. Mac can recheck saved Elsevier results hourly while PaperDeck is running and the Mac is unlocked. If tracking pauses, resume verification or repeat the lookup. PaperDeck can only show reviews and decisions the platform has made available to you.
+Check the last update time and any messages from the platform. If requests are rate-limited, wait until the indicated retry time. Elsevier rechecks use a saved result page. Resume verification if interrupted, or repeat the lookup if the page has expired. PaperDeck can only show reviews and decisions the platform has made available to you.
 
 </details>
 

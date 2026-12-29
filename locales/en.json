@@ -37,14 +37,15 @@
   "faqA": {
     "whatsNew": [
       "Elsevier now shows the manuscript number, journal, submission and update dates, and counts of invitations, acceptances and completed reviews when available.",
-      "On Mac, hourly refresh checks active submissions using saved Elsevier result pages. PaperDeck prompts you if verification is required.",
+      "While running, Mac and Windows can recheck active submissions using saved Elsevier results. Android catches up when you return to the app.",
       "Search Elsevier by manuscript number and corresponding author. Revision suffixes are preserved. Legacy UUID tracking has been retired.",
+      "Get alerts for new submissions and changes in status or review counts. If verification is interrupted, you can resume it later.",
       "Mac background sign-in opens fewer windows. If a CMT conference cannot be read, PaperDeck keeps its saved papers.",
       "On Windows, removing a paper now updates both the main window and the desktop widget."
     ],
     "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
     "textScale": "Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.",
-    "submissionAlerts": "Enable desktop alerts in Preferences and allow macOS notifications. After the initial import, successful refreshes can alert you to new submissions and changes in status, scores or available review counts. Unchanged papers stay silent. Alerts omit titles.",
+    "submissionAlerts": "Allow system notifications. On Mac, turn on desktop notifications in Preferences. On Windows and Android, enable alerts in the Elsevier settings. After the first import, you can receive alerts for new submissions and changes in status or review counts. Mac also supports score alerts.",
     "notificationWidget": "Click the date and time on your Mac, choose Edit Widgets and add PaperDeck’s Details widget. Click Choose papers, select and reorder your papers, then save. Medium shows the first 2 and large shows up to 5. Use Overview for counts without titles.",
     "upgrades": "Back up first. For 1.0.0, extract the new ZIP into a new folder on Windows or install the APK over the old app on Android. 1.2.8 checks at launch and every 12 hours. Automatic installation is on by default. Android checks again when due on return and may request confirmation.",
     "login": "Save your author name. Open ⋯, choose your submission platform, set an app password and save your sign-in details. Windows and Android can sign in again when your session expires. Complete extra verification on the official site. Android refreshes in the foreground.",
@@ -60,7 +61,7 @@
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work.",
     "springer": "Use ▦ to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
     "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site.",
-    "elsevierLookup": "Enter the manuscript number and the corresponding author’s last and first names as submitted. On Mac, turn on hourly refresh to recheck active papers with valid saved results. On Windows and Android, recheck manually through Elsevier China. Complete any required verification on the official site.",
+    "elsevierLookup": "Enter the manuscript number and the corresponding author’s last and first names as submitted, including any revision suffix in the number. Enable automatic rechecks after a successful search. Complete any required verification on the official page. For an old UUID entry, search once by manuscript number.",
     "publisherDashboard": "Save your Taylor & Francis Submission Portal or Wiley CONNECT account in Settings. PaperDeck reuses your session and tries to sign in when it expires. Complete any extra verification on the official site. Both integrations are experimental."
   },
   "actions": {

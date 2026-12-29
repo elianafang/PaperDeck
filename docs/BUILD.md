@@ -53,7 +53,7 @@ Use full Xcode and the iOS SDK. Select your own development team and bundle iden
 
 On medium and large widgets, tap a status or author role to open its list. Tapping the widget background restores the overview. If a paper editor is open, the latest requested filter waits until the editor closes. The links carry no manuscript or author information.
 
-On iOS, use the one-time Elsevier lookup to enter a manuscript number and the corresponding author’s name. Complete any verification on the official page before importing the result. Existing papers remain in the dashboard. Elsevier is excluded from automatic refresh.
+On iOS, search Elsevier by manuscript number and corresponding author. Complete any verification on the official page. Enable automatic rechecks to reuse valid result pages while the app is active. Check that cancellation can be resumed and expired links require a fresh lookup. Use the simulated Elsevier fixtures when testing alerts and verification flows.
 
 For isolated offline WebKit tests, run these commands on macOS after generating the iOS assets. They use synthetic pages with network requests blocked. On an unattended display, add `--fixture-foreground` to the final command to simulate a visible test document. This does not verify device visibility or real account sign-in.
 

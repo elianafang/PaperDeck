@@ -15,7 +15,7 @@ class Test {
         var rel=new Release(meta);
         var newBytes=File.ReadAllBytes(next);
         rel.Verify(newBytes);
-        Require(rel.Build==28&&rel.Version=="1.2.27");
+        Require(rel.Build==29&&rel.Version=="1.2.27");
         var bad=newBytes.ToArray();bad[200]^=1;
         Reject(()=>rel.Verify(bad));
         Reject(()=>new Release("X"+meta.Substring(1)));
@@ -38,7 +38,7 @@ class Test {
         Require(old.SequenceEqual(File.ReadAllBytes(exe)));
         var stage2=Path.Combine(folder,"stage2");Directory.CreateDirectory(stage2);
         rel.Apply(newBytes,target,stage2);
-        Require(AssemblyName.GetAssemblyName(exe).Version.ToString()=="1.2.27.28");
+        Require(AssemblyName.GetAssemblyName(exe).Version.ToString()=="1.2.27.29");
         Require(File.ReadAllText(userData)=="fixture");
         using(var zip=ZipFile.OpenRead(next)){
             foreach(var entry in zip.Entries){

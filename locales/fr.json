@@ -37,14 +37,15 @@
   "faqA": {
     "whatsNew": [
       "Elsevier affiche le numéro du manuscrit, la revue, les dates de soumission et de mise à jour ainsi que le nombre d’invitations envoyées, acceptées et de rapports reçus.",
-      "Sur Mac, le suivi horaire des soumissions en cours utilise les pages de résultats Elsevier enregistrées. Une fenêtre s’ouvre si une vérification est requise.",
+      "Sur Mac et Windows, l’application ouverte revérifie les soumissions en cours via les résultats Elsevier enregistrés. Android le fait au retour dans l’application.",
       "La recherche Elsevier utilise le numéro du manuscrit, suffixe de révision compris, et le nom de l’auteur de correspondance. Le suivi par UUID prend fin.",
+      "Recevez une alerte pour les nouvelles soumissions et les changements de statut ou de nombre d’évaluations. Vous pouvez reprendre une vérification interrompue.",
       "Sur Mac, la connexion en arrière-plan ouvre moins de fenêtres. Les données des conférences CMT illisibles restent enregistrées.",
       "Sous Windows, la suppression d’un article met à jour la fenêtre principale et le widget du bureau."
     ],
     "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
-    "submissionAlerts": "Activez les notifications dans les préférences et autorisez-les dans macOS. Après le premier import, une actualisation réussie signale les nouvelles soumissions et les changements de statut, de note ou du nombre d’évaluations disponible. Les titres restent masqués.",
+    "submissionAlerts": "Autorisez les notifications système. Sur Mac, activez les notifications de bureau dans les préférences. Sur Windows et Android, activez les alertes dans les réglages Elsevier. Après le premier import, les alertes signalent les nouvelles soumissions et les changements de statut ou du nombre d’évaluations. Sur Mac, elles signalent aussi les changements de note.",
     "notificationWidget": "Cliquez sur la date et l’heure, puis sur Modifier les widgets. Ajoutez le widget détaillé de PaperDeck. Choisissez vos articles, classez-les et enregistrez. Le format moyen affiche les 2 premiers, le grand jusqu’à 5. La vue d’ensemble masque les titres.",
     "upgrades": "Depuis la 1.0.0, extrayez le ZIP dans un nouveau dossier sous Windows ou installez le nouvel APK sur Android. La 1.2.8 vérifie au démarrage et toutes les 12 h. Installation automatique par défaut. Android vérifie au retour et peut demander confirmation.",
     "login": "Enregistrez votre nom. Dans ⋯, choisissez votre plateforme de soumission, créez un mot de passe pour l’application et enregistrez vos identifiants. Windows et Android peuvent se reconnecter à l’expiration de la session. Effectuez les vérifications sur le site officiel. Android actualise les données au premier plan.",
@@ -60,7 +61,7 @@
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci.",
     "springer": "Dans la démo, utilisez ▦. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
     "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel.",
-    "elsevierLookup": "Saisissez le numéro du manuscrit et les nom et prénom de l’auteur de correspondance tels que soumis. Sur Mac, activez le suivi horaire pour les soumissions en cours dont la page enregistrée est valide. Sous Windows et Android, consultez à nouveau Elsevier Chine manuellement. Effectuez toute vérification sur le site officiel.",
+    "elsevierLookup": "Saisissez le numéro du manuscrit, suffixe de révision compris, ainsi que le nom et le prénom de l’auteur correspondant indiqués lors de la soumission. Activez le suivi automatique après la première recherche réussie. Effectuez la vérification demandée sur la page officielle. Pour les anciens UUID, relancez une fois la recherche par numéro.",
     "publisherDashboard": "Dans les paramètres, enregistrez votre compte Taylor & Francis Submission Portal ou Wiley CONNECT. PaperDeck réutilise la session et tente de vous reconnecter à son expiration. Effectuez toute vérification supplémentaire sur le site officiel. Ces deux intégrations sont en phase de test."
   },
   "actions": {
