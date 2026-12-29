@@ -132,11 +132,12 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         opened=true
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
         if login.portal == .cmt {
-            if !refreshing && (browser.url == nil || navigation.failure != nil || (!login.visible && !login.needsAttention && !login.paused)) {
+            let hasForm = browser.url.map(login.portal.passwordPage) == true
+            if !refreshing && (browser.url == nil || navigation.failure != nil || (!login.visible && !hasForm && !login.needsAttention && !login.paused)) {
                 navigate(CMTConsole.home)
             }
             login.show(browser)
-            if refreshing { login.consoleFeedback(status) }
+            if refreshing || hasForm { login.consoleFeedback(status) }
             return
         }
         if !refreshing && (browser.url == nil || navigation.failure != nil || browser.url?.path != "/login") {
@@ -146,7 +147,7 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     }
 
     private(set) var clock=SubmissionClock()
-    func refresh(quiet:Bool=false) {
+    func refresh(quiet:Bool=false, retryPaused:Bool=false) {
         guard !refreshing else { return }
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
         clock.started()
@@ -160,7 +161,7 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
                 task = nil
             }
             do {
-                login.begin()
+                login.begin(retryPaused:retryPaused)
                 if login.portal == .cmt {
                     try await refreshCMT(quiet:quiet)
                     return
@@ -224,14 +225,8 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
                 }
             } catch {
                 if login.limited { status = .failed(login.limitMessage); return }
-                status = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
-                if login.portal == .cmt {
-                    if !quiet && !Task.isCancelled && (login.needsAttention || browser.url?.path == "/User/Login") {
-                        login.show(browser)
-                    }
-                    return
-                }
-                if !quiet && !Task.isCancelled && login.enabled && login.paused && browser.url?.path == "/login" { login.show(browser) }
+                // A toolbar refresh is just as non-interactive as a scheduled one.
+                status = (Task.isCancelled || error is CancellationError) ? .cancelled : .failed(error.localizedDescription)
             }
         }
     }
@@ -607,12 +602,20 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
 }
 
 extension PaperStore {
+    // Only enum values and counts are allowed in the explicit local diagnostic.
+    private func cmtSummary(_ message: String) {
+        guard CommandLine.arguments.contains("--refresh-cmt") else { return }
+        FileHandle.standardError.write(Data(("CMT "+message+"\n").utf8))
+    }
+
     // CMT is a set of per-conference Author Consoles. Only a stable, complete
     // author table can replace a conference. Other roles are never imported.
     private func readCMT(_ script:String, expected:String?) async throws -> CMTConsole {
         let deadline=ProcessInfo.processInfo.systemUptime + 48
         var prior:CMTConsole?
+        var previousKind:CMTConsole.Kind?
         var waitingSince:TimeInterval?
+        var waitingURL:URL?
         while ProcessInfo.processInfo.systemUptime < deadline {
             try Task.checkCancellation()
             try login.checkLimit()
@@ -630,13 +633,18 @@ extension PaperStore {
             guard let text=try? await browser.callAsyncJavaScript(script,arguments:[:],in:nil,contentWorld:.defaultClient) as? String,
                   browser.url==url, !browser.isLoading,
                   let page=try? JSONDecoder().decode(CMTConsole.self,from:Data(text.utf8)) else { continue }
+            if previousKind != page.kind {
+                previousKind = page.kind
+                cmtSummary("page=\(page.kind.rawValue) incomplete=\(page.partial == true) rows=\(page.rows?.count ?? 0)")
+            }
             if page.kind == .wait || page.kind == .login {
                 prior=nil
                 let now=ProcessInfo.processInfo.systemUptime
-                if waitingSince == nil { waitingSince=now }
-                if now-(waitingSince ?? now)>12 {break}
+                if waitingURL != url || waitingSince == nil { waitingURL=url; waitingSince=now }
+                if now-(waitingSince ?? now)>20 {break}
                 continue
             }
+            waitingSince=nil
             guard prior==page else {prior=page;continue}
             switch page.kind {
             case .role:
@@ -656,7 +664,15 @@ extension PaperStore {
             }
             return page
         }
-        throw SubmissionReadError("未读到 CMT 作者列表，请在官网进入 Author Console 后点「读取投稿」")
+        var reason = CMTConsole.Waiting.loading
+        if let url=browser.url, login.portal.permits(url), !browser.isLoading,
+           let fields=try? await browser.callAsyncJavaScript(CMTConsole.diagnose,arguments:[:],in:nil,contentWorld:.defaultClient) as? [String],
+           browser.url == url, let value=fields.first, let parsed=CMTConsole.Waiting(rawValue:value) {
+            reason=parsed
+            let flags=fields.dropFirst().prefix(13).map { $0=="1" ? "1":"0" }.joined()
+            cmtSummary("timeout=\(reason.rawValue) flags=\(flags)")
+        }
+        throw CMTConsole.Incomplete(reason:reason)
     }
 
     // Apply the normal removal, author, count, cache and notification rules
@@ -709,7 +725,8 @@ extension PaperStore {
             return
         }
         let targets=first.targetSites(previous:snapshot.venues)
-        var failures=[String](), completed=0
+        cmtSummary("listed=\(first.sites?.count ?? 0) targets=\(targets.count)")
+        var failures=[String](), completed=0, empty=0
         if first.partial == true { failures.append("会议列表不完整，请展开 My Conferences 后读取") }
         for key in targets {
             try Task.checkCancellation()
@@ -721,7 +738,7 @@ extension PaperStore {
                 if page.kind == .emptyAuthor {
                     if snapshot.venues.contains(where:{$0.console.lowercased()=="cmt:"+key.lowercased() && $0.count>0}) {
                         failures.append(key+" · 未读到投稿，已保留本机记录")
-                    }
+                    } else { empty+=1 }
                     continue
                 }
                 try importCMT(page,expected:key,baseline:baseline)
@@ -729,17 +746,19 @@ extension PaperStore {
             } catch is CancellationError { throw CancellationError() }
             catch {
                 try login.checkLimit()
+                cmtSummary("failed navigation=\(navigation.failure != nil) attention=\(login.needsAttention) login=\(browser.url?.path == "/User/Login")")
                 failures.append(key+" · "+error.localizedDescription)
-                if login.needsAttention || login.paused || browser.url?.path == "/User/Login" || navigation.failure != nil { break }
+                if (error as? CMTConsole.Incomplete)?.stop == true || login.needsAttention || login.paused || browser.url?.path == "/User/Login" || navigation.failure != nil { break }
             }
         }
+        cmtSummary("updated=\(completed) empty=\(empty) issues=\(failures.count)")
         if completed==0 && failures.isEmpty && snapshot.venues.isEmpty {
             try save(venues:[])
             needsBaseline=false
         }
         if completed>0 { needsBaseline=false }
         if let firstIssue=failures.first {
-            let message="已更新 \(completed)/\(targets.count) 个会议 · "+firstIssue
+            let message="已核对 \(completed+empty)/\(targets.count) 个会议 · "+firstIssue
             status = completed>0 ? .partial(message) : .failed(message)
         } else {
             status = .succeeded(completed>0 ? "已更新 \(completed) 个会议" : "暂无投稿")

@@ -98,7 +98,7 @@ struct AccountSecret: Codable, Sendable, Equatable {
 final class PortalLogin: NSObject, WKUIDelegate {
     private let defaults: UserDefaults
     private let clock: () -> Date
-    private var submissionInFlight = false
+    private var retryingPause = false
     let portal: Portal
     var profileCaption=""
     private var windowName:String {portal.rawValue+(profileCaption.isEmpty ? "" : " · "+profileCaption)}
@@ -131,13 +131,6 @@ final class PortalLogin: NSObject, WKUIDelegate {
     // or password submission and never retry an identity-provider failure.
     func springerFallback(for url: URL?) -> URL? {
         guard portal == .springer else { return nil }
-        // A 503 is not a credential refusal. Only undo the provisional pause
-        // created by this submission, never a previous security challenge.
-        if url != nil && submissionInFlight {
-            submissionInFlight = false
-            clearPause()
-            return nil
-        }
         guard !identified, !attempted, !recoveredDashboard,
               url?.absoluteString == "https://link.springernature.com/home/" else { return nil }
         recoveredDashboard = true
@@ -155,7 +148,9 @@ final class PortalLogin: NSObject, WKUIDelegate {
         return web
     }
 
-    func begin() {
+    func begin(retryPaused:Bool = false) {
+        // An explicit one-shot retry must not clear a saved pause on timeout.
+        retryingPause = retryPaused && portal == .cmt && enabled && paused && !limited
         needsLoginRepair = false
         defaults.removeObject(forKey:portal.rawValue+".lastSignIn")
         needsAttention = false
@@ -176,7 +171,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         setDashboardConnected(true)
         needsLoginRepair = false
         defaults.set(attempted ? "automatic" : "session", forKey:portal.rawValue+".lastSignIn")
-        submissionInFlight = false
+        retryingPause = false
         clearPause()
     }
 
@@ -337,10 +332,6 @@ final class PortalLogin: NSObject, WKUIDelegate {
             defaults.set(supplied == nil, forKey: fallbackKey)
             scheduleRetryNotice()
         }
-        if submissionInFlight {
-            defaults.removeObject(forKey: pausedKey)
-            submissionInFlight = false
-        }
     }
 
     func checkLimit() throws {
@@ -350,7 +341,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     // attempt state, not the credentials supplied for this app session.
     private(set) var sessionAccount: AccountSecret?
     private var hasLogin:Bool { sessionAccount != nil || MacAutoLogin.configured }
-    func finish() { submissionInFlight=false }
+    func finish() { retryingPause=false }
     // Older builds persisted a pause even before the form was clicked.
     // Only an explicit retry may clear such an ambiguous marker.
     func retryLegacyIEEE() {
@@ -358,7 +349,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
               !defaults.bool(forKey: pausedKey+".confirmed") else { return }
         enable()
     }
-    var canSignIn: Bool { enabled && !paused && !limited && !savingPreferences && hasLogin }
+    var canSignIn: Bool { enabled && (!paused || retryingPause) && !limited && !savingPreferences && hasLogin }
     private func clearPause() {
         defaults.removeObject(forKey:pausedKey)
         defaults.removeObject(forKey:pausedKey+".confirmed")
@@ -369,7 +360,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         clearPause()
     }
     func pause() {
-        submissionInFlight = false
+        retryingPause = false
         defaults.set(true,forKey:pausedKey)
         defaults.set(true,forKey:pausedKey+".confirmed")
     }
@@ -543,7 +534,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         if let attemptedAt {
             let elapsed=now-attemptedAt
             if state=="form", elapsed>10 {
-                throw SubmissionReadError(site + (portal == .ieee ? " 仍停留在登录表单，请点 ↗ 检查官网提示" : " 仍停留在登录表单，请检查官网提示"))
+                throw SubmissionReadError(site+" 仍停留在登录表单，请点 ↗ 检查官网提示")
             }
             if state=="action", elapsed>6 { throw manual }
             if portal == .ieee, !recoveredDashboard, elapsed>12, ["blank","redirect","expired","handoff"].contains(state) {
@@ -560,7 +551,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             return
         }
         guard enabled,hasLogin else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
-        guard !paused else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
+        guard !paused || retryingPause else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
         let args=["provider":site]
         let ready = try? await web.callAsyncJavaScript(Self.validate+"return identify ? 'identify' : 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String
         let identifying = ready=="identify"
@@ -608,14 +599,12 @@ final class PortalLogin: NSObject, WKUIDelegate {
             return
         }
         attemptedAt=ProcessInfo.processInfo.systemUptime
-        // attemptedAt already limits this refresh to one submission. Only an
-        // explicit refusal or security challenge should survive an IEEE restart.
-        if portal == .springer || portal == .openReview || portal == .cmt { pause() }
-        submissionInFlight = true
+        // One submission per refresh. Only an actual rejection or challenge
+        // may pause future logins; a slow redirect is not a refusal.
         let result = try? await web.callAsyncJavaScript(Self.validate+Self.fill,
             arguments:["account":credential.account,"password":credential.password,"provider":site],in:nil,contentWorld:.defaultClient) as? String
         if result=="manual" || result=="wait" {
-            submissionInFlight=false
+            retryingPause=false
             attemptedAt=nil
             throw manual
         }

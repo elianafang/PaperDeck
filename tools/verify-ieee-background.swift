@@ -92,3 +92,32 @@ extension IEEEStore {
         print("PASS only an explicit open shows the original challenge, no form replay")
     }
 }
+
+extension IEEEStore {
+    @MainActor static func verifySilentPublishers() async throws {
+        for portal in [Portal.springer, .wiley, .taylor] {
+            let fixture = OfflineSignIn(portal)
+            defer { fixture.cleanUp() }
+            let store = IEEEStore(portal:portal,cache:fixture.cache,defaults:fixture.defaults)
+            store.browser = fixture.web
+            fixture.web.navigationDelegate = store.navigation
+            fixture.web.uiDelegate = store.login
+            if portal.usesAuthorDashboard {
+                store.login.setDashboardConnected(true)
+                fixture.web.page = .form
+                store.refresh()
+                try await fixture.wait(store.login, whileRefreshing:{store.refreshing})
+                guard case .failed = store.status, !store.login.attempted else {
+                    throw SubmissionReadError("Unexpected expired session outcome for " + portal.rawValue)
+                }
+                print("PASS hidden manual refresh without credentials",portal.rawValue)
+            }
+            store.login.apply(fixture.secret,automatic:true)
+            fixture.web.page = .challenge
+            store.refresh()
+            try await fixture.wait(store.login, whileRefreshing:{store.refreshing})
+            guard case .failed = store.status else { throw SubmissionReadError("Expected verification") }
+            try await fixture.checkHandoff(store.login, open:store.connect, refreshing:{store.refreshing})
+        }
+    }
+}

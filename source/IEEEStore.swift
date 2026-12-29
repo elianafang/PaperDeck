@@ -197,6 +197,16 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
 
     func connect() {
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
+        // The user chose ↗ after a silent login failed. Keep any verification
+        // page intact and don't start a second login just to show the form.
+        if !refreshing, case .failed = status, navigation.failure == nil,
+           let page=browser.url, login.portal != .ieee,
+           login.portal.passwordPage(page) || login.needsAttention {
+            manualSignIn = login.portal.usesAuthorDashboard
+            login.show(browser)
+            login.consoleFeedback(status)
+            return
+        }
         connecting=true
         if login.portal.usesAuthorDashboard {
             if !refreshing { refresh() }
@@ -296,13 +306,6 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 }
                 if login.limited { status = .failed(login.limitMessage); return }
                 status = (Task.isCancelled || error is CancellationError) ? .cancelled : .failed(error.localizedDescription)
-                // A refresh never brings IEEE to the foreground, even when initiated
-                // by the toolbar or by saving preferences. Only connect() shows it.
-                guard login.portal != .ieee else { return }
-                if !(error is CancellationError) && !quiet && !login.visible && !Task.isCancelled && browser.url != nil {
-                    login.show(browser)
-                    login.consoleFeedback(status)
-                }
             }
         }
     }
@@ -359,14 +362,15 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         guard let url=portal.authorDashboard, let file=Bundle.main.url(forResource:"PublisherPortal",withExtension:"js")
         else { throw SubmissionReadError("找不到投稿读取脚本") }
         let script=try String(contentsOf:file,encoding:.utf8)
-        let manual=SubmissionReadError("请在投稿平台打开 " + portal.rawValue + "，登录后刷新")
+        let manual=SubmissionReadError(portal.rawValue+" 需要登录，请点 ↗ 完成后刷新")
         login.begin()
         // Don't navigate away from an in-progress sign-in or challenge.
         if !readCurrentDashboard && !(login.visible && browser.url != nil && browser.url?.host != url.host && navigation.failure == nil) {
             manualSignIn = false
             navigation.load(url,in:browser)
         }
-        let end=ProcessInfo.processInfo.systemUptime + (quiet && !login.enabled ? 40 : 120)
+        let start=ProcessInfo.processInfo.systemUptime
+        let end=start + (quiet && !login.enabled ? 40 : 120)
         var last=""
         var showedLogin = login.visible
         var loadingSince: TimeInterval?
@@ -374,7 +378,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             try await Task.sleep(nanoseconds:500_000_000)
             try login.checkLimit()
             if let error=navigation.failure { throw error }
-            if !quiet && (showedLogin || connecting) && !login.visible { throw CancellationError() }
+            if (showedLogin || connecting) && !login.visible { throw CancellationError() }
             if browser.isLoading || browser.url == nil {
                 let now = ProcessInfo.processInfo.systemUptime
                 if loadingSince == nil { loadingSince=now }
@@ -400,17 +404,17 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                         continue
                     } catch {
                         // Keep the actual form intact. Do not loop on the same challenge.
-                        if !quiet { manualSignIn = true }
+                        if login.visible { manualSignIn = true }
                         throw error
                     }
                 }
-                // Let silent sign-in redirects finish before treating the session as expired.
-                if quiet {
-                    if end - ProcessInfo.processInfo.systemUptime > 30 { continue }
+                // Allow broker redirects to finish, but never surface a window
+                // from a refresh when manual authentication is needed.
+                if !login.visible {
+                    if !portal.passwordPage(page) && ProcessInfo.processInfo.systemUptime-start < 10 { continue }
                     login.setDashboardConnected(false)
                     throw manual
                 }
-                if !login.visible { login.show(browser) }
                 showedLogin = true
                 manualSignIn = true
                 if portal.passwordPage(page) {

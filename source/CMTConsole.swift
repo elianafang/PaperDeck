@@ -13,6 +13,57 @@ struct CMTConsole: Decodable, Equatable {
     enum Kind:String, Decodable {
         case wait, login, list, author, role, partial, empty, emptyAuthor, selectMine, unsupported, untrusted
     }
+    // A timeout must not look like an empty console. Return a fixed reason
+    // and layout flags only, without copying any page text into diagnostics.
+    enum Waiting: String, Decodable {
+        case loading, verification, denied, archived, otherRole, author, authorGrid, error, blank, unknown
+        var hint: String {
+            switch self {
+            case .verification: return "CMT 要求安全验证，请点 ↗ 在官网完成"
+            case .denied: return "CMT 拒绝访问，请点 ↗ 检查官网提示"
+            case .archived: return "会议已关闭或归档，已保留本机记录"
+            case .otherRole: return "请切换至 Author Console 后点「读取投稿」"
+            case .author, .authorGrid: return "作者列表未能完整读取，请在官网检查筛选和分页"
+            case .loading, .blank: return "会议页面加载超时，已保留本机记录"
+            case .error: return "会议页面报错，已保留本机记录"
+            case .unknown: return "未读到 CMT 作者列表，请在官网进入 Author Console 后点「读取投稿」"
+            }
+        }
+    }
+    struct Incomplete: LocalizedError {
+        let reason: Waiting
+        var errorDescription: String? { reason.hint }
+        var stop: Bool { reason == .verification || reason == .denied }
+    }
+    static let diagnose = #"""
+    if (window !== window.top || location.origin !== 'https://cmt3.research.microsoft.com') return [];
+    const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+    const sel = s => Array.from(document.querySelectorAll(s)).filter(visible);
+    const body = (document.body?.innerText || '').trim();
+    const titles = sel('h1,h2,h3,h4,h5,[role=heading],.page-header,.page-title').map(e=>e.innerText.trim());
+    const isAuthor = titles.some(t=>/^Author Console\b/i.test(t));
+    const grid = sel('table,[role=grid]').length>0;
+    const flags = [isAuthor, grid, titles.length>0, /\/Submission(?:\/|$)/i.test(location.pathname),
+      /\bAuthor Console\b/i.test(body), /\b(?:paper|submission) id\b/i.test(body),
+      /\b(?:new submission|create submission)\b/i.test(body), /\b(?:no|zero|0)\b/i.test(body),
+      /\b(?:contact chairs|track chairs)\b/i.test(body), /\b(?:disabled|inactive|not available|unavailable|expired)\b/i.test(body),
+      /\b(?:role|reviewer|chair)\b/i.test(body), sel('[role=alert],.alert-danger,.modal').length>0,
+      /\/(?:Error|Home|Account|User)(?:\/|$)/i.test(location.pathname)];
+    function classify() {
+      if (sel('input[autocomplete="one-time-code"],iframe[title*="captcha" i],iframe[title*="challenge" i]').length ||
+          /verify (?:that )?you are (?:a )?human|security verification|enter (?:the )?verification code/i.test(body)) return 'verification';
+      if (/\b(?:access (?:is )?denied|not authorized|unauthorized access|permission denied|do not have (?:access|permission))\b/i.test(body)) return 'denied';
+      if (/\b(?:conference(?: site)? (?:is |has been |was )?(?:closed|archived|disabled|deactivated|inactive|removed|no longer (?:active|available))|conference (?:does not exist|not found))\b/i.test(body)) return 'archived';
+      if (!body) return 'blank';
+      if (/\b(?:unexpected error|an error (?:has )?occurred|internal server error|page not found|something went wrong)\b/i.test(body)) return 'error';
+      if (sel('[aria-busy=true],.loading-overlay,.blockUI.blockOverlay').length || document.readyState !== 'complete') return 'loading';
+      if (isAuthor) return grid ? 'authorGrid' : 'author';
+      if (/\b(?:chair|reviewer|editor) console\b/i.test(body)) return 'otherRole';
+      return 'unknown';
+    }
+    return [classify(), ...flags.map(x=>x?'1':'0')];
+    """#
+
     struct Row:Decodable, Equatable {
         let number, title:String
         let status:PaperStatus?

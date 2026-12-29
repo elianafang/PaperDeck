@@ -78,6 +78,23 @@ import AppKit
     try check(try await page(author.replacingOccurrences(of:"placeholder='filter...'",with:"value='M'"),"/A2027").kind == .partial,"filters")
     try check((try? first.venue(expected:"B2027",previous:[])) == nil,"conference identity")
     print("PASS My Conferences, author-only table, actions, filters, pagination, cross-site guard")
+    func verifyLayout(_ html:String,_ expected:CMTConsole.Waiting) async throws {
+        _=try await page(html,"/A2027/Submission/Index")
+        let values=try await view.callAsyncJavaScript(CMTConsole.diagnose,arguments:[:],in:nil,contentWorld:.defaultClient) as? [String]
+        try check(values?.first==expected.rawValue && values?.count==14 &&
+            values?.dropFirst().allSatisfy({$0=="0" || $0=="1"})==true,"unexpected CMT diagnostic")
+    }
+    try await verifyLayout("<h2>This conference is no longer available.</h2>",.archived)
+    try await verifyLayout("<h2>Verify you are human</h2>",.verification)
+    try await verifyLayout("<h2>Access denied</h2>",.denied)
+    try await verifyLayout("<div>Reviewer Console</div>",.otherRole)
+    try await verifyLayout("<div aria-busy='true'>Loading</div>",.loading)
+    try await verifyLayout("<h2>Author Console</h2><table><tr><td>private fixture</td></tr></table>",.authorGrid)
+    try await verifyLayout("<h2>Author Console</h2><p>Test</p>",.author)
+    try await verifyLayout("<h1>Something went wrong</h1>",.error)
+    try await verifyLayout("<div></div>",.blank)
+    try await verifyLayout("<div>Confidential</div>",.unknown)
+    print("PASS timeout classification without personal data")
     let decisions="""
     <h3>Author Console</h3><table><thead><tr><th>Submission ID</th><th>Paper Title</th><th>Status</th></tr></thead><tbody>
     <tr><td>7</td><td>Mercury</td><td>Accept (Oral)</td></tr>
@@ -99,6 +116,25 @@ import AppKit
     try check(visits==["https://cmt3.research.microsoft.com/A2027/","https://cmt3.research.microsoft.com/B2027/"],"sequential conference navigation")
     guard case .succeeded=store.status else { throw SubmissionReadError("batch did not complete") }
     try check(store.snapshot.venues[0].papers?.first?.status == .pending,"omitted decision defaults to pending")
+    for reason in [CMTConsole.Waiting.verification, .denied] {
+        var count=0
+        try await store.syncCMT(list,readingWindow:false) { _,_ in
+            count+=1
+            throw CMTConsole.Incomplete(reason:reason)
+        }
+        try check(count==1 && store.snapshot.venues.count==2,"halt on verification or denial")
+    }
+    let empty=try await page("<h2>Author Console</h2><p>No submissions</p>","/C2027/")
+    let three=try await page(table.replacingOccurrences(of:"(2)",with:"(3)").replacingOccurrences(of:"</tbody>",with:"<tr><td><a href='/C2027'>C</a></td></tr></tbody>"),"/Conference/List")
+    try await store.syncCMT(three,readingWindow:false) { key,_ in
+        if key=="B2027" { throw CMTConsole.Incomplete(reason:.unknown) }
+        return key=="C2027" ? empty : first
+    }
+    guard case .partial(let message)=store.status, message.contains("2/3") else {
+        throw SubmissionReadError("confirmed empty conference was omitted")
+    }
+    try check(store.snapshot.venues.count==2,"empty or unknown page must not delete records")
+    print("PASS empty consoles count as checked, unknown consoles preserve data, interruptions stop batch")
     let before=store.snapshot.venues[0].alertRows
     try check(SubmissionChange.differences([],before,hasBaseline:false).isEmpty,"first sync silent")
     try await store.syncCMT(list,readingWindow:false) { key,_ in
