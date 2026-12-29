@@ -12,7 +12,7 @@
     "openHelp": "「このまま開く」が見つからない場合"
   },
   "faq": {
-    "whatsNew": "1.2.26 の新機能は？",
+    "whatsNew": "1.2.27 の新機能は？",
     "multiAccount": "同じサービスに複数のアカウントを追加できますか？",
     "textScale": "文字サイズを変えるには？",
     "submissionAlerts": "Mac で投稿状況の通知を受け取るには？",
@@ -31,17 +31,16 @@
     "feedback": "フィードバックの送信方法は？",
     "springer": "Springer Nature の投稿を確認するには？",
     "hourly": "自動更新にアプリのパスワードは必要ですか？",
-    "elsevierLookup": "UUID がない Elsevier の論文を追加するには？",
+    "elsevierLookup": "Elsevier の投稿を追跡するには？",
     "publisherDashboard": "Taylor & Francis や Wiley と連携するには？"
   },
   "faqA": {
     "whatsNew": [
-      "Microsoft CMT（試用版）に対応。複数のアカウントでログインし、会議ごとに投稿と査読状況を確認できます。",
-      "Windows にデスクトップウィジェットを追加。サイズや透明度を調整でき、アカウント、設定、投稿をメイン画面と共有します。",
-      "オフラインで更新履歴をバージョン番号や機能名で検索できます。",
-      "IEEE Publishing Portal 経由のバックグラウンド更新で、ポップアップを減らしました。",
-      "ORCID で Wiley または Taylor & Francis にログインした際のリダイレクトを修正しました。",
-      "進行中と過去の投稿を別々に集計し、削除時に件数を更新します。"
+      "Elsevier で原稿番号、雑誌名、投稿日、更新日、査読依頼数、承諾数、完了数を確認できます。",
+      "Mac では保存した Elsevier の結果ページを使って投稿中の論文を毎時確認します。認証が必要なときは画面が開きます。",
+      "Elsevier は原稿番号と責任著者の氏名で検索します。改訂番号は残り、従来の UUID 追跡は終了しました。",
+      "Mac のバックグラウンドログイン時のポップアップを減らしました。CMT で読み取れなかった会議の記録は保持します。",
+      "Windows で論文を削除するとメイン画面とデスクトップウィジェットの両方に反映されます。"
     ],
     "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、Microsoft CMT、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
     "textScale": "Mac の環境設定、Windows と Android の設定で 80%～150% に調整できます。初期値は 100% です。",
@@ -61,7 +60,7 @@
     "feedback": "Mac はメニューバーの猫、他の端末は ⋯ からフィードバックを選びます。本文と任意の連絡先だけをメールサービス経由で送ります。パスワードや未公開情報は書かないでください。",
     "springer": "デモでは▦から選択できます。アプリでは Springer Nature に接続し、Your research → Submitted を確認してください。サンプルデータでのみ検証済みです。接続できない場合も前回の記録を保持します。",
     "hourly": "不要です。Mac は既定で毎時更新し、スリープやロック解除後に未実行分を一度だけ確認します。環境設定で投稿の更新とアプリの更新を個別に設定できます。追加認証は公式サイトで行ってください。",
-    "elsevierLookup": "Mac では原稿番号と責任著者の姓・名を入力します。番号は入力したまま送信されます。Windows と Android では Elsevier 中国で番号を検索します。認証は公式サイトで行い、投稿は手動で再確認してください。",
+    "elsevierLookup": "原稿番号と責任著者の姓・名を投稿時の表記で入力します。Mac で毎時更新を有効にすると、保存した結果ページが有効な投稿中の論文を再確認します。Windows と Android では Elsevier 中国で手動で再確認してください。認証は公式サイトで行います。",
     "publisherDashboard": "設定で Taylor & Francis Submission Portal または Wiley CONNECT のアカウントを保存します。セッションが切れると自動ログインを試みます。追加認証は公式サイトで行ってください。どちらも試験提供中です。"
   },
   "actions": {

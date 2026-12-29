@@ -12,7 +12,7 @@
     "openHelp": "« Ouvrir quand même » introuvable ?"
   },
   "faq": {
-    "whatsNew": "Quoi de neuf dans la version 1.2.26 ?",
+    "whatsNew": "Quoi de neuf dans la version 1.2.27 ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
     "textScale": "Comment régler la taille du texte ?",
     "submissionAlerts": "Comment recevoir des notifications sur Mac ?",
@@ -31,17 +31,16 @@
     "feedback": "Comment envoyer un avis ?",
     "springer": "Comment suivre mes articles chez Springer Nature ?",
     "hourly": "Faut-il un mot de passe pour actualiser en arrière-plan ?",
-    "elsevierLookup": "Comment ajouter un article Elsevier sans UUID ?",
+    "elsevierLookup": "Comment suivre une soumission Elsevier ?",
     "publisherDashboard": "Comment connecter Taylor & Francis ou Wiley ?"
   },
   "faqA": {
     "whatsNew": [
-      "Microsoft CMT (en test) prend en charge plusieurs comptes. Suivez les articles et les évaluations par conférence.",
-      "Le nouveau widget de bureau Windows partage les comptes, les réglages et les soumissions avec la fenêtre principale. Sa taille et son opacité sont réglables.",
-      "Recherchez une version ou une fonctionnalité dans le journal des mises à jour, même hors ligne.",
-      "Le suivi IEEE se met à jour en arrière-plan via IEEE Publishing Portal pour limiter les fenêtres intempestives.",
-      "Correction des redirections lors de la connexion à Wiley et à Taylor & Francis avec ORCID.",
-      "Les soumissions en cours et passées sont comptées séparément. Les totaux sont mis à jour après chaque suppression."
+      "Elsevier affiche le numéro du manuscrit, la revue, les dates de soumission et de mise à jour ainsi que le nombre d’invitations envoyées, acceptées et de rapports reçus.",
+      "Sur Mac, le suivi horaire des soumissions en cours utilise les pages de résultats Elsevier enregistrées. Une fenêtre s’ouvre si une vérification est requise.",
+      "La recherche Elsevier utilise le numéro du manuscrit, suffixe de révision compris, et le nom de l’auteur de correspondance. Le suivi par UUID prend fin.",
+      "Sur Mac, la connexion en arrière-plan ouvre moins de fenêtres. Les données des conférences CMT illisibles restent enregistrées.",
+      "Sous Windows, la suppression d’un article met à jour la fenêtre principale et le widget du bureau."
     ],
     "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
@@ -61,7 +60,7 @@
     "feedback": "Sélectionnez Feedback via le chat de la barre de menus Mac ou via ⋯. Seuls votre texte et vos coordonnées facultatives sont transmis par un service de messagerie. Aucune donnée confidentielle, merci.",
     "springer": "Dans la démo, utilisez ▦. Dans l’application, connectez Springer Nature et consultez Your research → Submitted. Cette fonction a été testée uniquement sur des données fictives. En cas de panne, les données locales sont conservées.",
     "hourly": "Non. Sur Mac, les données sont actualisées chaque heure par défaut ou au réveil et au déverrouillage. Les préférences séparent cette option des mises à jour du logiciel. Effectuez les vérifications supplémentaires sur le site officiel.",
-    "elsevierLookup": "Sur Mac, indiquez le numéro du manuscrit et le nom et le prénom de l’auteur correspondant. Le numéro est envoyé tel quel. Sous Windows et Android, recherchez le numéro sur Elsevier Chine. Validez votre identité sur le site officiel si nécessaire. Actualisez ces dossiers manuellement.",
+    "elsevierLookup": "Saisissez le numéro du manuscrit et les nom et prénom de l’auteur de correspondance tels que soumis. Sur Mac, activez le suivi horaire pour les soumissions en cours dont la page enregistrée est valide. Sous Windows et Android, consultez à nouveau Elsevier Chine manuellement. Effectuez toute vérification sur le site officiel.",
     "publisherDashboard": "Dans les paramètres, enregistrez votre compte Taylor & Francis Submission Portal ou Wiley CONNECT. PaperDeck réutilise la session et tente de vous reconnecter à son expiration. Effectuez toute vérification supplémentaire sur le site officiel. Ces deux intégrations sont en phase de test."
   },
   "actions": {

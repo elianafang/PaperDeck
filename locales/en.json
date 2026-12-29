@@ -12,7 +12,7 @@
     "openHelp": "Can’t find “Open Anyway”?"
   },
   "faq": {
-    "whatsNew": "What’s new in 1.2.26?",
+    "whatsNew": "What’s new in 1.2.27?",
     "multiAccount": "Can I add multiple accounts?",
     "textScale": "How do I resize text?",
     "submissionAlerts": "How do I get submission alerts on Mac?",
@@ -31,17 +31,16 @@
     "feedback": "How do I send feedback?",
     "springer": "How do I track Springer Nature submissions?",
     "hourly": "Does background refresh need my app password?",
-    "elsevierLookup": "How do I add an Elsevier paper without a UUID?",
+    "elsevierLookup": "How do I track an Elsevier submission?",
     "publisherDashboard": "How do I connect Taylor & Francis or Wiley?"
   },
   "faqA": {
     "whatsNew": [
-      "Microsoft CMT (preview) supports multiple accounts. View papers and review progress by conference.",
-      "Resize the new Windows desktop widget and adjust its opacity. It shares accounts, settings and submissions with the main window.",
-      "Search the new offline changelog by version or feature.",
-      "IEEE tracking now refreshes in the background through IEEE Publishing Portal with fewer pop-ups.",
-      "Fixed redirects when signing in to Wiley and Taylor & Francis with ORCID.",
-      "Active and past submissions are counted separately. Totals update after you remove a paper."
+      "Elsevier now shows the manuscript number, journal, submission and update dates, and counts of invitations, acceptances and completed reviews when available.",
+      "On Mac, hourly refresh checks active submissions using saved Elsevier result pages. PaperDeck prompts you if verification is required.",
+      "Search Elsevier by manuscript number and corresponding author. Revision suffixes are preserved. Legacy UUID tracking has been retired.",
+      "Mac background sign-in opens fewer windows. If a CMT conference cannot be read, PaperDeck keeps its saved papers.",
+      "On Windows, removing a paper now updates both the main window and the desktop widget."
     ],
     "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
     "textScale": "Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.",
@@ -61,7 +60,7 @@
     "feedback": "Choose Feedback from the Mac menu bar cat or the ⋯ menu. Only your message and optional contact details go to the developer via an email service. Omit passwords, codes and unpublished work.",
     "springer": "Use ▦ to try the demo. In the app, connect Springer Nature and check Your research → Submitted. This feature has only been tested with sample data. If the service is unavailable, your last records stay on this device.",
     "hourly": "No. Mac refreshes hourly by default and catches up after sleep or unlock. Set refresh and software updates separately in Preferences. Complete any extra verification on the official site.",
-    "elsevierLookup": "On Mac, enter the manuscript number and the corresponding author’s last and first names in PaperDeck. The number is submitted as entered. On Windows and Android, search by number on Elsevier China. Complete any verification on the official site. Recheck these papers manually.",
+    "elsevierLookup": "Enter the manuscript number and the corresponding author’s last and first names as submitted. On Mac, turn on hourly refresh to recheck active papers with valid saved results. On Windows and Android, recheck manually through Elsevier China. Complete any required verification on the official site.",
     "publisherDashboard": "Save your Taylor & Francis Submission Portal or Wiley CONNECT account in Settings. PaperDeck reuses your session and tries to sign in when it expires. Complete any extra verification on the official site. Both integrations are experimental."
   },
   "actions": {

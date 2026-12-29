@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.26/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.27/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -40,15 +40,15 @@
 
 ## 📦 下载安装
 
-**1.2.26**　新增 Microsoft CMT（试用）、Windows 桌面小组件和可离线搜索的更新日志。优化 IEEE 后台刷新，修复通过 ORCID 登录 Wiley 和 Taylor & Francis 时的跳转问题，以及删除稿件后的统计异常。
+**1.2.27**　Elsevier 可按稿号查询，查看审稿邀请、接受和完成数量。Mac 可定时复查在投稿件，减少 CMT 等平台后台登录时的弹窗。Windows 修复了删除稿件后桌面小组件与主窗口不同步的问题。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -61,9 +61,9 @@
 | 平台 | 连接方式 | 可查看的信息 |
 | --- | --- | --- |
 | OpenReview | 登录作者账号 | 已支持的会议与轮次、稿号、评审分数和决定 |
-| Microsoft CMT（试用） | 登录 CMT，从 My Conferences 读取投稿。可在设置中添加多个账号。 | 按会议查看 Author Console 中的稿件和状态。已用模拟稿件测试。 |
+| Microsoft CMT（试用） | 登录 CMT，从 My Conferences 读取投稿。可在设置中添加多个账号。 | 按会议查看 Author Console 中的稿件和状态。 |
 | IEEE | 登录 IEEE 账号。 | 从 IEEE Publishing Portal 的 My Manuscripts 读取稿件。后台刷新时遇到验证，请手动打开官网完成。 |
-| Elsevier | Mac 版直接填写稿号和通讯作者英文姓、名，保留 R1、R2 等后缀。Windows 和 Android 可通过 Elsevier 中国按稿号查询。 | 如需验证请在官网完成。用稿号导入的稿件需手动复查，已保存的 Author Hub 追踪码仍可定时刷新。 |
+| Elsevier | Mac 版直接填写稿号和通讯作者英文姓、名，保留 R1、R2 等后缀。Windows 和 Android 可通过 Elsevier 中国按稿号查询。 | Mac 可复用有效的官方详情页，每小时复查在投稿件。Windows 和 Android 需手动复查。需要验证时请在官网完成。 |
 | Taylor & Francis、Wiley（试用） | 保存平台账号，或在官网选择 ORCID 并完成授权。 | 返回作者看板后，Mac 会尝试自动读取。Windows 和 Android 请点「读取投稿」。请勿把 ORCID 密码填入 PaperDeck。 |
 | Springer Nature（试用） | 登录后读取 **Your research → Submitted** | 投稿人或通讯作者可见的标题、期刊、状态，以及页面提供的稿号和日期。目前仅用模拟数据验证。 |
 
@@ -98,7 +98,7 @@ PaperDeck 优先复用官网会话。登录过期后，可按平台设置尝试�
 <details>
 <summary><strong>为什么会议更新了，期刊还是旧数据？</strong></summary>
 
-先看对应平台的更新时间和提示。遇到限流，请等到提示的重试时间再点刷新。若 Elsevier 没有更新，请确认原邮件中的追踪链接仍能打开。官网尚未公布的评审或决定，PaperDeck 也无法提前获取。
+先看对应平台的更新时间和提示。遇到限流，请等到提示的重试时间再点刷新。Mac 开启每小时刷新后，运行期间会在设备解锁时复查有效的 Elsevier 详情页。若已暂停，请点「继续验证」或「重新查询」。官网尚未公布的评审或决定，PaperDeck 也无法提前获取。
 
 </details>
 
@@ -128,7 +128,7 @@ PaperDeck 优先复用官网会话。登录过期后，可按平台设置尝试�
 
 在 Mac 上，账号名另存于仅当前用户可读的本机文件。查看账号名无需解锁，密码默认隐藏。点眼睛查看或点星号修改密码时，需输入至少 4 个字符的 App 密码。关闭首选项后会重新锁定。
 
-开启自动登录后，Mac 钥匙串保护独立的自动登录密钥。App 密码不会写入钥匙串。请妥善保管投稿备份和 Elsevier 追踪链接。
+开启自动登录后，Mac 钥匙串保护独立的自动登录密钥。App 密码不会写入钥匙串。请妥善保管投稿备份。
 
 </details>
 

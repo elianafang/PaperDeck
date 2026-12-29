@@ -12,7 +12,7 @@
     "openHelp": "„Dennoch öffnen“ fehlt?"
   },
   "faq": {
-    "whatsNew": "Was ist neu in Version 1.2.26?",
+    "whatsNew": "Was ist neu in Version 1.2.27?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -31,17 +31,16 @@
     "feedback": "Wie sende ich Feedback?",
     "springer": "Wie verfolge ich Beiträge bei Springer Nature?",
     "hourly": "Braucht die Aktualisierung im Hintergrund das App-Passwort?",
-    "elsevierLookup": "Wie füge ich einen Elsevier-Artikel ohne UUID hinzu?",
+    "elsevierLookup": "Wie verfolge ich eine Elsevier-Einreichung?",
     "publisherDashboard": "Wie verbinde ich Taylor & Francis oder Wiley?"
   },
   "faqA": {
     "whatsNew": [
-      "Microsoft CMT (Vorschau) unterstützt mehrere Konten. Verfolgen Sie Beiträge und Begutachtungsstatus nach Konferenz.",
-      "Das neue Windows-Desktop-Widget teilt Konten, Einstellungen und Einreichungen mit dem Hauptfenster. Größe und Transparenz sind einstellbar.",
-      "Der Versionsverlauf lässt sich offline nach Versionsnummer oder Funktion durchsuchen.",
-      "IEEE-Daten werden über das IEEE Publishing Portal im Hintergrund aktualisiert. So erscheinen weniger Pop-ups.",
-      "Die Weiterleitung bei der ORCID-Anmeldung für Wiley und Taylor & Francis wurde korrigiert.",
-      "Laufende und frühere Einreichungen werden getrennt gezählt. Nach dem Entfernen eines Beitrags stimmen die Zahlen wieder."
+      "Elsevier zeigt Manuskriptnummer, Zeitschrift, Einreichungs- und Aktualisierungsdatum sowie die Anzahl der Einladungen, Zusagen und abgeschlossenen Gutachten an.",
+      "Auf dem Mac nutzt die stündliche Aktualisierung gespeicherte Elsevier-Ergebnisse für laufende Einreichungen. Bei Bedarf öffnet sich ein Fenster zur Verifizierung.",
+      "Die Elsevier-Suche verwendet die Manuskriptnummer samt Revisionssuffix und den Namen des korrespondierenden Autors. Die UUID-Verfolgung entfällt.",
+      "Auf dem Mac öffnet die Hintergrundanmeldung weniger Fenster. Gespeicherte Daten nicht lesbarer CMT-Konferenzen bleiben erhalten.",
+      "Unter Windows wird das Löschen eines Manuskripts im Hauptfenster und im Desktop-Widget übernommen."
     ],
     "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
@@ -61,7 +60,7 @@
     "feedback": "In der Mac-Menüleiste die Katze oder auf anderen Geräten ⋯ und dann Feedback wählen. Nur Text und freiwillige Kontaktangaben gehen über einen E-Mail-Dienst an die Entwicklung. Keine Passwörter oder vertraulichen Inhalte angeben.",
     "springer": "In der Demo genügt ein Klick auf ▦. Verbinde in der App Springer Nature und prüfe Your research → Submitted. Diese Funktion wurde nur mit Beispieldaten getestet. Bei Ausfällen bleiben die letzten Daten erhalten.",
     "hourly": "Nein. Auf dem Mac werden die Daten stündlich und bei Bedarf nach dem Aufwachen oder Entsperren abgerufen. Softwareupdates lassen sich separat einstellen. Weitere Bestätigungen erfolgen auf der offiziellen Website.",
-    "elsevierLookup": "Geben Sie auf dem Mac die Manuskriptnummer sowie Nach- und Vornamen der Korrespondenzperson ein. Die Nummer wird unverändert gesendet. Suchen Sie unter Windows und Android bei Elsevier China nach der Nummer. Bestätigen Sie bei Bedarf Ihre Identität auf der offiziellen Website. Aktualisieren Sie diese Einträge manuell.",
+    "elsevierLookup": "Geben Sie die Manuskriptnummer sowie Nach- und Vornamen der korrespondierenden Person wie bei der Einreichung an. Auf dem Mac können Sie die stündliche Prüfung laufender Einreichungen mit gültiger gespeicherter Ergebnisseite aktivieren. Unter Windows und Android prüfen Sie manuell bei Elsevier China. Schließen Sie die Verifizierung bei Bedarf auf der offiziellen Website ab.",
     "publisherDashboard": "Speichern Sie Ihr Konto für das Taylor & Francis Submission Portal oder Wiley CONNECT in den Einstellungen. Nach Ablauf der Sitzung versucht PaperDeck, Sie automatisch anzumelden. Schließen Sie zusätzliche Prüfungen auf der offiziellen Website ab. Beide Anbindungen sind experimentell."
   },
   "actions": {

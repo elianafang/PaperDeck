@@ -65,12 +65,16 @@ async function check(browser,dir,width){
  assert.match(await page.locator('#list').innerText(),/会议投稿\s*CMT/);
  await page.locator('.paper.old').first().click();
  await page.locator('#remove').click();
+ if(await page.locator('html').getAttribute('data-platform')==='windows')
+   await page.getByRole('button',{name:'临时删除',exact:true}).click();
  assert.deepEqual(await counts(),['2','1','1','0']);
  await page.locator('#more').click();
  await page.locator('#settings [name=author]').fill('Local Draft');
  await page.getByRole('button',{name:'更新日志…'}).click();
  const q=page.locator('.history-tools input'),entries=page.locator('.release-history section');
- assert.equal(await entries.count(),36);
+ assert.equal(await entries.count(),37);
+ assert.match(await entries.first().innerText(),/1\.2\.27/);
+ assert.match(await entries.first().innerText(),/Elsevier/);
  assert.match(await entries.first().innerText(),/CMT/);
  assert.match(await entries.last().innerText(),/1\.0\.0/);
  assert.ok(await page.locator('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth+1));

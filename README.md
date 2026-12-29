@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.26/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.27/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -40,15 +40,15 @@
 
 ## 📦 Download and install
 
-**1.2.26** adds Microsoft CMT (preview), a Windows desktop widget and a searchable offline changelog. It also improves background IEEE refresh, fixes ORCID redirects for Wiley and Taylor & Francis, and updates counts when you remove a paper.
+**1.2.27** shows Elsevier review invitations, acceptances and completed reviews. Mac can recheck active Elsevier submissions hourly and opens fewer sign-in windows for CMT and other platforms. On Windows, the desktop widget now stays in sync when you remove a paper.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/PaperDeck-1.2.26-r3-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/PaperDeck-1.2.27-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.26-r3/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -61,9 +61,9 @@
 | Platform | How to connect | What you can track |
 | --- | --- | --- |
 | OpenReview | Sign in with your author account. | Supported conferences and cycles, submission IDs, review scores and decisions. |
-| Microsoft CMT (preview) | Sign in and read submissions from My Conferences. Add more accounts in settings. | View papers and statuses from each conference’s Author Console. Tested with simulated submissions. |
+| Microsoft CMT (preview) | Sign in and read submissions from My Conferences. Add more accounts in settings. | View papers and statuses from each conference’s Author Console. |
 | IEEE | Sign in with your IEEE account. | Track My Manuscripts in IEEE Publishing Portal. If a background refresh requires verification, open the portal to complete it. |
-| Elsevier | On Mac, enter the manuscript number and the corresponding author’s last and first names. Revision suffixes such as R1 are preserved. On Windows and Android, search by number through Elsevier China. | Complete any verification on the official site. Recheck these records manually. Saved Author Hub tracking codes still support scheduled refresh. |
+| Elsevier | On Mac, enter the manuscript number and the corresponding author’s last and first names. Revision suffixes such as R1 are preserved. On Windows and Android, search by number through Elsevier China. | Mac can recheck active papers hourly using saved, valid results. Recheck manually on Windows and Android. Complete any verification on the official site. |
 | Taylor & Francis and Wiley (experimental) | Save your platform credentials or authorize ORCID on the official site. | Mac tries to read the author dashboard on return. On Windows and Android, select **Read submissions**. Keep your ORCID password on the ORCID site. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 
@@ -98,7 +98,7 @@ PaperDeck reuses your session first. When it expires, PaperDeck can try signing 
 <details>
 <summary><strong>Why did my conferences refresh while my journal data stayed the same?</strong></summary>
 
-Check the journal platform’s timestamp and message. If it has limited requests, wait until the indicated retry time. For Elsevier, check that the original tracking link still opens. PaperDeck can only show reviews and decisions the platform has made available to you.
+Check the journal platform’s timestamp and message. If it has limited requests, wait until the indicated retry time. Mac can recheck saved Elsevier results hourly while PaperDeck is running and the Mac is unlocked. If tracking pauses, resume verification or repeat the lookup. PaperDeck can only show reviews and decisions the platform has made available to you.
 
 </details>
 
@@ -128,7 +128,7 @@ Sign-in requests go to the relevant submission platform. Mac encrypts saved cred
 
 On Mac, account names are also stored in a local file readable only by your user account. You can check names without unlocking. Passwords stay masked. Click the eye to reveal a password or click the mask to edit it. Enter your app password (at least four characters) when prompted. Closing Preferences locks the controls again.
 
-With Keychain Auto Sign-In enabled, the Mac keychain protects a separate sign-in key. Your app password stays out of the keychain. Keep manuscript backups and Elsevier tracking links private.
+With Keychain Auto Sign-In enabled, the Mac keychain protects a separate sign-in key. Your app password stays out of the keychain. Keep manuscript backups private.
 
 </details>
 

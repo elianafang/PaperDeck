@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly: AssemblyTitle("PaperDeck")]
 [assembly: AssemblyProduct("PaperDeck")]
-[assembly: AssemblyVersion("1.2.26.27")]
+[assembly: AssemblyVersion("1.2.27.28")]
 sealed partial class PaperDeck:Form {
     const string Local="https://paperdeck.local/index.html";
     readonly string assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets");
@@ -132,10 +132,6 @@ sealed partial class PaperDeck:Form {
             if(System.Text.RegularExpressions.Regex.IsMatch(code,@"\A[a-z0-9][a-z0-9_-]{0,63}\z"))
                 return "https://www.editorialmanager.com/"+code+"/";
         }
-        const string prefix="https://paperdeck.local/connect/elsevier/";
-        Guid id;
-        if(command.StartsWith(prefix,StringComparison.Ordinal)&& Guid.TryParseExact(command.Substring(prefix.Length),"D",out id))
-            return "https://track.authorhub.elsevier.com/?uuid="+id;
         return null;
     }
     static bool IsListHost(string original,string host) =>
