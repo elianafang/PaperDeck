@@ -38,10 +38,30 @@ const Deck = (() => {
   const validBoard = value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,180}$/.test(value);
   const pendingBoard = p=>p.source==='IEEE' && p.number==='待分配稿号'
     ? p.id.match(/\|pending:([A-Za-z0-9_-]+)$/)?.[1] : undefined;
+  function elsevierProgress(p) {
+    const progress={};
+    if(p.source!=='Elsevier')return progress;
+    for(const key of ['reviewsCompleted','reviewsAccepted','reviewsInvited']){
+      const count=text(p[key],32).replace(/\s/g,'').replace('＋','+');
+      if(/^\d{1,10}\+?$/.test(count))progress[key]=count;
+    }
+    const day=text(p.statusUpdatedOn,80);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) &&
+        new Date(day).toISOString().slice(0,10)===day)progress.statusUpdatedOn=day;
+    return progress;
+  }
+  function elsevierDay(value){
+    const raw=text(value,80);
+    // Editorial Manager prints calendar dates without a time zone.
+    if(!/^(?:[a-z]{3,9} \d{1,2},? \d{4}|\d{1,2}[ -][a-z]{3,9}[ -]\d{4})$/i.test(raw))return raw;
+    const time=Date.parse(raw+' UTC');
+    return Number.isFinite(time)?new Date(time).toISOString().slice(0,10):'';
+  }
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
     return {...(Array.isArray(p.profiles)?{profiles:p.profiles.filter(k=>typeof k==='string' && k.split('~')[0]===p.source && /^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)(~[0-9a-f]{32})?$/.test(k))}:{}),...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
+      ...elsevierProgress(p),
       ...(Number.isSafeInteger(p.portalOrder)&&p.portalOrder>=0?{portalOrder:p.portalOrder}:{}),...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
       rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
       date:typeof p.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
@@ -50,14 +70,14 @@ const Deck = (() => {
   function fromSite(p) {
     const status = text(p.status);
     const phase=publisher(p.source)?status.replace(/^(?:article|manuscript|submission) /i,''):status;
-    // Editorial Manager shows an English calendar date, not a UTC instant.
-    const observed=text(p.submittedOn,80);
-    const localDay=p.source==='Elsevier' && /^(?:[a-z]{3,9} \d{1,2},? \d{4}|\d{1,2}[ -][a-z]{3,9}[ -]\d{4})$/i.test(observed);
-    const date = new Date(Number(p.submittedAt)*1000 || Date.parse(localDay ? observed+' UTC' : p.submittedOn));
+    const submitted=p.source==='Elsevier'?elsevierDay(p.submittedOn):p.submittedOn;
+    const date=new Date(Number(p.submittedAt)*1000 || Date.parse(submitted));
     const venue = p.venue || p.publication || p.source;
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
     const awaiting=publisher(p.source) ? /^pending:/.test(p.number) : p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
     return clean({...(publisher(p.source) && /^replaced/i.test(phase)?{superseded:true}:{}),ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
+      reviewsCompleted:p.reviewsCompleted,reviewsAccepted:p.reviewsAccepted,reviewsInvited:p.reviewsInvited,
+      statusUpdatedOn:p.source==='Elsevier'?elsevierDay(p.statusUpdatedOn):undefined,
       title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
       date:isNaN(date)?'':date.toISOString().slice(0,10),detail:['OpenReview','CMT'].includes(p.source)?'':status,
@@ -346,10 +366,8 @@ const Deck = (() => {
   }
   // Mirror ElsevierLinks.swift. Route tokens only, never navigate a pasted URL.
   function elsevierLink(raw) {
-    const match=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
     if(typeof raw!=='string'||raw.length>32768)return null;
     const input=raw.trim();
-    if(match.test(input))return 'elsevier/'+input.toLowerCase();
     const links=input.replace(/&amp;/g,'&').split(/[\s<>"'「」（）]+/).filter(s=>/^https:\/\//i.test(s));
     if(links.length!==1)return null;
     let link=links[0].replace(/[.,。，；;]+$/,'');
@@ -358,10 +376,6 @@ const Deck = (() => {
       let u;try{u=new URL(link)}catch{return null}
       if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
       const host=u.hostname, path=u.pathname;
-      if(host==='track.authorhub.elsevier.com' && path==='/'){
-        const ids=[...u.searchParams].filter(([k])=>k.toLowerCase()==='uuid');
-        return ids.length===1 && match.test(ids[0][1])?'elsevier/'+ids[0][1].toLowerCase():null;
-      }
       if(host==='webapps.elsevier.cn'){
         if(['/st-wechat','/st-wechat/','/st-wechat/manuscript-query'].includes(path))return 'elsevier-cn';
         const ids=u.searchParams.getAll('id');

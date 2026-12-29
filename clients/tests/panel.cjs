@@ -27,14 +27,15 @@ async function test(browser,dir,width){
     const statuses=()=>Array.from(bar.querySelectorAll('b'),b=>b.textContent);
     const sections=()=>Array.from(document.querySelectorAll('.source-section'),g=>g.dataset.source);
     if(platform!=='ios')window.portableEvent({kind:'init',accounts:{}});
-    sync('Elsevier',true);
+    const warningSite=platform==='ios'?'Elsevier':'Springer Nature';
+    sync(warningSite,true);
     const hidden=bar.hidden && bar.offsetHeight===0;
     set(papers.slice(0,2));
     const two=statuses();
-    sync('Elsevier',false);
+    sync(warningSite,false);
     const warning=statuses(), notAdded=sections();
     if(bar.scrollWidth>bar.clientWidth+1)throw Error('warning overflow');
-    sync('Elsevier',true);
+    sync(warningSite,true);
     const recovered=statuses();
     set(papers);
     const capped=statuses();
@@ -51,7 +52,7 @@ async function test(browser,dir,width){
   });
   assert.equal(report.hidden,true);
   assert.deepEqual(report.two,['OpenReview','IEEE']);
-  assert.deepEqual(report.warning,['Elsevier','OpenReview']);
+  assert.deepEqual(report.warning,[platform==='ios'?'Elsevier':'Springer Nature','OpenReview']);
   for(const key of ['notAdded','recovered','capped'])assert.deepEqual(report[key],report.two);
   assert.deepEqual(report.all,report.names);
   assert.deepEqual(report.main,['IEEE']);

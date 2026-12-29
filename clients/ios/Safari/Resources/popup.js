@@ -9,7 +9,7 @@ async function check(type){
   get('state').textContent=r.source+' · '+r.message;
   get('read').disabled=r.active;
   if(r.active)setTimeout(()=>check('status'),750);
- }catch{get('state').textContent='请在 Safari 打开 OpenReview、IEEE 投稿列表或 Elsevier 追踪链接，并允许访问该网站。';get('read').disabled=true;}
+ }catch{get('state').textContent='请在 Safari 打开 OpenReview、IEEE 投稿列表或 Elsevier 中国稿件详情页，并允许访问该网站。';get('read').disabled=true;}
 }
 get('read').onclick=()=>check('read');
 check('status');

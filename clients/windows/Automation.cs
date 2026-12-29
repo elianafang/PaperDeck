@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class PaperDeck {
-    static readonly string[] Sites={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley","CMT"};
+    static readonly string[] Sites={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"};
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
@@ -163,7 +163,7 @@ sealed partial class PaperDeck {
                 case "save":
                     var owner=Consume(name,req["ticket"]);
                     if(String.IsNullOrWhiteSpace(req["username"]) ||
-                       (name=="Elsevier"?!Guid.TryParseExact(req["username"],"D",out _):String.IsNullOrEmpty(req["password"])))
+                       String.IsNullOrEmpty(req["password"]))
                         throw new ArgumentException();
                     foreach(string other in Logins().Where(k=>k!=name && Provider(k)==Provider(name) && File.Exists(FileFor(k)))){
                         var existing=json.Deserialize<Dictionary<string,string>>(ReadSecret(other));
@@ -237,8 +237,7 @@ sealed partial class PaperDeck {
         string reason="timeout",data=null;
         WebView2 remote=null;
         try{
-            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant())+(name=="Elsevier"?
-                "/"+json.Deserialize<Dictionary<string,string>>(ReadSecret(profile))["username"]:""));
+            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant()));
             var host=new Uri(baseUrl).Host;
             var batch=name=="CMT"?new CmtBatch():null;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);

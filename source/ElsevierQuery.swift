@@ -35,12 +35,13 @@ final class ElsevierQuerySession {
     private var limited = false
     var onLimit: (Double?) -> Void = { _ in }
 
-    init() {
+    init(dataStore: WKWebsiteDataStore? = nil) {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = dataStore ?? .nonPersistent()
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 440, height: 480), configuration: config)
         web.navigationDelegate = navigation
         navigation.allowedMainURL = Self.permits
+        navigation.interactiveSignIn = Self.permits
         navigation.onLimit = { [weak self] value in
             self?.limited = true
             self?.onLimit(Double(value ?? ""))
@@ -53,12 +54,17 @@ final class ElsevierQuerySession {
         return parts.percentEncodedPath == ElsevierLinks.query.path || parts.percentEncodedPath == ElsevierLinks.statusPath
     }
 
+    private(set) var showingVerification = false
+    private(set) var returnedToForm = false
+
     func stop() {
         web.stopLoading()
         web.navigationDelegate = nil
     }
 
-    func search(_ input: ElsevierQueryInput, saved: URL? = nil, verify: @escaping () -> Void) async throws -> (URL, ElsevierPaper) {
+    func reveal() { showingVerification = true }
+
+    func search(_ input: ElsevierQueryInput, saved: URL? = nil, verify: () throws -> Void) async throws -> (URL, ElsevierPaper) {
         guard let file = Bundle.main.url(forResource: "ElsevierPortal", withExtension: "js"),
               let reader = try? String(contentsOf: file, encoding: .utf8) else {
             throw SubmissionReadError("找不到 Elsevier 查询组件。")
@@ -72,18 +78,17 @@ final class ElsevierQuerySession {
     }
 
     // Inspect the visible page only. A challenge is always completed by the user.
-    static let probe = #"""
+    static func probe(reader: String) -> String {
+        #"""
     if (location.origin !== 'https://webapps.elsevier.cn' || window !== top) return 'blocked';
     const text = document.body?.innerText || '';
     const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
     // Read only visible publisher feedback, never the form's static instructions.
     const rate = /too many requests|访问过于频繁|请求过于频繁|操作频繁|查询次数已达|查询次数过多|查询过于频繁/i;
     const missing = /未找到.{0,6}(论文|稿件)|暂无记录|未查询到|查询无结果|查询不到|信息不匹配|没有找到|未匹配到|未查到|没有查到|查询失败|no (matching )?(results|manuscripts)/i;
-    const challenge = /请完成.{0,8}验证|请拖动滑块|请输入验证码|安全验证|人机验证|verify you are human/i;
-    if (challenge.test(text) ||
-        [...document.querySelectorAll('iframe[src*="captcha" i],iframe[title*="challenge" i],.geetest_panel,.nc-container,[class*="captcha-panel" i]')].some(el => {
-           const r=el.getBoundingClientRect();return r.width>100 && r.height>20 && visible(el);
-        })) return 'verify';
+    // Use the same visible-challenge check as the other clients before reading a paper.
+    const result = \#(reader);
+    if (result && JSON.parse(result).verification) return 'verify';
     const selectors = [
         '.ant-form-item-explain-error', '.ant-message-error', '.ant-message-warning',
         '.ant-alert-error', '.ant-alert-warning', '.ant-notification-notice-description',
@@ -100,12 +105,13 @@ final class ElsevierQuerySession {
     }
     const line = text.split('\n').map(x=>x.trim()).find(x=>rate.test(x) || missing.test(x));
     if (line) return (rate.test(line) ? 'limit:' : 'error:') + line;
-    if (location.pathname === '/st-wechat/manuscript-status') return 'detail';
+    if (location.pathname === '/st-wechat/manuscript-status') return result || 'waiting';
     if (location.pathname !== '/st-wechat/manuscript-query') return 'blocked';
     const button = document.querySelector('button#query[data-cy="query-button-submit"]');
     if (!button || !document.querySelector('#manuscriptNumber')) return 'waiting';
     return button.disabled ? 'form' : 'ready';
     """#
+    }
 
     // Values are passed separately from code. Bind to the publisher's named fields,
     // verify both policy links, and never replay the submission after navigation.
@@ -134,7 +140,8 @@ final class ElsevierQuerySession {
     return 'sent';
     """#
 
-    func waitForPaper(_ input: ElsevierQueryInput, reader: String, direct: Bool, verify: () -> Void) async throws -> (URL, ElsevierPaper) {
+    func waitForPaper(_ input: ElsevierQueryInput, reader: String, direct: Bool, verify: () throws -> Void) async throws -> (URL, ElsevierPaper) {
+        let probe = Self.probe(reader: reader)
         let clock = ContinuousClock()
         var deadline = clock.now + .seconds(35)
         var filled = false, submitted = false, verifying = false
@@ -142,10 +149,14 @@ final class ElsevierQuerySession {
         let throttled = SubmissionReadError("Elsevier 暂时限流，请稍后再试。")
         while clock.now < deadline {
             try await Task.sleep(nanoseconds: 300_000_000)
+            if showingVerification && !verifying {
+                verifying = true
+                deadline = clock.now + .seconds(180)
+            }
             if let failure = navigation.failure, !web.isLoading && web.url == nil { throw failure }
             guard !web.isLoading, let page = web.url else { continue }
             guard Self.permits(page) else { throw changed }
-            let state = try? await web.callAsyncJavaScript(Self.probe, arguments: [:], in: nil, contentWorld: .defaultClient) as? String
+            let state = try? await web.callAsyncJavaScript(probe, arguments: [:], in: nil, contentWorld: .defaultClient) as? String
             try Task.checkCancellation()
             guard web.url == page, !web.isLoading else { continue }
             if let state, let separator = state.firstIndex(of: ":") {
@@ -162,14 +173,11 @@ final class ElsevierQuerySession {
                 if !verifying {
                     verifying = true
                     deadline = clock.now + .seconds(180)
-                    verify()
+                    try verify()
                 }
             case "blocked": throw changed
-            case "detail":
+            case let raw? where raw.hasPrefix("{"):
                 guard direct || submitted || verifying else { throw changed }
-                guard let raw = try? await web.callAsyncJavaScript("return " + reader, arguments: [:], in: nil, contentWorld: .defaultClient) as? String,
-                      !raw.isEmpty, web.url == page, !web.isLoading else { continue }
-                try Task.checkCancellation()
                 let result = try JSONDecoder().decode(ElsevierReadResult.self, from: Data(raw.utf8))
                 if let error = result.error { throw SubmissionReadError(error) }
                 guard let paper = result.paper, !paper.title.isEmpty, !paper.status.isEmpty, !paper.publication.isEmpty,
@@ -178,8 +186,11 @@ final class ElsevierQuerySession {
                 }
                 return (ElsevierLinks.destination(page.absoluteString) ?? ElsevierLinks.query, paper)
             case "form", "ready":
-                if direct { throw SubmissionReadError("请重新填写通讯作者姓名查询。") }
-                guard !submitted, input.valid else { continue }
+                if direct {
+                    returnedToForm = true
+                    throw SubmissionReadError("请重新填写通讯作者姓名查询。")
+                }
+                guard !submitted, !showingVerification, input.valid else { continue }
                 if filled && state != "ready" { continue }
                 let args: [String: Any] = ["phase": filled ? "submit" : "fill",
                     "values": [input.number, input.lastName, input.firstName], "consent": input.consent,
@@ -206,9 +217,9 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var message = ""
     @Published private(set) var verification: WKWebView?
     private var window: NSWindow?
+    var dataStore: WKWebsiteDataStore?
     private var session: ElsevierQuerySession?
     private var task: Task<Void,Never>?
-    var savedStatus: URL?
     var canRequest: () -> Bool = { true }
     var onLimit: (Double?) -> Void = { _ in }
     var receive: ((URL, ElsevierPaper) throws -> Void)?
@@ -216,7 +227,7 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: ElsevierQueryForm.size),
+            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: contentSize),
                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "PaperDeck · Elsevier"
             panel.isReleasedWhenClosed = false
@@ -224,13 +235,35 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
             panel.contentView = NSHostingView(rootView: ElsevierQueryForm(model: self))
             panel.center()
             window = panel
-            if savedStatus != nil { submit() }
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 
+    // Attach the running result page to the window without loading it a second time.
+    func prepareChallenge(_ request: ElsevierQuerySession, number: String) {
+        draft.number = number
+        session = request
+        busy = true
+        showVerification()
+    }
+
     func cancel() { window?.close() }
+
+    var contentSize: NSSize {
+        guard verification != nil else { return ElsevierQueryForm.size }
+        let available = window?.screen?.visibleFrame.height ?? NSScreen.main?.visibleFrame.height ?? 720
+        return NSSize(width:560, height:min(640,max(440,available-80)))
+    }
+
+    func showVerification() {
+        guard let session, busy else { return }
+        session.reveal()
+        verification = session.web
+        window?.setContentSize(contentSize)
+        window?.center()
+        if window != nil { show() }
+    }
 
     func windowWillClose(_ notification: Notification) {
         task?.cancel()
@@ -245,7 +278,7 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func submit() {
-        guard !busy, savedStatus != nil || draft.valid else { return }
+        guard !busy, draft.valid else { return }
         guard canRequest() else {
             if message.isEmpty { message = "Elsevier 暂时限流，请稍后再试。" }
             return
@@ -253,16 +286,14 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
         let input = draft
         message = ""
         busy = true
-        let direct = savedStatus
-        savedStatus = nil
-        let request = ElsevierQuerySession()
+        let request = ElsevierQuerySession(dataStore: dataStore)
         request.onLimit = onLimit
         session = request
         task = Task { [weak self] in
             defer { request.stop() }
             do {
-                let (address, paper) = try await request.search(input, saved: direct) { [weak self] in
-                    self?.verification = request.web
+                let (address, paper) = try await request.search(input) { [weak self] in
+                    self?.showVerification()
                 }
                 try Task.checkCancellation()
                 guard let self, let receive else { return }
@@ -271,6 +302,7 @@ final class ElsevierQueryWindow: NSObject, ObservableObject, NSWindowDelegate {
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 verification = nil
+                window?.setContentSize(contentSize)
                 message = (error as? SubmissionReadError)?.message ?? "暂时无法读取稿件，请稍后再试。"
                 busy = false
                 session = nil
@@ -316,7 +348,7 @@ struct ElsevierQueryForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let web = model.verification {
-                Text("请完成 Elsevier 验证，完成后将自动读取结果。")
+                Text("请完成 Elsevier 验证，完成后自动读取稿件 \(model.draft.number)。")
                     .font(.headline).padding(16)
                 VerificationPage(web: web)
             } else {
@@ -351,13 +383,15 @@ struct ElsevierQueryForm: View {
                 }
                 Spacer()
                 Button("取消") { model.cancel() }.keyboardShortcut(.cancelAction)
-                if model.verification == nil {
+                if model.busy && model.verification == nil {
+                    Button("查看官网验证") { model.showVerification() }
+                } else if model.verification == nil {
                     Button("查询") { model.submit() }
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                         .disabled(!model.draft.valid || model.busy)
                 }
             }.controlSize(.large).padding(.horizontal, 24).padding(.vertical, 15)
-        }.frame(width: Self.size.width, height: Self.size.height)
+        }.frame(width: model.contentSize.width, height: model.contentSize.height)
             .tint(rose)
     }
 }

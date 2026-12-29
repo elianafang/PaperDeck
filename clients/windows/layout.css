@@ -196,3 +196,12 @@ body.widget::after{content:"";position:fixed;inset:0;pointer-events:none;z-index
  .large-text .widget #list .venue-group.with-oa{--cols:46px minmax(0,1fr) 62px 62px 42px}
  .large-text .widget .paper .item-head strong{overflow-wrap:anywhere}
 }
+
+#modal:has(#form:not([hidden])){padding-bottom:0;scroll-padding-bottom:80px}
+#form .actions{position:sticky;bottom:0;background:#171317;padding:10px 0 14px;border-top:1px solid var(--line)}
+.removal-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere}
+.removal-panel strong{font-size:15px;line-height:1.4}
+.removal-panel small{color:var(--muted);font-size:13px}
+.removal-panel p{margin:4px 0 8px}
+.removal-panel .danger{background:#ff837919}
+.removal-panel button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}

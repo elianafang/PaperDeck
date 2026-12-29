@@ -88,7 +88,9 @@ function present(db,params){
     const group=byVenue.get(key);
     const details=[p.number,p.detail,p.rating?'Average Rating '+Deck.points(p,p.rating):'',
       p.assessment?'Overall Assessment '+Deck.points(p,p.assessment):'',!p.rating&&!p.assessment?p.score:'',
-      p.date,p.authorRoles.join('、'),p.note].filter(Boolean).join(' · ');
+      p.source==='Elsevier'?['提交日期 '+(p.date||'—'),'更新时间 '+(p.statusUpdatedOn||'—'),
+        '评审完成 '+(p.reviewsCompleted??'—'),'接受评审邀请 '+(p.reviewsAccepted??'—'),
+        '发出评审邀请 '+(p.reviewsInvited??'—')].join(' · '):p.date,p.authorRoles.join('、'),p.note].filter(Boolean).join(' · ');
     group.rows.push({id:p.id,title:p.title,details,status:!p.active&&['pending','accepted'].includes(p.status)?'旧稿':Deck.states[p.status]});
   }
   const groups=[...byVenue.values()].map(g=>{

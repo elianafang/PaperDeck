@@ -17,6 +17,13 @@ new vm.Script(script('portal'));
  }
  assert.equal((await background({...request,rows:[{...row,title:'  '}]},sender)).reason,'invalid');
  assert.equal(send,undefined);
+ assert.doesNotMatch(JSON.stringify(manifest),/authorhub/);
+ const journal={type:'import',source:'Elsevier',rows:[{source:'Elsevier',title:'Demo',number:'T-7',status:'With Editor'}]};
+ for(const url of ['https://track.authorhub.elsevier.com/?uuid=retired','https://webapps.elsevier.cn/st-wechat/manuscript-query']){
+   assert.equal((await background(journal,{...sender,url})).ok,false);
+ }
+ assert.ok((await background(journal,{...sender,url:'https://webapps.elsevier.cn/st-wechat/manuscript-status?id=private'})).ok);
+ assert.doesNotMatch(send.payload,/private/);
  const storage={};let reads=0,mode='ready';
  const context={window:{},location:new URL(sender.url),document:{hidden:false},crypto,URL,
    portalReady:()=>mode,readPortal:()=>{reads++;return JSON.stringify(request)},

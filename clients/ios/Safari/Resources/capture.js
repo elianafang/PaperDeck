@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
- const source={'openreview.net':'OpenReview','ieee.submission.researchexchange.com':'IEEE','track.authorhub.elsevier.com':'Elsevier'}[location.hostname];
+ const source={'openreview.net':'OpenReview','ieee.submission.researchexchange.com':'IEEE','webapps.elsevier.cn':'Elsevier'}[location.hostname];
+ if(source==='Elsevier' && location.pathname!=='/st-wechat/manuscript-status')return;
  if(!source || window!==top || location.protocol!=='https:'||location.port||location.username||location.password)return;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  let active=false, message='等待导入';

@@ -69,8 +69,7 @@ public final class MainActivity extends Activity {
                         portal("https://webapps.elsevier.cn/st-wechat/manuscript-status?id="+cmd.substring(12));
                     else if(cmd.matches("elsevier-em/[a-z0-9][a-z0-9_-]{0,63}"))
                         portal("https://www.editorialmanager.com/"+cmd.substring(12)+"/");
-                    else if(cmd.matches("elsevier/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
-                        portal("https://track.authorhub.elsevier.com/?uuid="+cmd.substring(9));
+
                 }
                 return true;
             }

@@ -116,3 +116,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .large-text .counts button{white-space:normal;overflow-wrap:anywhere}
 .large-text .paper-meta,.large-text .scores,.large-text .provider-actions{flex-wrap:wrap}
 .large-text .roles button,.large-text .counts button{height:auto;line-height:1.35}
+
+/* Publisher dates and independent review totals stay visible in the journal row. */
+.elsevier-paper .journal-full{display:inline}
+.elsevier-paper .journal-brief{display:none}
+.elsevier-dates,.elsevier-progress{grid-column:1/-1;width:100%;font-variant-numeric:tabular-nums;color:#cfc3cd;font-size:12px;line-height:1.4}
+.elsevier-dates{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px}
+.elsevier-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#ffffff0c;padding:6px 0;border-radius:7px;margin-top:6px}
+.elsevier-progress>span{display:flex;flex-direction:column;justify-content:space-between;gap:2px;text-align:center;font-size:11px;white-space:normal;overflow-wrap:anywhere;padding:0 3px}
+.elsevier-progress>span+span{border-left:1px solid #ffffff20}
+.elsevier-progress b{font-size:14px;color:#7de7b1}
+.elsevier-progress span:nth-child(2) b{color:#90d4ff}
+.elsevier-progress span:last-child b{color:#ff92bf}
+.elsevier-progress span b.unreported{color:#cfc3cd}

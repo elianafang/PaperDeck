@@ -26,7 +26,7 @@ import UIKit
             ieee:AccountSecret(account:"demo-b@example.invalid",password:"synthetic-b"),
             springer:.init(account:"demo-c@example.invalid",password:"synthetic-c"),
             taylor:.init(account:"tf@example.invalid",password:"synthetic-tf"),
-            wiley:.init(account:"wi@example.invalid",password:"synthetic-wi"),extras:profiles,trackers:[UUID(uuidString:"F18D9711-45E1-4C67-92A9-45245DABBD12")!])
+            wiley:.init(account:"wi@example.invalid",password:"synthetic-wi"),extras:profiles)
         let pin="fixture-only"
         if phase=="--account-seed" {
             try DeviceLogin.remove()
@@ -51,7 +51,7 @@ import UIKit
             return AccountVault.Extra(profile:profile,secret:item.secret)
         }
         optOut.extras=disabled
-        guard optOut.forRefresh(true,true,true).extras?.isEmpty==true else {throw SubmissionReadError("Disabled account scheduled")}
+        guard optOut.forRefresh(true,true).extras?.isEmpty==true else {throw SubmissionReadError("Disabled account scheduled")}
         let defaults=UserDefaults.standard
         func ensure(_ condition:Bool,_ reason:String) throws {
             if !condition {throw SubmissionReadError(reason)}
@@ -76,18 +76,15 @@ import UIKit
         try ensure(!completed && DeviceLogin.read()==dummy && persisted==original && defaults.bool(forKey:"auto.OpenReview"),
                    "Invalid PIN disabled working automatic login or changed saved options")
         print("PASS rejected PIN preserves vault, settings and device automatic login")
-        let off=RefreshSettings(review:false,ieee:true,trackers:false,interval:0)
-        let selective=dummy.forRefresh(false,true,false)
+        let off=RefreshSettings(review:false,ieee:true,interval:0)
+        let selective=dummy.forRefresh(false,true)
         store.save(dummy,remember:true,pass:"",face:false,settings:off,deviceLogin:true){completed=true}
         try await wait(store)
         store.lock()
         try ensure(completed && DeviceLogin.read()==selective && store.list.empty,"Disabled platform leaked into device login")
         try ensure(await Credentials().refreshAccounts()==selective,"Disabled platform restored on fresh instance")
         print("PASS per-platform deactivation excludes disabled account after restart")
-        try ensure(await store.refreshAccounts().trackers==nil,"Manual links used for timed refresh")
-        try ensure(await store.refreshAccounts(manual:true)==dummy.forRefresh(false,true,true),"Manual-only link unavailable")
-        try ensure(await Credentials().refreshAccounts(manual:true).trackers==nil,"Manual-only links persisted outside vault")
-        print("PASS manual-only Elsevier link scoped to unlocked session and explicit refresh")
+        try ensure(await store.refreshAccounts(manual:true)==selective, "Manual refresh enabled a disabled profile")
         let fallback=Credentials(writeLogin:{_ in throw SubmissionReadError("Synthetic device storage unavailable")})
         fallback.unlock(pin){}
         try await wait(fallback)
@@ -105,7 +102,7 @@ import UIKit
                    !defaults.bool(forKey:"reset.OpenReview") && defaults.bool(forKey:"connected.OpenReview"),
                    "Account switch left old connection active or reset unrelated platform")
         fallback.lock()
-        try ensure(await fallback.refreshAccounts()==changed.forRefresh(false,true,false),"Fallback used stale or disabled account")
+        try ensure(await fallback.refreshAccounts()==changed.forRefresh(false,true),"Fallback used stale or disabled account")
         try ensure(DeviceLogin.read()==nil,"Previous vault revision was accepted")
         let fresh=Credentials()
         try ensure(await fresh.refreshAccounts().empty,"Old login survived failed enrollment")
@@ -118,7 +115,7 @@ import UIKit
         fresh.lock()
         try await wait(fresh)
         try ensure(!completed && fresh.locked && fresh.list.empty,"Background save reopened the editor")
-        try ensure(DeviceLogin.read()==changed.forRefresh(false,true,false),"Device login did not update after PIN change")
+        try ensure(DeviceLogin.read()==changed.forRefresh(false,true),"Device login did not update after PIN change")
         fresh.unlock(pin){}
         try await wait(fresh)
         try ensure(fresh.locked,"Old PIN still works")
@@ -130,7 +127,7 @@ import UIKit
         try await wait(fresh)
         fresh.lock()
         try ensure(completed && DeviceLogin.read()==nil && !defaults.bool(forKey:DeviceLogin.option),"Device login not removed")
-        try ensure(await fresh.refreshAccounts(manual:true)==changed.forRefresh(false,true,true),"Manual refresh after device opt-out")
+        try ensure(await fresh.refreshAccounts(manual:true)==changed.forRefresh(false,true),"Manual refresh after device opt-out")
         let later=Credentials()
         try ensure(await later.refreshAccounts().empty,"Revoked login returned after relaunch")
         later.unlock(nextPin){}

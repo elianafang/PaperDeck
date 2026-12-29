@@ -52,6 +52,11 @@
    if(!source && rows.some(p=>p.assessment || /^OA\s/.test(p.score)||/^(ACL )?ARR\b/i.test(p.venue)))group.classList.add('with-oa');
  }
  function paper(group,b,p,journal){
+   b.addEventListener('contextmenu',event=>{
+     event.preventDefault();
+     if(!modal.open)window.submissionRemoval.prompt(p);
+   });
+   b.setAttribute('aria-haspopup','dialog');
    if(journal){b.classList.add('journal');return;}
    const oa=group.classList.contains('with-oa');
    if(!b.previousElementSibling.classList.contains('paper')){

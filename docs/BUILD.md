@@ -53,7 +53,7 @@ Use full Xcode and the iOS SDK. Select your own development team and bundle iden
 
 On medium and large widgets, tap a status or author role to open its list. Tapping the widget background restores the overview. If a paper editor is open, the latest requested filter waits until the editor closes. The links carry no manuscript or author information.
 
-In the iOS account sheet, add each Elsevier tracking URL once. A saved link joins manual refresh and optionally scheduled foreground refresh. Only the UUID is retained in the account vault. One-time reads remain available on the dashboard. The official pages are loaded in an ephemeral web view during scheduled tracking. Submission exports exclude tracking links.
+On iOS, use the one-time Elsevier lookup to enter a manuscript number and the corresponding author’s name. Complete any verification on the official page before importing the result. Existing papers remain in the dashboard. Elsevier is excluded from automatic refresh.
 
 For isolated offline WebKit tests, run these commands on macOS after generating the iOS assets. They use synthetic pages with network requests blocked. On an unattended display, add `--fixture-foreground` to the final command to simulate a visible test document. This does not verify device visibility or real account sign-in.
 

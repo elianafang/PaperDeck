@@ -141,30 +141,30 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     let trackerURL = dir.appendingPathComponent("tracker.json")
     let tracker = ElsevierStore(cache:trackerURL,defaults:prefs)
     let cn = ElsevierLinks.chinaURL("demo")!
-    let hub = ElsevierLinks.hubURL(UUID())
+    let editorialManagerFixtureURL = ElsevierLinks.journalURL("fixture")!
     func paper(_ number: String) -> ElsevierPaper {
         ElsevierPaper(title:"Sample",status:"With Editor",number:number,publication:"Demo Journal",
             firstAuthor:nil,correspondingAuthor:nil,submittedOn:nil,reviewsCompleted:nil,
             reviewsAccepted:nil,reviewsInvited:nil,lastReviewActivity:nil)
     }
     let manual = paper("P-4R1")
-    let automatic = paper("F-1")
+    let journalPaper = paper("F-1")
     try tracker.importPapers([manual],from:cn)
-    try tracker.importPapers([automatic],from:hub)
+    try tracker.importPapers([journalPaper],from:editorialManagerFixtureURL)
     try check(try tracker.removeSubmission(manual.attemptID, mode:.temporary), "manual remove")
-    try check(try tracker.removeSubmission(automatic.attemptID, mode:.temporary), "hub remove")
-    try check(tracker.entries.isEmpty && tracker.hasAutomatic, "only refresh links kept")
+    try check(try tracker.removeSubmission(journalPaper.attemptID, mode:.temporary), "journal remove")
+    try check(tracker.entries.isEmpty, "temporary removal")
     let again = ElsevierStore(cache:trackerURL,defaults:prefs)
-    try check(again.entries.isEmpty && again.hasAutomatic, "restore tracker after restart")
+    try check(again.entries.isEmpty, "deleted records stay hidden after restart")
     let newEntry=paper("P-15")
-    let returned=SubmissionAlertHistory(prefs).changes(before:[],after:[manual.alertRow,automatic.alertRow,newEntry.alertRow],hasBaseline:true)
+    let returned=SubmissionAlertHistory(prefs).changes(before:[],after:[manual.alertRow,journalPaper.alertRow,newEntry.alertRow],hasBaseline:true)
     try check(returned.map(\.message)==["新增投稿 · P-15 · With Editor"],"Elsevier restore and additional manuscript")
     print("PASS silent omission, temporary deletion, restart and genuine additions on the same refresh")
     try again.importPapers([manual],from:cn)
-    try again.importPapers([automatic],from:hub)
-    try check(again.papers.count == 2, "manual and automatic reappearance")
-    try check(try again.removeSubmission(automatic.attemptID, mode:.permanent), "permanent link removal")
-    try check(!again.hasAutomatic, "tracker still active")
+    try again.importPapers([journalPaper],from:editorialManagerFixtureURL)
+    try check(again.papers.count == 2, "manual reimport")
+    try check(try again.removeSubmission(journalPaper.attemptID, mode:.permanent), "permanent journal removal")
+    try check(again.papers.count == 1, "journal paper still present")
     try check(try again.removeSubmission(manual.attemptID, mode:.permanent), "permanent manual removal")
     do {
         try again.importPapers([paper("P-4R2")],from:cn)
@@ -173,10 +173,10 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     try again.importPapers([manual,paper("P-6")],from:cn)
     try check(again.papers.map(\.number) == ["P-6"], "mixed batch")
     let saved = try String(contentsOf:trackerURL,encoding:.utf8)
-    try check(!saved.contains("P-4") && !saved.contains(hub.absoluteString), "cache not cleared")
+    try check(!saved.contains("P-4") && !saved.contains(editorialManagerFixtureURL.absoluteString), "cache not cleared")
     try check(prefs.stringArray(forKey:SubmissionBlocks.key)?.allSatisfy { Data(base64Encoded:$0)?.count == 32 } == true, "raw identifiers")
     try verifyDashboardDeletion(dir,prefs)
-    print("PASS Elsevier manual re-add, automatic tracking, permanent delete, revisions, batches and data minimization")
+    print("PASS Elsevier manual re-add, journal import, permanent delete, revisions, batches and data minimization")
 }
 
 // Exercise the desktop, overview and WidgetKit projections from the same live stores.

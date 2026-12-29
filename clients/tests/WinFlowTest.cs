@@ -107,7 +107,8 @@ sealed partial class PaperDeck {
     Task Update(bool b)=>Task.CompletedTask;
     static async Task Main(string[] args){
         const string connect="https://paperdeck.local/connect/";
-        if(Target(connect+"elsevier-cn")!="https://webapps.elsevier.cn/st-wechat/manuscript-query" ||
+        if(Sites.Contains("Elsevier") || Target(connect+"elsevier/00000000-0000-4000-8000-000000000001")!=null ||
+           Target(connect+"elsevier-cn")!="https://webapps.elsevier.cn/st-wechat/manuscript-query" ||
            Target(connect+"elsevier-cn/aB-12_")!="https://webapps.elsevier.cn/st-wechat/manuscript-status?id=aB-12_" ||
            Target(connect+"elsevier-em/demo")!="https://www.editorialmanager.com/demo/" ||
            Target(connect+"elsevier-em/demo?token=private")!=null || Target(connect+"elsevier-cn/id/other")!=null ||

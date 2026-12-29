@@ -355,10 +355,10 @@ struct PanelConnections {
     let springer:IEEEStore
     let tracker:ElsevierStore
     let publishers:PublisherStores
-    var canRefresh:Bool { AccountDeck.current?.cmt.connected == true || AccountDeck.current?.extras.isEmpty == false || publishers.stores.contains(where:\.active) || review.connected || ieee.active || springer.active || tracker.hasAutomatic || !tracker.entries.isEmpty }
+    var canRefresh:Bool { tracker.canRefresh || AccountDeck.current?.cmt.connected == true || AccountDeck.current?.extras.isEmpty == false || publishers.stores.contains(where:\.active) || review.connected || ieee.active || springer.active }
     func refresh() {
         AccountDeck.current?.refresh(.manual)
-        tracker.refresh(manual:true)
+        tracker.refresh(automatic:false)
     }
     func open(_ id:String) {
         switch id {
@@ -374,9 +374,15 @@ struct PanelConnections {
 
 // Keep the recovery action available even when the full status line doesn't fit.
 private extension SubmissionRefreshStatus {
-    func ieeeAction(for source: String) -> String? {
-        guard source == "IEEE", case .failed(let detail) = self, detail.contains("↗") else { return nil }
-        return detail.contains("验证") ? "需验证 ↗" : "查看官网 ↗"
+    func loginAction(for source: String) -> (site: Portal, label: String)? {
+        guard let site = source == "会议" ? Portal.openReview : Portal(rawValue:source) else { return nil }
+        let detail:String
+        switch self {
+        case .failed(let error), .partial(let error): detail = error
+        default: return nil
+        }
+        guard detail.contains("↗") else { return nil }
+        return (site, detail.contains("验证") ? "需验证 ↗" : "查看官网 ↗")
     }
 }
 
@@ -386,6 +392,7 @@ private struct SubmissionUpdate: View {
     let status: SubmissionRefreshStatus
 
 
+    private var action: (site: Portal, label: String)? { status.loginAction(for:source) }
     private var result: (label: String, detail: String?, color: Color) {
         let warning = Color(red: 1, green: 0.73, blue: 0.49)
         switch status {
@@ -395,16 +402,16 @@ private struct SubmissionUpdate: View {
             return ("刷新中", detail, Color(red: 0.48, green: 0.76, blue: 1))
         case .succeeded(let detail):
             return ("刷新成功", detail, Color(red: 0.48, green: 0.88, blue: 0.61))
-        case .partial(let detail): return ("部分成功", detail, warning)
+        case .partial(let detail): return (action?.label ?? "部分成功", detail, warning)
         case .failed(let detail):
-            return (status.ieeeAction(for: source) ?? (detail.contains("限流") ? "官网限流" : "刷新失败"), detail, warning)
+            return (action?.label ?? (detail.contains("限流") ? "官网限流" : "刷新失败"), detail, warning)
         case .cancelled: return ("已取消", nil, .secondary)
         }
     }
 
     var body: some View {
-        if status.ieeeAction(for: source) != nil {
-            Button { AccountDeck.current?.open(.ieee) } label: { statusLine }
+        if let action {
+            Button { AccountDeck.current?.open(action.site) } label: { statusLine }
                 .buttonStyle(.plain)
         } else {
             statusLine
@@ -417,7 +424,7 @@ private struct SubmissionUpdate: View {
         let suffix = feedback.label.isEmpty ? "" : " · " + feedback.label
         let summary = prefix + suffix
         let full = summary + (feedback.detail.map { " · " + $0 } ?? "")
-        let expanded = status.ieeeAction(for: source) == nil ? full : prefix + " · " + (feedback.detail ?? feedback.label)
+        let expanded = action == nil ? full : prefix + " · " + (feedback.detail ?? feedback.label)
         let stamp = timestamp.prefix { $0 != "（" }
         let clock = stamp.count == 19 ? String(stamp.suffix(8)) : String(stamp)
         ViewThatFits(in: .horizontal) {
@@ -645,7 +652,6 @@ private struct JournalSection: View {
 }
 
 private struct ElsevierSection: View {
-    let compact: Bool
     let index: SubmissionIndex
     @ObservedObject var store: ElsevierStore
     let expanded: Bool
@@ -673,53 +679,45 @@ private struct ElsevierSection: View {
                         .buttonStyle(.link).font(.caption).padding(.vertical, 6)
                 } else {
                     HStack {
-                        Text(compact ? "论文标题 / 编号" : "论文标题 / 期刊 / 编号")
+                        Text("论文标题 / 期刊 / 编号")
                         Spacer()
                         Text("投稿状态")
                     }.font(.caption2.weight(.semibold)).foregroundStyle(PaperInk.muted).padding(.vertical, 5)
                     ForEach(store.sortedEntries.filter { index.visible($0.paper?.attemptID ?? "") }) { entry in
                         SubmissionTableStyle.rule
-                        HStack(alignment: .top, spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment:.leading, spacing:5) {
+                            HStack(alignment:.firstTextBaseline,spacing:8) {
                                 if let paper = entry.paper {
-                                    AuthoredTitle(title: paper.title, roles: index.resolved(paper.attemptID,paper.authorRoles))
-                                    JournalReference(publication: paper.publication, number: paper.number, compact: compact)
-                                    if let completed = paper.reviewsCompleted {
-                                        Text(["审回 \(completed)", paper.reviewsAccepted.map { "接受 \($0)" },
-                                              paper.reviewsInvited.map { "邀请 \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                                            .font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    if let activity = paper.lastReviewActivity {
-                                        Text("最近审稿活动 · \(activity)").font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                } else {
-                                    Text("Elsevier 稿件待读取")
+                                    JournalReference(publication:paper.publication,number:paper.number,compact:false)
                                 }
-                                if let error = entry.error {
-                                    Text(error).font(.caption2).foregroundStyle(Color.orange)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                            Text(entry.paper?.status ?? "—").fontWeight(.semibold)
-                                .foregroundStyle(SubmissionTableStyle.status(entry.paper?.category)).multilineTextAlignment(.trailing)
-                                .fixedSize(horizontal: false, vertical: true).frame(width: 98, alignment: .trailing)
-                            if entry.automatic {
-                                Link(destination: entry.trackingURL) {
-                                    Image(systemName: "arrow.up.right").frame(width: 16)
-                                }.foregroundStyle(accent).accessibilityLabel("打开 Elsevier 追踪页面")
-                            } else {
-                                Button("复查"){store.recheck(entry)}
-                                    .buttonStyle(.link).disabled(store.refreshing).help("重新查询这篇稿件")
+                                Spacer(minLength:0)
+                                Text(entry.paper?.status ?? "—").fontWeight(.semibold)
+                                    .foregroundStyle(SubmissionTableStyle.status(entry.paper?.category))
+                                    .multilineTextAlignment(.trailing).fixedSize(horizontal:false,vertical:true)
+                                Button(entry.action) { store.recheck(entry) }
+                                    .buttonStyle(.link).disabled(store.refreshing)
+                                    .help(entry.pause?.hint ?? (entry.resultURL == nil ? "手动查询这篇稿件" : "复用官网详情页，遇到安全验证时打开窗口"))
                             }
-                        }.font(.caption).padding(.vertical, 5)
+                            if let paper = entry.paper {
+                                AuthoredTitle(title:paper.title,roles:index.resolved(paper.attemptID,paper.authorRoles))
+                                ElsevierProgressView(submitted:ElsevierPaper.calendarDay(paper.submittedOn),progress:paper.progress)
+                                if paper.statusUpdatedOn == nil, let activity=paper.lastReviewActivity {
+                                    Text("最近审稿活动 · \(activity)").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            } else {
+                                Text("Elsevier 稿件待读取")
+                            }
+                            if let error = entry.pause?.hint ?? entry.error {
+                                Text(error).font(.caption2).foregroundStyle(Color.orange)
+                                    .fixedSize(horizontal:false,vertical:true)
+                            }
+                        }.font(.caption).padding(.vertical,7)
                             .id(entry.id)
                             .submissionStyle(index, entry.paper?.attemptID ?? "")
                             .contextMenu {
                                 if let paper = entry.paper {
                                     TransferCommands(index: index, id: paper.attemptID)
-                                    SubmissionRemovalMenu(id: paper.attemptID, reference: "Elsevier · " + paper.number, manual: !entry.automatic)
-                                } else {
-                                    Button("移除追踪链接") { store.remove(entry) }.disabled(store.refreshing)
+                                    SubmissionRemovalMenu(id: paper.attemptID, reference: "Elsevier · " + paper.number, manual: true)
                                 }
                             }
                     }
@@ -783,12 +781,12 @@ private struct SyncBadge {
     let color: Color
     let tooltip: String
     let time: String
-    let ieeeAction: String?
+    let loginAction: (site: Portal, label: String)?
 
     init(_ source: String, _ status: SubmissionRefreshStatus, _ timestamp: String,
          limited: Bool = false, paused: Bool = false) {
         self.source = source
-        ieeeAction = status.ieeeAction(for: source)
+        loginAction = status.loginAction(for:source)
         let stamp = timestamp.prefix { $0 != "（" }
         if stamp.count >= 10, stamp.dropFirst(4).first == "-" {
             time = stamp.dropFirst(5).replacingOccurrences(of: "-", with: "/")
@@ -922,8 +920,8 @@ private struct MiniOverview: View {
                 Text(source.progress).font(.system(size: 11)).foregroundStyle(.white.opacity(0.86))
                 Spacer(minLength: 1)
                 Circle().fill(badge.color).frame(width: 6, height: 6)
-                if let action = badge.ieeeAction {
-                    Button(action) { AccountDeck.current?.open(.ieee) }
+                if let action = badge.loginAction {
+                    Button(action.label) { AccountDeck.current?.open(action.site) }
                         .buttonStyle(.plain).foregroundStyle(badge.color).font(.system(size: 10, weight: .medium))
                 } else {
                     Text(badge.label).foregroundStyle(badge.color).font(.system(size: 10, weight: .medium))
@@ -1037,7 +1035,7 @@ struct MiniPaperPanel: View {
             MiniSource(conference, index.openReviewTotals, "有评分 \(rated)", venues.map { ($0.displayName, index.statistics($0).total) }),
             MiniSource(journal, index.ieeeTotals, "审稿中 \(reviewing)", journals.map { ($0.publication, 1) })
         ]
-        if let cmt=AccountDeck.current?.cmt, index.cmtTotals.total>0 {
+        if let cmt=AccountDeck.current?.cmt {
             let data=store.platformSnapshot(.cmt)
             let badge=SyncBadge("CMT",cmt.displayStatus,SubmissionUpdateTime.recorded(data.date),
                                 limited:cmt.login.limited,paused:cmt.login.paused)
@@ -1057,7 +1055,7 @@ struct MiniPaperPanel: View {
             let badge = SyncBadge("Elsevier", elsevier.status, elsevier.updatedAt.map(SubmissionUpdateTime.format) ?? "")
             rows.append(MiniSource(badge, index.elsevierTotals, "有审回 \(completed)", papers.map { ($0.publication, 1) }))
         }
-        return rows.filter { $0.counts.total > 0 }
+        return rows.filter { $0.counts.total > 0 || $0.badge.loginAction != nil }
     }
 
     private var submissionIndex: SubmissionIndex {
@@ -1317,7 +1315,7 @@ struct PaperPanel: View {
                             }
                         }
                         if visible.contains("elsevier") {
-                            ElsevierSection(compact: compactJournals.wrappedValue, index: index, store: elsevier, expanded: expanded("elsevier", elsevierExpanded)) {
+                            ElsevierSection(index: index, store: elsevier, expanded: expanded("elsevier", elsevierExpanded)) {
                                 toggle("elsevier") { elsevierExpanded.toggle() }
                             }
                         }

@@ -1,11 +1,12 @@
 'use strict';
 const origins = new Map([['https://openreview.net','OpenReview'],
   ['https://ieee.submission.researchexchange.com','IEEE'],
-  ['https://track.authorhub.elsevier.com','Elsevier']]);
+  ['https://webapps.elsevier.cn','Elsevier']]);
 browser.runtime.onMessage.addListener(async (request,sender)=>{
   if (!sender.tab || sender.frameId!==0 || sender.id!==browser.runtime.id || request?.type!=='import') return {ok:false};
   const url=new URL(sender.url),source=origins.get(url.origin);
   if (!source || url.username || url.password || request.source!==source ||
+      (source==='Elsevier'&&url.pathname!=='/st-wechat/manuscript-status') ||
       (source==='IEEE'&&!/^\/submission\/dashboard\/?$/.test(url.pathname)) ||
       !Array.isArray(request.rows)||request.rows.length>5000) return {ok:false};
   const allowed=['source','title','number','publication','status','submittedAt','submittedOn','authors',

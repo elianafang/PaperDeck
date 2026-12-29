@@ -68,6 +68,41 @@ struct PaperGroupLabel: View {
     }
 }
 
+// Shared by the main table and the full list reached from Notification Center.
+struct ElsevierProgressView: View {
+    let submitted: String?
+    let progress: WidgetSnapshot.ElsevierProgress
+
+    private func metric(_ label:String, _ value:String?, _ color:Color) -> some View {
+        VStack(spacing:2) {
+            Text(label).font(.caption2).foregroundStyle(PaperInk.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+            Text(verbatim:value ?? "—").font(.callout.bold().monospacedDigit())
+                .foregroundStyle(value == nil ? PaperInk.muted : color)
+        }.frame(maxWidth:.infinity).accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            let sent = Text("提交日期 \(submitted ?? "—")")
+            let updated = Text("更新时间 \(progress.updated ?? "—")")
+            ViewThatFits(in:.horizontal) {
+                HStack(spacing:12) { sent; updated }.fixedSize()
+                VStack(alignment:.leading,spacing:2) { sent; updated }
+            }.font(.caption2.monospacedDigit()).foregroundStyle(PaperInk.muted)
+            HStack(spacing:4) {
+                metric("评审完成",progress.completed,PaperInk.mint)
+                Divider().frame(height:23)
+                metric("接受评审邀请",progress.accepted,PaperInk.sky)
+                Divider().frame(height:23)
+                metric("发出评审邀请",progress.invited,PaperInk.rose)
+            }.padding(.vertical,6)
+                .background(Color.white.opacity(0.045),in:RoundedRectangle(cornerRadius:7))
+                .help("邀请数仅供参考，所需评审份数由期刊决定。横线表示官网未提供数据。")
+        }
+    }
+}
+
 struct PaperDetailRow: View {
     let row: WidgetSnapshot.Row
     var compact = false
@@ -75,7 +110,7 @@ struct PaperDetailRow: View {
     private var stateColor: Color { row.retained == true ? PaperInk.muted : (row.accepted ? PaperInk.mint : PaperInk.amber) }
     private var metadata: String {
         let number = row.conference && row.number.hasPrefix("#") ? String(row.number.dropFirst()) : row.number
-        return [inlineVenue ? row.venue : nil, number, row.submitted].compactMap { $0 }
+        return [inlineVenue ? row.venue : nil, number, row.elsevier != nil && !compact ? nil : row.submitted].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -109,6 +144,19 @@ struct PaperDetailRow: View {
                     }
                     if let assessment = row.assessment { score("Overall Assessment", assessment, PaperInk.rose) }
                 }.lineLimit(1).minimumScaleFactor(0.83)
+            } else if let progress = row.elsevier {
+                if compact {
+                    let head = inlineVenue ? row.status : row.venue + " · " + row.status
+                    let summary = "完成 \(progress.completed ?? "—") · 接受 \(progress.accepted ?? "—") · 邀请 \(progress.invited ?? "—")"
+                    ViewThatFits(in:.horizontal) {
+                        Text(verbatim:head + " · " + summary).fixedSize()
+                        Text(verbatim:row.status + " · " + summary).lineLimit(1).minimumScaleFactor(0.85)
+                    }.font(.system(size:10,weight:.medium)).foregroundStyle(PaperInk.muted)
+                } else {
+                    Text(verbatim:row.venue + " · " + row.status)
+                        .font(.caption.weight(.medium)).foregroundStyle(PaperInk.muted)
+                    ElsevierProgressView(submitted:row.submitted,progress:progress)
+                }
             } else if !row.conference {
                 Text(verbatim: inlineVenue ? row.status : [row.venue, row.status].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: compact ? 10 : 11, weight: .medium)).foregroundStyle(PaperInk.muted)

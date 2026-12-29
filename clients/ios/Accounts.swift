@@ -90,15 +90,15 @@ extension AccountVault.Profile {
     }
 }
 extension AccountVault.Accounts {
-    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ trackersOn:Bool,_ springerOn:Bool=true,_ taylorOn:Bool=true,_ wileyOn:Bool=true)->Self {
-        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,springer:springerOn ? springer:nil,taylor:taylorOn ? taylor:nil,wiley:wileyOn ? wiley:nil,extras:extras?.filter(\.profile.enabled),aliases:aliases,trackers:trackersOn ? trackers:nil)
+    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ springerOn:Bool=true,_ taylorOn:Bool=true,_ wileyOn:Bool=true)->Self {
+        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,springer:springerOn ? springer:nil,taylor:taylorOn ? taylor:nil,wiley:wileyOn ? wiley:nil,extras:extras?.filter(\.profile.enabled),aliases:aliases)
     }
 }
 
 // Commit the platform choices with the account file, independently of optional
 // Keychain enrollment. A failed enrollment must not revive the previous session.
 struct RefreshSettings {
-    var review=true, ieee=true, trackers=true, cookies=false
+    var review=true, ieee=true, cookies=false
     var interval=30
     var springer=true,taylor=true,wiley=true
     func commit(_ previous:AccountVault.Accounts,_ next:AccountVault.Accounts,to defaults:UserDefaults) {
@@ -113,7 +113,6 @@ struct RefreshSettings {
                 defaults.removeObject(forKey:"denied."+name)
             }
         }
-        if previous.trackers != next.trackers {RefreshSchedule(defaults:defaults).reset("Elsevier")}
         let oldKeys=defaults.stringArray(forKey:"additionalProfiles") ?? []
         let keys=(next.extras ?? []).map{$0.profile.key}
         for key in oldKeys where !keys.contains(key) {
@@ -141,7 +140,6 @@ struct RefreshSettings {
         defaults.set(wiley,forKey:"auto.Wiley")
         defaults.set(review,forKey:"auto.OpenReview")
         defaults.set(ieee,forKey:"auto.IEEE")
-        defaults.set(trackers,forKey:"auto.Elsevier")
         defaults.set(cookies,forKey:CookieChoice.key)
         defaults.set(interval,forKey:"period")
     }
@@ -165,11 +163,10 @@ final class Credentials: ObservableObject {
             let stored=await Task.detached {DeviceLogin.read()}.value
             if let stored {active=stored}
             guard !busy, UIApplication.shared.isProtectedDataAvailable else {return .init()}
-            if manual && active.trackers==nil {active.trackers=session.trackers}
         }
         return active.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
             defaults.object(forKey:"auto.IEEE") as? Bool ?? true,
-            manual || (defaults.object(forKey:"auto.Elsevier") as? Bool ?? true),defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
+            defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
     }
     @Published var busy=false
     @Published var status=""
@@ -192,7 +189,7 @@ final class Credentials: ObservableObject {
                 }.value
                 guard generation==lockGeneration else {return}
                 let automatic=loaded.1.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
-                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Elsevier") as? Bool ?? true, defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
+                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
                 var warning=""
                 if defaults.bool(forKey:DeviceLogin.option) {
                     do {try await Task.detached {try writeLogin(automatic)}.value}
@@ -200,8 +197,6 @@ final class Credentials: ObservableObject {
                 }
                 guard generation==lockGeneration else {return}
                 session=defaults.bool(forKey:DeviceLogin.option) && warning.isEmpty ? .init():automatic
-                // Manual-only links are available after unlocking, never enrolled for background use.
-                session.trackers=loaded.1.trackers
                 vault=loaded.0;list=loaded.1;status=warning;completion()
             }catch{if generation==lockGeneration {status=error.localizedDescription}}
         }
@@ -210,7 +205,7 @@ final class Credentials: ObservableObject {
         guard !busy,!locked else {return}
         let generation=lockGeneration,writeLogin=self.writeLogin
         let old=vault,previous=list,biometricsEnabled=biometrics
-        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.trackers,settings.springer,settings.taylor,settings.wiley)
+        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.springer,settings.taylor,settings.wiley)
         busy=true
         let hadDeviceLogin=defaults.bool(forKey:DeviceLogin.option)
         let enableDevice=remember && !accounts.empty && deviceLogin
@@ -239,7 +234,6 @@ final class Credentials: ObservableObject {
                 else {vault=nil;list = .init()}
                 settings.commit(previous,accounts,to:defaults)
                 session=enableDevice ? .init():automatic
-                session.trackers=accounts.trackers
                 defaults.set(false,forKey:DeviceLogin.option)
                 var warnings=[String]()
                 if enableDevice {
@@ -248,7 +242,6 @@ final class Credentials: ObservableObject {
                         defaults.set(true,forKey:DeviceLogin.option)
                     }catch{
                         session=automatic
-                        session.trackers=accounts.trackers
                         warnings.append(error.localizedDescription)
                         if hadDeviceLogin {
                             do {try await Task.detached {try DeviceLogin.remove()}.value}
@@ -332,19 +325,6 @@ struct AccountSheet: View {
     @State private var ieeeAuto=true
     @State private var interval=30
     @State private var acceptCookies=false
-    @State private var trackers=[UUID]()
-    @State private var trackingLink=""
-    @State private var trackAutomatically=true
-    private func addTracker()->Bool {
-        guard let link=ElsevierLinks.destination(trackingLink),let id=TrackerRun.identifier(link.absoluteString) else {
-            store.status="定时刷新需要邮件追踪链接或追踪码。按稿号查询或期刊后台请用设置中的「Elsevier 单次读取」。";return false
-        }
-        guard !trackers.contains(id) else {store.status="已添加这篇稿件";trackingLink="";return false}
-        trackers.append(id)
-        trackingLink=""
-        store.status=""
-        return true
-    }
     private let defaults=UserDefaults.standard
     private func load(){
         orName=store.list.review?.account ?? "";orPass=store.list.review?.password ?? ""
@@ -364,8 +344,6 @@ struct AccountSheet: View {
         orAuto=defaults.object(forKey:"auto.OpenReview") as? Bool ?? true
         ieeeAuto=defaults.object(forKey:"auto.IEEE") as? Bool ?? true
         interval=RefreshSchedule(defaults:defaults).minutes
-        trackers=store.list.trackers ?? []
-        trackAutomatically=defaults.object(forKey:"auto.Elsevier") as? Bool ?? true
         face=store.biometrics
         deviceLogin=defaults.bool(forKey:DeviceLogin.option)
         acceptCookies=defaults.bool(forKey:CookieChoice.key)
@@ -375,7 +353,6 @@ struct AccountSheet: View {
     private func apply(_ sync:Bool){
         let a=orName.trimmingCharacters(in:.whitespacesAndNewlines),b=ieeeName.trimmingCharacters(in:.whitespacesAndNewlines)
         guard a.isEmpty==orPass.isEmpty,b.isEmpty==ieeePass.isEmpty else {store.status="请完整填写账号和密码，或清空该平台的两栏。";return}
-        if !trackingLink.isEmpty && !addTracker(){return}
         let c=snName.trimmingCharacters(in:.whitespacesAndNewlines)
         guard c.isEmpty==snPass.isEmpty else {store.status="请补全 Springer Nature 账号或密码";return}
         let d=tf.user.trimmingCharacters(in:.whitespacesAndNewlines), e=wi.user.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -398,13 +375,12 @@ struct AccountSheet: View {
                                            springer:c.isEmpty ? nil:.init(account:c,password:snPass),
                                            taylor:d.isEmpty ? nil:.init(account:d,password:tf.password),
                                            wiley:e.isEmpty ? nil:.init(account:e,password:wi.password),
-                                           extras:profiles.isEmpty ? nil:profiles,aliases:aliases.isEmpty ? nil:aliases,
-                                           trackers:trackers.isEmpty ? nil:trackers)
+                                           extras:profiles.isEmpty ? nil:profiles,aliases:aliases.isEmpty ? nil:aliases)
         if remember && !accounts.empty {
             if pin != again {store.status="两次输入的 App 密码不同";return}
             if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
         }
-        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,trackers:trackAutomatically,cookies:acceptCookies,interval:interval,springer:snAuto,taylor:tf.enabled,wiley:wi.enabled)
+        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,cookies:acceptCookies,interval:interval,springer:snAuto,taylor:tf.enabled,wiley:wi.enabled)
         store.save(accounts,remember:remember,pass:pin,face:face,settings:settings,deviceLogin:deviceLogin){
             close(sync)
         }
@@ -432,21 +408,6 @@ struct AccountSheet: View {
                             Button(p.rawValue){extra.append(AdditionalLogin(portal:p))}
                         }
                     }
-                    Section("Elsevier 追踪链接"){
-                        SecureField("粘贴邮件中的追踪链接或追踪码",text:$trackingLink)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        Button("添加链接"){_ = addTracker()}.disabled(trackingLink.isEmpty)
-                        ForEach(trackers,id:\.self){ id in
-                            HStack{
-                                Text("追踪链接 · …"+id.uuidString.suffix(6))
-                                Spacer()
-                                Button("移除",role:.destructive){trackers.removeAll{$0==id}}
-                                    .buttonStyle(.borderless)
-                            }
-                        }
-                        if !trackers.isEmpty {Toggle("跟随定时刷新",isOn:$trackAutomatically)}
-                        Text("每篇稿件添加一次。移除链接后保留已导入的记录。链接不随投稿备份导出。").font(.footnote)
-                    }
                     Section("网站提示"){
                         Toggle("自动接受 Cookie",isOn:$acceptCookies)
                         Text("在支持的投稿网站选择接受全部 Cookie，可能包含统计和广告用途。验证码和服务条款仍由你本人确认。").font(.footnote)
@@ -457,7 +418,7 @@ struct AccountSheet: View {
                             SecureField(store.vault==nil ? "设置 App 密码，至少 4 个字符":"更改 App 密码，留空保持原密码",text:$pin)
                             SecureField("确认 App 密码",text:$again)
                             Toggle("本机解锁时自动登录",isOn:$deviceLogin)
-                            Text("为开启自动登录的平台和自动追踪链接在本机钥匙串中保留凭据。打开和刷新无需 App 密码，查看或修改账号仍需验证。").font(.footnote)
+                            Text("为开启自动登录的平台在本机钥匙串中保留凭据。打开和刷新无需 App 密码，查看或修改账号仍需验证。").font(.footnote)
                             Toggle("Face ID 或 Touch ID 解锁",isOn:$face)
                             Text("建议使用较长的独立密码。启用生物识别后，解锁凭据仅保存在此设备的受保护钥匙串中。").font(.footnote)
                         }else{Text("保存后移除加密文件，仅本次运行可用。").font(.footnote)}

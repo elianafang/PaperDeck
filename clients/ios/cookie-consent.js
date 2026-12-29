@@ -3,7 +3,7 @@
  if (window !== top || location.protocol !== 'https:' || location.port || location.username || location.password) return false;
  if (!['openreview.net','ieee.submission.researchexchange.com','auth.submission.researchexchange.com',
        'services10.ieee.org','www.ieee.org','ieee.org','ieee-rex.scienceconnect.io',
-       'scienceconnect.io','track.authorhub.elsevier.com'].includes(location.hostname)) return false;
+       'scienceconnect.io'].includes(location.hostname)) return false;
  const flag=Symbol.for('PaperDeck.cookieBanner');
  if (window[flag]) return false;
  const visible=e=>e.getClientRects().length && getComputedStyle(e).visibility==='visible' && !e.closest('[hidden],[inert],[aria-hidden="true"]');

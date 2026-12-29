@@ -4,9 +4,18 @@
     const visible = node => clean(node?.innerText ?? node?.textContent);
     const china = location.origin === 'https://webapps.elsevier.cn';
     const manager = location.origin === 'https://www.editorialmanager.com';
-    if (!china && !manager && location.origin !== 'https://track.authorhub.elsevier.com') return '';
-    if (/too many requests|访问过于频繁|请求过于频繁|操作频繁/i.test((document.body?.innerText || '').slice(0,500)))
+    if (!china && !manager) return '';
+    if (/too many requests|访问过于频繁|请求过于频繁|操作频繁|查询次数已达|查询次数过多|查询过于频繁/i.test((document.body?.innerText || '').slice(0,500)))
         return error('Elsevier 暂时限流，请稍后再试');
+    // A publisher challenge can cover a still-rendered paper. Do not import stale details.
+    const prompt = /请(?:先)?完成.{0,8}验证|请拖动.{0,8}滑块|请输入验证码|(?:^|\n)\s*(?:安全验证|人机验证)\s*(?:$|\n)|verify (?:that )?you(?: are|'re) (?:a )?human|(?:^|\n)\s*security (?:check|verification)\s*(?:$|\n)|complete (?:the )?captcha|(?:^|\n)\s*i.m not a robot\s*(?:$|\n)/i;
+    const challenge = 'iframe[src*="captcha" i],iframe[title*="captcha" i],iframe[title*="challenge" i],iframe[src*="challenges.cloudflare.com" i],.geetest_panel,.nc-container,[class*="captcha-panel" i],input[autocomplete="one-time-code"]';
+    if (prompt.test((document.body?.innerText || '').slice(0,4000)) ||
+        Array.from(document.querySelectorAll?.(challenge) || []).some(el => {
+            if (el.closest('.grecaptcha-badge,[data-size="invisible"]')) return false;
+            const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+            return rect.width>90 && rect.height>18 && style.visibility!=='hidden' && style.opacity!=='0';
+        })) return JSON.stringify({verification:true,error:'请在 Elsevier 官网完成验证后再读取投稿。'});
     if (china) {
         // Only the rendered results. Never read the query form, CAPTCHA, or masked authors.
         if (location.pathname !== '/st-wechat/manuscript-status') return error('请在官网完成论文查询后再读取');
@@ -21,17 +30,33 @@
             if (reason) return error(reason.trim());
             return '';
         }
-        const count = key => {
-            const cell=get('amount-reviewers'+key);
-            if (!cell) return null;
-            // Preserve the publisher's upper-limit notation and ignore previous values.
-            const values=visible(cell).match(/\d+\s*\+?/g);
-            return values?.at(-1)?.replace(/\s/g,'') || null;
+        // Read the labelled values even when the page splits a label, colon,
+        // and value across different nodes or omits a data-cy attribute.
+        const body = (document.body?.innerText || '').replace(/\u00a0/g,' ');
+        const labelled = (label, pattern) => {
+            const re = new RegExp('(?:^|\\s)'+label+'\\s*[*＊]?\\s*[:：]?\\s*[*＊]?\\s*('+pattern+')(?=\\s|$|[*＊])','i');
+            return body.match(re)?.[1] || '';
         };
-        const date=field('history-submissiondate',/^提交日期\s*[:：]?/).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
-        const submittedOn=date ? [date[1],date[2].padStart(2,'0'),date[3].padStart(2,'0')].join('-') : null;
-        return JSON.stringify({paper:{title,number,publication,status,submittedOn,
-            reviewsCompleted:count('Completed'),reviewsAccepted:count('Accepted'),reviewsInvited:count('Invited')}});
+        const count = (key,label) => {
+            const cell = visible(get('amount-reviewers'+key));
+            const n = cell.match(/\d+\s*[+＋]?/g)?.at(-1) || labelled(label,'\\d+(?:\\s*[+＋])?');
+            return n ? n.replace(/\s/g,'').replace('＋','+') : null;
+        };
+        const calendar = (value) => {
+            const parts=clean(value).match(/(\d{4})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})(?!\d)/);
+            if (!parts) return null;
+            const [,y,m,d]=parts;
+            const day=[y,m.padStart(2,'0'),d.padStart(2,'0')].join('-');
+            const time=Date.parse(day);
+            return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===day ? day : null;
+        };
+        const dayPattern = '\\d{4}\\s*[年./-]\\s*\\d{1,2}\\s*[月./-]\\s*\\d{1,2}\\s*日?';
+        const submittedOn=calendar(visible(get('history-submissiondate'))) || calendar(labelled('提交日期',dayPattern));
+        const statusUpdatedOn=calendar(labelled('更新时间',dayPattern)) ||
+            calendar(visible(get('manuscript-updatedate'))) || calendar(visible(get('lastupdatedate')));
+        return JSON.stringify({paper:{title,number,publication,status,submittedOn,statusUpdatedOn,
+            reviewsCompleted:count('Completed','评审完成'),reviewsAccepted:count('Accepted','接受评审邀请'),
+            reviewsInvited:count('Invited','发出评审邀请')}});
     }
     if (manager) {
         // Author list only. EM frequently renders it in a same-origin child frame.
@@ -60,6 +85,7 @@
                 const ti=col(/^(?:(?:article|manuscript|submission) )?title$|^标题$|^稿件标题$/i);
                 const st=col(/^current status|^当前状态|^稿件状态/i);
                 const dt=col(/^initial date submitted|^初次提交日期|^初投稿日期/i);
+                const updated=col(/^status date|^状态日期|^更新时间/i);
                 const journal=col(/^journal(?: name)?$|^期刊$/i);
                 if(Math.min(id,ti,st)<0)continue;
                 for(const row of rows.slice(rows.indexOf(head)+1)){
@@ -71,54 +97,10 @@
                     const publication=values[journal] || visible(doc.querySelector('#journalName,.journal-name,[data-journal-name]')) || code.toUpperCase();
                     const submittedOn=values[dt] || null;
                     if (papers.has(number) && papers.get(number).status!==status) return error('官网出现不同的稿件状态，请在一个列表内重试');
-                    papers.set(number,{number,title,status,publication,submittedOn});
+                    papers.set(number,{number,title,status,publication,submittedOn,statusUpdatedOn:values[updated] || null});
                 }
             }
         }
         return papers.size?JSON.stringify({papers:[...papers.values()]}):error('请以作者身份打开 Submissions Being Processed 等投稿列表，再点「读取投稿」');
     }
-    const lines = (document.body?.innerText || '').split('\n').map(line => line.trim()).filter(Boolean);
-    if (lines.some(line => /article you.re looking for has not been found|submission not found/i.test(line))) {
-        return JSON.stringify({ error: '未能载入追踪结果，请稍后重试或改用官网按稿号查询' });
-    }
-
-    const heading = name => lines.findIndex(line => line.toLowerCase() === name.toLowerCase());
-    const value = label => {
-        const prefix = label.toLowerCase() + ':';
-        const index = lines.findIndex(line => line.toLowerCase() === label.toLowerCase() || line.toLowerCase().startsWith(prefix));
-        if (index < 0) return null;
-        const inline = lines[index].toLowerCase().startsWith(prefix) ? lines[index].slice(prefix.length).trim() : '';
-        return inline || lines[index + 1] || null;
-    };
-    // Author Hub moves some headings off screen for assistive technology.
-    const node = sel => document.querySelector?.(sel);
-    const cardTitle=visible(node('.title')).replace(/^Article Title\s*/i,'').replace(/^\[\d+(?:st|nd|rd|th) revision\]\s*/i,'');
-    const cardState=visible(node('.statusstate > div:first-child')) || visible(node('.statusstate'));
-    const titleIndex = heading('Article Title');
-    const statusIndex = heading('Submission status and date');
-    const detailsIndex = heading('Manuscript Details');
-    if (heading('Track your submission') < 0 || (!(cardTitle && cardState) &&
-        (titleIndex < 0 || statusIndex <= titleIndex || detailsIndex <= statusIndex))) return '';
-
-    const activityIndex = heading('Detailed Reviewer Activity');
-    const titleEnd = activityIndex > titleIndex && activityIndex < statusIndex ? activityIndex : statusIndex;
-    const title = cardTitle || lines.slice(titleIndex + 1, titleEnd).join(' ');
-    const statusLines = lines.slice(statusIndex + 1, detailsIndex);
-    const lastActivityIndex = statusLines.findIndex(line => /^Last review activity\b|^The meaning of Last review activity/i.test(line));
-    const candidates = (lastActivityIndex < 0 ? statusLines : statusLines.slice(0, lastActivityIndex))
-        .filter(line => !/^(?:\[?\d+(?:st|nd|rd|th)?\s+revision\]?|(?:original|initial) submission)$/i.test(line));
-    const status = cardState || candidates[0];
-    const number = value('Manuscript number');
-    const publication = value('Journal');
-    if (!title || !status || !number || !publication) return '';
-
-    return JSON.stringify({ paper: {
-        title, status, number, publication,
-        firstAuthor: value('First author'), correspondingAuthor: value('Corresponding author'),
-        submittedOn: value('Date of submission'),
-        reviewsCompleted: value('Reviews completed'),
-        reviewsAccepted: value('Review invitations accepted'),
-        reviewsInvited: value('Review invitations sent'),
-        lastReviewActivity: value('Last review activity')
-    }});
 })()

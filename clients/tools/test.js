@@ -50,7 +50,7 @@ setImmediate(()=>{
   assert.match(JSON.parse(run()).error,/限流/);
   sandbox.location=new URL('https://track.authorhub.elsevier.com/');
   sandbox.document.body.innerText='Track your submission\nArticle Title\nTest paper\nSubmission status and date\nUnder review\nManuscript Details\nJournal: Demo\nManuscript number: T-001';
-  assert.equal(JSON.parse(run()).rows[0].number,'T-001');
+  assert.ok(JSON.parse(run()).error,'retired website must not be imported');
   sandbox.location=new URL('https://example.org/');
   assert.ok(JSON.parse(run()).error);
   console.log('Local persistence model, deduplication, author role, backups, isolated portal fixtures and origin checks passed');

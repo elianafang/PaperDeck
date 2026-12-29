@@ -26,10 +26,12 @@
       if(result==='rate-limited')return fail(result);
       return pack(JSON.parse(result).map(row=>({...row,source})));
     }
-    if(['https://track.authorhub.elsevier.com','https://webapps.elsevier.cn','https://www.editorialmanager.com'].includes(location.origin)){
+    if(['https://webapps.elsevier.cn','https://www.editorialmanager.com'].includes(location.origin)){
       const result=/*Elsevier*/;
       if(!result)return location.origin==='https://webapps.elsevier.cn'?fail('请先完成官网验证，看到稿件详情后再读取。'):'';
       const data=JSON.parse(result);
+      if(data.error?.includes("限流"))return fail("rate-limited");
+      if(data.verification)return JSON.stringify({error:data.error,verification:true});
       return data.error?fail(data.error):pack((data.papers || [data.paper]).map(p=>({...p,source:'Elsevier'})));
     }
     if(location.origin!=='https://openreview.net')return fail('请先在官方页面登录，再返回投稿列表。');

@@ -4,6 +4,7 @@
 
 - 拖动标题栏移动。拖动右下角调整展开尺寸，双击该角恢复自动尺寸。菜单中的「恢复自动大小」也可清除手动尺寸。
 - 点左上角箭头切换详情和总览。缩略时点总数回到详情，点平台查看对应稿件，点作者身份或状态筛选。更多平台由「+N」指示，有未显示的异常时显示「!」。
+- 展开后右键点击稿件，或进入「编辑投稿」点「删除」。临时删除的稿件下次从官网读到时会重新加入。永久删除需再次确认，本机后续刷新和导入备份都会跳过这条记录。两种操作都不会修改官网稿件。
 - 点「−」隐藏到托盘。单击托盘图标显示或隐藏。需要退出进程时，从托盘菜单选择「退出 PaperDeck」。
 - 缩略不透明度可选 60%、75%、90% 和 100%。鼠标移入或编辑设置时使用全不透明。
 - 本机的 desktop-widget.json 只存窗口模式、位置、手动大小、缩略状态及不透明度。关闭或隐藏窗口不会清除账号。
@@ -17,6 +18,7 @@ bash tools/windows.sh "$STAGE" "$STAGE/widget-preview.zip"
 bash tests/widget-layout.sh "$STAGE"
 bash tests/win-flow.sh "$STAGE"
 node tests/widget.cjs "$STAGE/win/assets/ui"
+node tests/windows-removal.cjs "$STAGE/win/assets/ui"
 node tests/panel.cjs "$STAGE/win/assets/ui"
 node tests/profiles.cjs "$STAGE/win/assets/ui"
 ```

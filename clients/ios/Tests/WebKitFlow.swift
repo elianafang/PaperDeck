@@ -75,20 +75,6 @@ final class TestWeb:WKWebView {
         return loadHTMLString(html,baseURL:URL(string:url))
     }
 }
-@MainActor
-final class TrackerWeb: WKWebView {
-    var bodyText="Track your submission\nArticle Title\nDemo Paper\nSubmission status and date\nUnder Review\nManuscript Details\nManuscript number: DEMO-42\nJournal: Demo Journal"
-    var loads=0
-    var simulateTermination=false
-    override func load(_ request:URLRequest)->WKNavigation? {
-        if simulateTermination {
-            navigationDelegate?.webViewWebContentProcessDidTerminate?(self)
-            return nil
-        }
-        loads+=1
-        return loadHTMLString(#"<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><pre>"#+bodyText+"</pre>",baseURL:request.url)
-    }
-}
 #if os(macOS)
 @main
 #endif
@@ -287,50 +273,14 @@ struct Flow {
                 print("PASS",source.rawValue,mode)
             }
         }
-        let id=UUID()
-        let address="https://track.authorhub.elsevier.com/?uuid="+id.uuidString
-        precondition(TrackerRun.identifier(address)==id)
-        for wrong in [address+"&uuid="+id.uuidString,address.replacingOccurrences(of:"https:",with:"http:"),
-                      address.replacingOccurrences(of:".com/",with:".com.invalid/"),
-                      address.replacingOccurrences(of:"https://",with:"https://name@")]{
-            precondition(TrackerRun.identifier(wrong)==nil)
-        }
-        let (current,existing)=try AccountVault.unlock("test-only",at:tmp)
-        var next=existing;next.trackers=[id]
-        _=try current.saving(next)
-        let protected=try Data(contentsOf:tmp)
-        precondition(protected.range(of:Data(id.uuidString.utf8))==nil)
-        let (_,check)=try AccountVault.unlock("test-only",at:tmp)
-        precondition(check.trackers==[id] && check.ieee==test && check.review==test)
-        print("PASS Elsevier encrypted storage, previous vault and URL restrictions")
-        let tracker=TrackerWeb(frame:bounds,configuration:config)
-        show(tracker)
-        tracker.simulateTermination=true
-        let interrupted=Date()
-        do {
-            _=try await TrackerRun(id:id,defaults:defaults).read(in:tracker,assets:assets)
-            fatalError("Expected interrupted tracker")
-        } catch {
-            precondition(error.localizedDescription.contains("已关闭") && Date().timeIntervalSince(interrupted)<4)
-        }
-        tracker.simulateTermination=false
-        print("PASS interrupted Elsevier tracking promptly returns and permits retry")
-        let row=try await TrackerRun(id:id,defaults:defaults).read(in:tracker,assets:assets)
-        precondition(row["number"] as? String=="DEMO-42" && row["source"] as? String=="Elsevier")
-        let report=try JSONSerialization.data(withJSONObject:row)
-        precondition(!String(decoding:report,as:UTF8.self).lowercased().contains(id.uuidString.lowercased()))
-        print("PASS Elsevier synthetic list and private URL exclusion")
-        for (index,message) in ["Submission not found","429 Too many requests","Track your submission"].enumerated() {
-            tracker.bodyText=message
-            do {
-                _=try await TrackerRun(id:id,defaults:defaults).read(in:tracker,assets:assets)
-                fatalError("Unexpected successful read")
-            } catch {
-                precondition(error.localizedDescription.contains(index==0 ? "未找到":"限流"))
-            }
-        }
-        precondition(tracker.loads==3)
-        print("PASS Elsevier expired link, limit and cooldown without second request")
+        let (_, existing)=try AccountVault.unlock("test-only",at:tmp)
+        var legacy=try JSONSerialization.jsonObject(with:JSONEncoder().encode(existing)) as! [String:Any]
+        legacy["trackers"]=[UUID().uuidString]
+        let migrated=try JSONDecoder().decode(AccountVault.Accounts.self,from:JSONSerialization.data(withJSONObject:legacy))
+        let clean=try JSONSerialization.jsonObject(with:JSONEncoder().encode(migrated)) as! [String:Any]
+        precondition(migrated==existing && clean["trackers"]==nil)
+        precondition(ElsevierLinks.destination("https://track.authorhub.elsevier.com/?uuid="+UUID().uuidString)==nil)
+        print("PASS retired Elsevier URL rejected, account vault migration preserves other accounts")
     }
 }
 

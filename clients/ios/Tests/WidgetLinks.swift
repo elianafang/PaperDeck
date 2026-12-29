@@ -69,7 +69,7 @@ struct WidgetLinks {
                 failures.push('Elsevier lost draft');
             if($('settings')&&input){
                 input.value='https://example.org/';
-                const submit=$('tracker-once')?.querySelector('button');
+                const submit=[...$('tracker-once').querySelectorAll('button')].find(b=>b.textContent==='打开链接');
                 submit?.click();
                 if(!modal.open||!submit||!$('tracker-once').querySelector('[role=alert]')?.textContent)failures.push('invalid link handling');
                 window.busySync(true);

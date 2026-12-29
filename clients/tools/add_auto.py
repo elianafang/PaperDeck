@@ -15,13 +15,9 @@ def phone_assets(root,ui,target):
 
 def add(root,ui,out,system):
     auto=root/'auto'
-    version=os.environ.get('PD_VERSION','1.2.26')
+    version=os.environ.get('PD_VERSION','1.2.27')
     page=ui/'index.html'
     page.write_text(page.read_text().replace('</head>','<link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script></head>'))
-    app=ui/'deck.js'
-    js=app.read_text().replace("window.receivePapers=(payload,profile)=>", """window.applySyncedRows=(rows,profile)=>save(Deck.merge(records,rows,true,new Map(),profile));
-window.receivePapers=(payload,profile)=>""").replace("notice('已读取 '","window.manualSaved?.(profile||data.rows[0]?.source,data.rows.length);notice('已读取 '")
-    app.write_text(js)
     log=json.loads((root.parent/'source/release-notes.json').read_text())
     assert log['version']==version
     for filename in ('automation.js','automation.css'):
@@ -34,7 +30,9 @@ window.receivePapers=(payload,profile)=>""").replace("notice('已读取 '","wind
     else:
         script=ui/'automation.js'
         css=ui/'automation.css'
-        script.write_text((root/'shared/phone.js').read_text().split('// Keep the original controls')[0]+'\n'+script.read_text())
+        removal=(root/'windows/removal.js').read_text()
+        sizing=(root/'shared/phone.js').read_text().split('// Keep the original controls')[0]
+        script.write_text('\n'.join([removal,sizing,script.read_text()]))
         styles=(root/'shared/phone.css').read_text().splitlines()
         css.write_text(css.read_text()+'\n'+'\n'.join(x for x in styles if x.startswith('.text-size-')))
         for style in [ui/'deck.css',css]:

@@ -398,10 +398,9 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @MainActor @objc private func resumed(_ note:Notification) { checkGallery(); refreshIfDue() }
     @MainActor private func refreshIfDue() {
         guard SubmissionClock.enabled(), !updates.installing, !Preferences.editingSecrets,
-              NSApp.modalWindow == nil, MacAutoLogin.unlocked,
-              let elsevierStore else {return}
+              NSApp.modalWindow == nil, MacAutoLogin.unlocked else {return}
         AccountDeck.current?.refresh(.hourly)
-        if elsevierStore.clock.due(), elsevierStore.hasAutomatic { elsevierStore.refresh() }
+        elsevierStore?.refresh(automatic:true)
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Editing.install()
@@ -543,10 +542,38 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if CommandLine.arguments.contains("--refresh-ieee") {
             afterUnlock { journals.refresh() }
+        } else if CommandLine.arguments.contains("--refresh-cmt") {
+            let retry = CommandLine.arguments.contains("--retry-paused-cmt")
+            afterUnlock {
+                let store = deck.cmt
+                store.refresh(quiet:true, retryPaused:retry)
+                // Report this one run only. Never print page text, URLs, account or paper identifiers.
+                Task { @MainActor in
+                    do {
+                        while store.refreshing { try await Task.sleep(for:.milliseconds(200)) }
+                    } catch { return }
+                    let outcome:String
+                    switch store.status {
+                    case .succeeded: outcome = "success"
+                    case .partial: outcome = "partial"
+                    case .failed(let reason):
+                        if store.login.limited { outcome = "limited" }
+                        else if store.login.needsLoginRepair { outcome = "credentials-unavailable" }
+                        else if reason.contains("拒绝登录") { outcome = "refused" }
+                        else if reason.contains("安全验证") { outcome = "verification" }
+                        else if reason.contains("登录表单") { outcome = "form" }
+                        else if reason.contains("作者列表") { outcome = "list" }
+                        else { outcome = "unavailable" }
+                    default: outcome = "cancelled"
+                    }
+                    let summary = "CMT result=\(outcome) attempted=\(store.login.attempted) visible=\(store.login.visible)\n"
+                    FileHandle.standardError.write(Data(summary.utf8))
+                }
+            }
         } else if CommandLine.arguments.contains("--refresh-conferences") {
             conferences.refresh()
         } else if CommandLine.arguments.contains("--refresh-springer") {
-            springer.connect()
+            afterUnlock { springer.refresh(quiet:true) }
         } else if CommandLine.arguments.contains("--refresh-now") {
             refreshSubmissions()
         }

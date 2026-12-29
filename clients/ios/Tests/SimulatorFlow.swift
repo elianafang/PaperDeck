@@ -36,7 +36,7 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         d.set(30,forKey:"period")
         d.set(now,forKey:"lastRun")
         clock.migrate(Digest(updated:["OpenReview":now.timeIntervalSince1970*1000,"IEEE":now.addingTimeInterval(-3600).timeIntervalSince1970*1000]))
-        precondition(clock.due(at:now)==["IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley"])
+        precondition(clock.due(at:now)==["IEEE","Springer Nature","Taylor & Francis","Wiley"])
         d.set(false,forKey:"auto.Taylor & Francis")
         d.set(false,forKey:"auto.Wiley")
         d.set(false,forKey:"auto.Springer Nature")
@@ -45,7 +45,8 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         precondition(clock.due(at:now).contains(alt))
         d.set(true,forKey:"denied."+alt)
         precondition(!clock.due(at:now).contains(alt) && clock.due(at:now).contains("IEEE"))
-        d.set(false,forKey:"auto.Elsevier")
+        d.set(true,forKey:"auto.Elsevier")
+        precondition(!clock.due(at:now).contains("Elsevier"))
         clock.start("IEEE",at:now)
         let restart=RefreshSchedule(defaults:d)
         precondition(restart.due(at:now.addingTimeInterval(59)).isEmpty)
@@ -205,11 +206,11 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         try await waitForJS("!window.retrySentinel && records[0].id==='a' && typeof window.busySync==='function' && document.querySelector('.sync-status').innerText.includes('未刷新')")
         precondition(retry.isHidden)
         print("PASS repeated termination guard, manual retry and damaged status cache recovery")
-        let site=OfflineTracker(frame:stack.bounds)
-        deck.openTracker(UUID(),in:site)
+        let site=OfflineQuery(frame:stack.bounds)
+        deck.openQueryFixture(in:site)
         let toolbar=stack.arrangedSubviews.compactMap{$0 as? UIToolbar}.first!
         let label=stack.arrangedSubviews.compactMap{$0 as? UILabel}.first!
-        let retryPage=toolbar.items!.first{$0.title=="重新加载"}!
+        let retryPage=toolbar.items!.first{$0.title=="按稿号查询"}!
         precondition(home.isHidden && label.text?.contains("网络")==true && site.loads==1)
         precondition(toolbar.items!.last?.isEnabled==false)
         UIApplication.shared.sendAction(retryPage.action!,to:retryPage.target,from:retryPage,for:nil)
@@ -219,7 +220,7 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         UIApplication.shared.sendAction(close.action!,to:close.target,from:close,for:nil)
         try await waitForJS("records.length===1 && filter===1")
         precondition(!home.isHidden && site.superview==nil)
-        print("PASS offline tracking, explicit retry, terminated page, close and queued filter")
+        print("PASS offline manuscript query, explicit retry, terminated page, close and queued filter")
         _ = try await home.evaluateJavaScript("$('sync-all').click()")
         try await waitFor{deck.presentedViewController is UIHostingController<AccountSheet>}
         try await Task.sleep(nanoseconds:600_000_000)
@@ -392,11 +393,11 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         deck.activate()
     }
 }
-@MainActor private final class OfflineTracker:WKWebView {
+@MainActor private final class OfflineQuery:WKWebView {
     var loads=0
     override func load(_ request:URLRequest)->WKNavigation? {
         loads+=1
-        precondition(request.url?.host=="track.authorhub.elsevier.com")
+        precondition(request.url==ElsevierLinks.query)
         if loads==1 {
             navigationDelegate?.webView?(self,didFailProvisionalNavigation:nil,withError:URLError(.notConnectedToInternet))
         }else{

@@ -62,9 +62,9 @@ struct WidgetPapers {
             let row = Row(title: paper.title, venue: paper.publication.isEmpty ? "Elsevier" : paper.publication,
                           number: paper.number, status: paper.status, accepted: paper.category == .accepted,
                           conference: false, rating: nil, assessment: nil,
-                          source: "Elsevier", submitted: paper.submissionDate.map(date.string(from:)),
+                          source: "Elsevier", submitted: ElsevierPaper.calendarDay(paper.submittedOn),
                           roles: index.resolved(paper.attemptID,paper.authorRoles).map(\.rawValue),
-                          sourceCount: index.elsevierTotals.total)
+                          sourceCount: index.elsevierTotals.total, elsevier:paper.progress)
             papers.append((Item(id: paper.attemptID, row: row), paper.submissionDate?.timeIntervalSince1970 ?? 0))
         }
         items = papers.sorted { $0.date > $1.date }.map(\.item)

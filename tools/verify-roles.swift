@@ -6,10 +6,10 @@ func verifyRoles() {
     do {
         let code=UUID().uuidString
         let url="https://track.authorhub.elsevier.com/?uuid="+code
-        let canonical=ElsevierLinks.hubURL(UUID(uuidString:code)!)
+        let canonical=ElsevierLinks.query
         let safe="https://nam01.safelinks.protection.outlook.com/?url="+url.addingPercentEncoding(withAllowedCharacters:.alphanumerics)!+"&data=discard"
         for value in [code,url,safe,"追踪链接 <"+url+">",url+"&ref=discard"] {
-            precondition(ElsevierLinks.destination(value)==canonical)
+            precondition(ElsevierLinks.destination(value)==nil)
         }
         let cn="https://webapps.elsevier.cn/st-wechat/manuscript-status?id=example_8"
         let em="https://www.editorialmanager.com/demo/"
@@ -29,16 +29,16 @@ func verifyRoles() {
         let email=ElsevierEntry(trackingURL:canonical,paper:first)
         let next=ElsevierStore.combining([email],rows:[paper("P-01","DEMO","Accepted"),paper("P-02","DEMO"),paper("P-03","DEMO")],from: URL(string:em)!)
         precondition(next.count==3 && Set(next.map(\.id)).count==3)
-        precondition(next.first?.automatic==true && next.first?.paper?.category == .accepted && first.submissionDate != nil)
+        precondition(next.first?.trackingURL.absoluteString==em && next.first?.paper?.category == .accepted && first.submissionDate != nil)
         let cnOnly=ElsevierStore.combining(next,rows:[paper("P-03","DEMO","With Editor")],from: URL(string:cn)!)
         precondition(cnOnly.count==3 && cnOnly.last?.paper?.status=="With Editor")
         let upgrade=ElsevierStore.combining([ElsevierEntry(trackingURL:URL(string:em)!,paper:paper("P-01","DEMO"))],
             rows:[first],from:canonical)
-        precondition(upgrade.count==1 && upgrade.first?.automatic==true && upgrade.first?.paper?.seriesID==first.seriesID)
+        precondition(upgrade.count==1 && upgrade.first?.trackingURL==canonical && upgrade.first?.paper?.seriesID==first.seriesID)
         let revision=ElsevierStore.combining(cnOnly,rows:[paper("P-03R1","DEMO")],from:URL(string:cn)!)
         let older=ElsevierStore.combining(revision,rows:[paper("P-03","DEMO")],from:URL(string:em)!)
         precondition(older.count==3 && older.last?.paper?.revision==1)
-        print("PASS Elsevier trusted routes, local unwrapping, duplicates, manual import, revisions and legacy trackers")
+        print("PASS Elsevier trusted routes, local unwrapping, duplicates, manual import, revisions and disabled legacy links")
     }
     do {
         let broker=URL(string:"https://usermanagement.chronoshub.tech/")!

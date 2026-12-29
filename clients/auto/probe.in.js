@@ -40,6 +40,5 @@
      if(link&&!window.__pdOpenedLogin){window.__pdOpenedLogin=true;link.click();}
    }
  }
- if(provider==='Elsevier'&&host==='track.authorhub.elsevier.com')return 'read';
  return 'wait';
 })()

@@ -14,7 +14,7 @@ enum PortableExport {
         var manualGroups=[String:[Int]]()
         func append(_ id:String,_ source:String,_ venue:String,_ number:String,_ title:String,
                     _ state:PaperStatus,_ byline:AuthorByline?,_ roles:[AuthorRole]?,_ date:Double?,
-                    key:String?=nil, detail:String="",rating:String="",assessment:String=""){
+                    key:String?=nil, detail:String="",rating:String="",assessment:String="",progress:WidgetSnapshot.ElsevierProgress?=nil){
             var row:[String:Any]=["id":[source,key ?? venue,number.isEmpty ? title:number].joined(separator:"|"),
                 "source":source,"venue":venue,"number":number.hasPrefix("pending:") ? "待分配稿号":number,
                 "title":title,"status":state == .deskRejected ? "rejected":state.rawValue,
@@ -22,6 +22,12 @@ enum PortableExport {
                 "partial":byline?.complete != true,"rating":rating,"assessment":assessment,
                 "score":assessment.isEmpty ? rating:"OA "+assessment,
                 "date":date.map {fmt.string(from:Date(timeIntervalSince1970:$0))} ?? ""]
+            if let progress {
+                row["statusUpdatedOn"]=progress.updated
+                row["reviewsCompleted"]=progress.completed
+                row["reviewsAccepted"]=progress.accepted
+                row["reviewsInvited"]=progress.invited
+            }
             if let marked=edits[id]{row["correspondenceOverride"]=marked}
             if byline?.names?.isEmpty != false {row["role"]=roles?.first?.label ?? ""}
             if roles?.contains(.corresponding)==true && edits[id]==nil && byline?.corresponding?.isEmpty != false {
@@ -54,7 +60,7 @@ enum PortableExport {
         }
         for p in trackers {
             let byline=AuthorByline(names:p.firstAuthor.map{[$0]},corresponding:p.correspondingAuthor.map{[$0]},complete:false)
-            append(p.attemptID,"Elsevier",p.publication,p.number,p.title,p.category,byline,p.authorRoles,p.submissionDate?.timeIntervalSince1970,detail:p.status)
+            append(p.attemptID,"Elsevier",p.publication,p.number,p.title,p.category,byline,p.authorRoles,p.submissionDate?.timeIntervalSince1970,detail:p.status,progress:p.progress)
         }
         // Use portable IDs only. Each decision is scoped to the exact set of active attempts.
         for indices in manualGroups.values {

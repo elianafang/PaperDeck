@@ -21,6 +21,10 @@ struct WidgetSnapshot: Codable, Equatable {
     let needsAttention: Bool
     var total: Int { conferences + journals }
 
+    struct ElsevierProgress: Codable, Equatable {
+        let updated, completed, accepted, invited: String?
+    }
+
     struct Row: Codable, Equatable {
         var title, venue, number, status: String
         let accepted, conference: Bool
@@ -34,6 +38,7 @@ struct WidgetSnapshot: Codable, Equatable {
         var venueCount: Int?
         var sourceCount: Int?
         var retained: Bool?
+        var elsevier: ElsevierProgress?
 
         var platform: String { source ?? (conference ? "OpenReview" : "期刊") }
         var hasScores: Bool { rating != nil || assessment != nil }

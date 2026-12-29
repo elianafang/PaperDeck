@@ -47,7 +47,7 @@ struct RefreshSchedule {
         let interval=TimeInterval(minutes)*60
         guard interval>0 else {return []}
         return Set((Digest.sources+(defaults.stringArray(forKey:"additionalProfiles") ?? [])).filter { name in
-            guard defaults.object(forKey:"auto."+name) as? Bool != false,
+            guard name != "Elsevier", defaults.object(forKey:"auto."+name) as? Bool != false,
                   !defaults.bool(forKey:"denied."+name),
                   (defaults.object(forKey:"retry."+String(name.prefix{$0 != "~"})) as? Date ?? .distantPast)<=now else {return false}
             if let started=defaults.object(forKey:"refresh.started."+name) as? Date {
@@ -329,14 +329,9 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let connected=targets.filter { _,secret,key,_ in
             secret != nil || defaults.bool(forKey:"connected."+key)
         }
-        let links=saved.trackers ?? []
-        if only==nil {
-            availableSources=Set(connected.map{$0.2})
-            if !links.isEmpty {availableSources?.insert("Elsevier")}
-        }
+        if only==nil {availableSources=Set(connected.map{$0.2})}
         let selected=only != nil ? targets.filter{$0.0==only && $0.2==(profile ?? only?.rawValue)}:connected.filter{manual || scheduled.contains($0.2)}
-        let trackers=only==nil && (manual || scheduled.contains("Elsevier")) ? links:[]
-        guard !selected.isEmpty || !trackers.isEmpty else {
+        guard !selected.isEmpty else {
             if manual && !store.locked {accounts()}
             else if manual {home.evaluateJavaScript("notice('请在账号设置中启用本机自动登录')")}
             return
@@ -431,45 +426,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                         arguments:["name":name,"msg":msg],in:nil,contentWorld:.page)
                 }
             }
-            if !trackers.isEmpty && !Task.isCancelled {
-                schedule.start("Elsevier")
-                await updateTrackers(trackers)
-                if !Task.isCancelled {schedule.finish("Elsevier")}
-            }
         }
-    }
-
-    private func updateTrackers(_ ids:[UUID]) async {
-        var rows=[[String:Any]]()
-        var failure=""
-        for id in ids {
-            if Task.isCancelled {return}
-            if TrackerRun.limited(){failure="官网限流，稍后重试";break}
-            let config=WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
-            let web=WKWebView(frame:view.bounds,configuration:config)
-            backdrop.placeBehind(web)
-            background=web
-            defer {web.removeFromSuperview();background=nil}
-            do {
-                let run=TrackerRun(id:id)
-                rows.append(try await run.read(in:web,assets:resources))
-            }catch {
-                if Task.isCancelled {return}
-                failure=(error as? SubmissionReadError)?.message ?? "无法读取追踪页"
-            }
-        }
-        if Task.isCancelled {return}
-        var count=0
-        if !rows.isEmpty,let bytes=try? JSONSerialization.data(withJSONObject:["rows":rows]),
-           let payload=String(data:bytes,encoding:.utf8),
-           await deliver("Elsevier",payload,Date().timeIntervalSince1970*1000,"已刷新") {
-            count=rows.count
-        } else if !rows.isEmpty {failure="本机保存失败"}
-        guard count<ids.count else {return}
-        let message="已更新 "+String(count)+"/"+String(ids.count)+" · "+failure
-        _ = try? await home.callAsyncJavaScript("window.updateSource('Elsevier',message,false,0)",
-            arguments:["message":message],in:nil,contentWorld:.page)
     }
 
     private let home = WKWebView()
@@ -621,13 +578,11 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
             let key=command.lastPathComponent
             if command.path=="/elsevier-cn/"+key,let url=ElsevierLinks.chinaURL(key) {openOfficial(url,in:WKWebView());return}
             if command.path=="/elsevier-em/"+key,let url=ElsevierLinks.journalURL(key) {openOfficial(url,in:WKWebView());return}
-            guard command.path=="/elsevier/"+key,let id=UUID(uuidString:key) else {return}
-            openTracker(id,in:WKWebView())
         }
     }
-    func openTracker(_ id:UUID,in site:WKWebView) {
-        openOfficial(ElsevierLinks.hubURL(id),in:site)
-    }
+    #if PAPERDECK_TEST_FIXTURE
+    func openQueryFixture(in site: WKWebView) { openOfficial(ElsevierLinks.query,in:site) }
+    #endif
     private func openOfficial(_ url:URL,in site:WKWebView) {
         guard portal==nil,running==nil,!preparing else {return}
         entry=url
@@ -727,11 +682,11 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private func awaitList(_ token: UUID, _ script: String, _ left: Int) {
         guard token == waiting, let site = portal, site.url?.host == entry?.host,
               job == nil else {return}
-        guard left>0 else {portalFailed(site,"等待追踪页超时");return}
+        guard left>0 else {portalFailed(site,"等待投稿页面超时");return}
         site.evaluateJavaScript(script) { [weak self] value, error in
             guard let self, self.waiting == token, self.portal === site,
                   site.url?.host == self.entry?.host else {return}
-            guard error==nil else {self.portalFailed(site,"无法读取追踪页");return}
+            guard error==nil else {self.portalFailed(site,"无法读取投稿页面");return}
             switch value as? String {
             case "ready":
                 self.refresh()
@@ -792,7 +747,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                   let rows = result["rows"] as? [[String:Any]],
                   let host = site.url?.host, host == self.entry?.host,
                   let provider = ["openreview.net":"OpenReview", "ieee.submission.researchexchange.com":"IEEE",
-                                  ElsevierLinks.hub:"Elsevier",ElsevierLinks.china:"Elsevier",ElsevierLinks.manager:"Elsevier"][host],
+                                  ElsevierLinks.china:"Elsevier",ElsevierLinks.manager:"Elsevier"][host],
                   rows.allSatisfy({ ($0["source"] as? String) == provider }) else {
                 self.fail("无法识别投稿列表，已保留本机记录。")
                 return

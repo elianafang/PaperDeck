@@ -32,8 +32,8 @@
     if (!text.trim()) return 'wait';
   } else if (['authors.wiley.com','rp.tandfonline.com'].includes(host)) {
     if (!/^\/dashboard\/?$/.test(location.pathname) || !text.trim()) return 'wait';
-  } else if (host === 'track.authorhub.elsevier.com') {
-    if (!/Track your submission|submission not found|has not been found/i.test(text)) return 'wait';
+  } else if (host === 'webapps.elsevier.cn' && location.pathname === '/st-wechat/manuscript-status') {
+    if (!document.querySelector('[data-cy="details-manuscript-status"]')) return 'wait';
   } else return 'stop';
   return 'ready';
 })()

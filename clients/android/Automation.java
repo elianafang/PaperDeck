@@ -16,14 +16,13 @@ import javax.crypto.spec.*;
 import org.json.*;
 
 final class Automation {
-    static final String[] SITES={"OpenReview","IEEE","Elsevier","Springer Nature","Taylor & Francis","Wiley","CMT"};
+    static final String[] SITES={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"};
     static final String OR="https://openreview.net/";
     static final String IEEE="https://publishingportal.ieee.org/app/dashboard";
     static final String CMT="https://cmt3.research.microsoft.com/";
     static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
     static final String WILEY="https://authors.wiley.com/dashboard";
     static final String SPRINGER="https://link.springernature.com/home/";
-    static final String TRACK="https://track.authorhub.elsevier.com/?uuid=";
     static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}");}
     static String provider(String key){return key.split("~",2)[0];}
     static boolean publisher(String key){
@@ -197,8 +196,7 @@ final class Automation {
             if("save".equals(cmd)){
                 String owner=consume(name,request.getString("ticket"));
                 String user=request.getString("username"),pass=request.getString("password");
-                if(user.trim().isEmpty()||(!"Elsevier".equals(name)&&pass.isEmpty()))throw new IOException();
-                if("Elsevier".equals(name))UUID.fromString(user);
+                if(user.trim().isEmpty()||pass.isEmpty())throw new IOException();
                 for(String other:prefs.getAll().keySet()){
                     if((extra(other)||Arrays.asList(SITES).contains(other))&&!other.equals(name)&&provider(other).equals(provider(name))){
                         JSONObject saved=new JSONObject(encrypt(other,prefs.getString(other,""),false));
@@ -259,7 +257,6 @@ final class Automation {
         if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
         if("CMT".equals(name))return "cmt3.research.microsoft.com".equals(h);
         if("OpenReview".equals(name))return "openreview.net".equals(h);
-        if("Elsevier".equals(name))return "track.authorhub.elsevier.com".equals(h);
         return h.equals("ieee.org")||h.endsWith(".ieee.org")||Arrays.asList("usermanagement.chronoshub.tech","ieee.submission.researchexchange.com","auth.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io").contains(h);
     }
     static final class CmtBatch {
@@ -307,7 +304,6 @@ final class Automation {
             if("Springer Nature".equals(name))start=SPRINGER;
             if("Taylor & Francis".equals(name))start=TAYLOR;
             if("Wiley".equals(name))start=WILEY;
-            if("Elsevier".equals(name))start=TRACK+UUID.fromString(new JSONObject(encrypt(profile,prefs.getString(profile,""),false)).getString("username"));
             browser=activity.browser(profile);
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             browser.setFocusable(false);

@@ -14,6 +14,9 @@
  };
  const scalable=platform==='windows'?phoneTextSize():null;
  const sites=names.filter(n=>n!=='Elsevier');
+ // Keep imported rows but discard all scheduling state for the retired tracker.
+ for(const map of [state.pause,state.until,state.last,state.failed,state.messages,state.sessions,state.profiles,state.accounts])
+   delete map.Elsevier;
  const provider=key=>key.split('~')[0];
  const extra=key=>/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}$/.test(key);
  const keys=site=>[site,...Object.keys(state.accounts).filter(k=>extra(k)&&state.accounts[k]&&provider(k)===site)];
@@ -75,11 +78,14 @@
      if(!withPapers.has(provider(name)) && !warning && active!==name && !(dashboard(name)&&state.sessions[name]))continue;
      if(window.desktopUI?.health)pulses.push({source:provider(name),busy:active===name,warning,updated:state.last[name]||0});
      const msg=active===name?'正在刷新…':until>Date.now()?'访问受限，'+new Date(until).toLocaleString()+' 后可刷新':
-       state.pause[name]||state.messages[name]||(state.accounts[name]?'已连接':'本机记录');
+       state.pause[name]||state.messages[name]||(name==='Elsevier'?'按稿号复查':state.accounts[name]?'已连接':'本机记录');
      const cell=button('',()=>{
        show(title(name)+' · 刷新状态');
-       const i=names.indexOf(provider(name));
-       $('view').append(E('p',msg),button(i===2?'单次读取':'打开官网 ↗',()=>openKey(name),'wide'),
+       if(name==='Elsevier'){
+         $('view').append(E('p',msg),button('查询 Elsevier 稿件',()=>openKey(name),'wide'));
+         return;
+       }
+       $('view').append(E('p',msg),button('打开官网 ↗',()=>openKey(name),'wide'),
          button('账号与自动登录',()=>editLogin(name),'wide'));
      },'sync-cell');
      cell.title=title(name)+' · '+msg;
@@ -162,9 +168,7 @@
        area.append(button('＋ 添加 '+n+' 账号',()=>addProfile(n),'subtle add-login'));
        continue;
      }
-     const row=button(n+'　'+(state.accounts[n]?'已保存 · 管理':'设置'),()=>editLogin(n),'wide');
-     pair.append(row,button(n==='Elsevier'?'单次读取':'官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
-     area.append(pair);
+     area.append(button('Elsevier　按稿号查询',()=>openKey(n),'wide'));
    }
    area.append(E('p','Microsoft CMT（试用）支持多账号。在 My Conferences 中读取，或进入单场会议的 Author Console 后读取。'));
    area.append(E('p','Taylor & Francis 请用 Submission Portal 账号，Wiley 请用 CONNECT 账号。也可打开官网选择 ORCID，完成授权后回到列表点「读取投稿」。'));
@@ -201,6 +205,7 @@
    if(document.hidden&&editorID){lockEditor();modal.close();}
  });
  function editLogin(name,change=false){
+   if(name==='Elsevier'){openKey(name);return;}
    if(!ready){notice('正在读取本机设置，请稍后重试');return;}
    lockEditor();
    const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -238,24 +243,23 @@
    editorTimer=setTimeout(()=>{
      if(ticket===editorID){lockEditor();modal.close();notice('账号已重新锁定');}
    },300000);
-   editor(title(name)+(name==='Elsevier'?' 追踪链接':' 自动登录'));
+   editor(title(name)+' 自动登录');
    const view=$('view'), form=E('form'), account=E('input'), password=E('input');
-   const tracker=name==='Elsevier';
-   view.append(E('p',tracker?'保存邮件追踪链接或追踪码可自动刷新。没有邮件链接可选择下方「按稿号查询」单次读取。':'只在此设备保存。会话过期后最多自动提交一次，验证失败时请手动处理。'));
-   const label=E('label',tracker?'追踪链接':'账号或邮箱');
-   account.type='text';account.autocomplete='off';account.required=true;account.maxLength=tracker?32768:512;account.spellcheck=false;
-   account.placeholder=state.accounts[name]?'已保存，重新填写可替换':tracker?'https://track.authorhub.elsevier.com/?uuid=…':'请输入账号';
+   view.append(E('p','只在此设备保存。会话过期后最多自动提交一次，验证失败时请手动处理。'));
+   const label=E('label','账号或邮箱');
+   account.type='text';account.autocomplete='off';account.required=true;account.maxLength=512;account.spellcheck=false;
+   account.placeholder=state.accounts[name]?'已保存，重新填写可替换':'请输入账号';
    if(legacy)view.append(E('p','旧版保存的登录信息仍可用于刷新。重新填写并保存后，才可在这里查看。'));
-   if(username)account.value=tracker?'https://track.authorhub.elsevier.com/?uuid='+username:username;
+   if(username)account.value=username;
    label.append(account);form.append(label);
-   if(!tracker){
+   {
      const pass=E('label','密码'),line=E('div','','credential-line');
      password.type='password';password.required=true;password.maxLength=1024;password.autocomplete='off';
      password.value=storedPassword||'';
      const eye=button('显示',()=>{const hidden=password.type==='password';password.type=hidden?'text':'password';eye.textContent=hidden?'隐藏':'显示';});
      line.append(password,eye);pass.append(line);form.append(pass);
    }
-   const submit=E('button',tracker?'保存并刷新':'保存并登录','primary wide');submit.type='submit';
+   const submit=E('button','保存并登录','primary wide');submit.type='submit';
    const alias=E('input'),automatic=E('input');
    if(sites.includes(provider(name))){
      const note=E('label','账号备注（可选）'),auto=E('label','参与自动刷新','switch');
@@ -268,17 +272,10 @@
      }
    }
    form.append(submit);view.append(form);
-   if(tracker)view.append(button('按稿号查询 · 单次读取',()=>{account.value='';modal.close();location.href=bridge+'elsevier-cn'},'wide'));
    form.onsubmit=e=>{
      e.preventDefault();
      let username=account.value.trim();
      if(active){$('error').textContent='请在刷新完成后保存。';return;}
-     if(tracker){
-       const path=Deck.elsevierLink(username);
-       if(!path?.startsWith('elsevier/')){
-         $('error').textContent='定时刷新需要邮件追踪码。其他链接请使用「单次读取」，也可以直接按稿号查询。';return;
-       }username=path.slice(9);
-     }
      if(!username)return;
      if(sites.includes(provider(name)))drafts.set(name,{alias:alias.value.trim(),enabled:automatic.checked});
      submit.disabled=true;post({cmd:'save',name,ticket,username,password:password.value});
@@ -290,17 +287,18 @@
        post({cmd:'forget',name,ticket});modal.close();
      }
    },'danger wide'));
-   if(!tracker)view.append(button('改用官网手动登录',()=>{openKey(name);},'wide'));
+   view.append(button('改用官网手动登录',()=>{openKey(name);},'wide'));
  }
  [...$('sources').children].forEach((node,i)=>{
    node.querySelector('button').textContent=i===2?'单次读取':'官网';
    node.querySelector('button').onclick=()=>openPortal(i);
-   node.append(button('设置',()=>editLogin(names[i])));
+   if(names[i]!=='Elsevier')node.append(button('设置',()=>editLogin(names[i])));
  });
  function queue(list,manual=false){
    if(!ready)return;
    let any=false;
    for(const name of (list===names?list.flatMap(keys):list)){
+     if(name==='Elsevier')continue;
      if(!manual&&state.profiles[name]?.enabled===false)continue;
      if(!state.accounts[name] && !state.sessions[name] && !(name==='Springer Nature' && state.springerSession))continue;
      any=true;
@@ -351,7 +349,7 @@
  window.portableEvent=event=>{
    const {kind,name}=event;
    if(kind==='init'){
-     hasPin=!!event.hasPin;state.accounts=event.accounts;
+     hasPin=!!event.hasPin;state.accounts={...event.accounts};delete state.accounts.Elsevier;save();
      supportsProfiles=event.multiProfile!==false;ready=true;filters();draw();tick();return;
    }
    if(kind==='update'){
@@ -359,7 +357,7 @@
      if(available&&state.install&&!document.hidden)check(false);
      return;
    }
-   if(!names.includes(name)&&!extra(name))return;
+   if(!sites.includes(name)&&!extra(name))return;
    if(kind==='editor'||kind==='pinChanged'||kind==='pinError'){
      hasPin=!!event.hasPin;
      if(event.ticket!==editorID||!modal.open)return;
@@ -390,9 +388,9 @@
        try{
          const rows=JSON.parse(event.data).rows;
          if(!Array.isArray(rows)||rows.some(p=>p.source!==provider(name)))throw Error();
-         savePapers(rows,name);
+         const count=applySyncedRows(rows,name);
          delete state.pause[name];delete state.until[name];
-         finish(name,(event.login?'自动登录':'已刷新')+' · '+rows.length+' 篇 · '+clock(Date.now()));
+         finish(name,(event.login?'自动登录':'已刷新')+' · '+count+' 篇 · '+clock(Date.now()));
        }catch{finish(name,'写入失败，已保留原数据',true);}
        return;
      }
@@ -403,13 +401,10 @@
      finish(name,msg,true);
    }
  };
- const savePapers=window.applySyncedRows;
  window.manualSaved=(name,n)=>{
     if(!names.includes(name)&&!extra(name))return;
-    // A one-time lookup may belong to a different paper. Preserve the saved
-    // tracker's schedule, backoff, and pending credential state.
     if(name==='Elsevier'){
-      if(!state.failed[name])state.messages[name]='单次读取 · '+n+' 篇 · '+clock(Date.now());
+      state.messages[name]='手动读取 · '+n+' 篇 · '+clock(Date.now());
       save();draw();return;
     }
     delete state.pause[name];delete state.until[name];
