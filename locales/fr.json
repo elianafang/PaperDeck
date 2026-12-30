@@ -13,7 +13,8 @@
     "linuxPreview": "Aperçu Linux"
   },
   "faq": {
-    "whatsNew": "Quoi de neuf dans la version 1.2.28 ?",
+    "whatsNew": "Quoi de neuf dans la version 1.2.29 ?",
+    "scholarOne": "Comment suivre un article avec ScholarOne ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
     "textScale": "Comment régler la taille du texte ?",
     "submissionAlerts": "Comment recevoir des notifications sur Mac ?",
@@ -37,12 +38,12 @@
   },
   "faqA": {
     "whatsNew": [
-      "Suivez vos articles dans My Submissions avec plusieurs comptes Frontiers.",
-      "Recherchez un article BMJ par numéro ou autorisez ORCID pour consulter votre historique.",
-      "La version Linux en avant-première propose des widgets, une barre latérale et des notifications.",
-      "Sur Mac, cliquez sur la barre d’état pour voir les actualisations et les vérifications requises.",
-      "Sur Mac, retirer un compte CMT masque ses articles et met fin aux demandes de connexion."
+      "Le suivi ScholarOne est disponible en version d’essai sur macOS, Windows, Android et Linux.",
+      "Sélectionnez une revue BMJ ou saisissez l’adresse d’une autre revue ScholarOne.",
+      "Consultez le statut, les révisions, les cycles, les dates et les nombres d’évaluateurs communiqués par la revue.",
+      "Les révisions comptent pour un seul article. Deux revues peuvent utiliser le même numéro."
     ],
+    "scholarOne": "Choisissez une revue ou indiquez sa page sur mc.manuscriptcentral.com. Connectez-vous et importez chaque page depuis Author → Submitted Manuscripts. La session reste active jusqu’à son expiration. Un tiret indique une donnée indisponible.",
     "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
     "submissionAlerts": "Autorisez les notifications système. Sur Mac, activez les notifications de bureau dans les préférences. Sur Windows et Android, activez les alertes dans les réglages Elsevier. Après le premier import, les alertes signalent les nouvelles soumissions et les changements de statut ou du nombre d’évaluations. Sur Mac, elles signalent aussi les changements de note.",
@@ -259,6 +260,11 @@
     "恢复自动展示": "Automatique",
     "保存选择": "Enregistrer",
     "上移": "Monter",
-    "下移": "Descendre"
+    "下移": "Descendre",
+    "修订版": "Révision",
+    "更新时间": "Mise à jour",
+    "发出评审邀请": "Invitations",
+    "接受评审邀请": "Accords",
+    "评审完成": "Avis reçus"
   }
 }

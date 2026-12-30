@@ -1,16 +1,29 @@
 {
-  "version": "1.2.28",
-  "date": "2026-12-30",
-  "title": "新增 Frontiers 和 BMJ 投稿追踪，优化看板与刷新提示",
+  "version": "1.2.29",
+  "date": "2026-12-31",
+  "title": "新增 ScholarOne 期刊投稿追踪（试用）",
   "emphasizeLead": true,
   "notes": [
-    "新增 Frontiers（试用），支持多账号登录，查看 My Submissions 中的稿件进度。",
-    "新增 BMJ（试用），支持按稿号查询，或通过 ORCID 授权查看投稿记录。",
-    "推出 Linux 预览版，支持桌面小组件、侧栏、投稿提醒和本机加密保存。",
-    "精简 Mac 看板底部的登录状态，点击可展开各平台的刷新时间、结果和验证提示。",
-    "修复 Mac 删除 CMT 账号后仍提示登录的问题，相关稿件从看板、统计和侧边小组件隐藏。"
+    "新增 ScholarOne（试用），支持 macOS、Windows、Android 和 Linux 预览版。",
+    "预设 The BMJ、BMJ Open、BMJ Case Reports、Heart、Thorax 和 Gut。",
+    "支持添加其他 ScholarOne 期刊。首次登录后读取作者列表当前页，刷新时复用官网会话。",
+    "显示稿件状态、修订版本、审稿轮次和更新时间。评审邀请、接受及完成人数以期刊显示为准。",
+    "同刊修回稿合并计数，不同期刊的相同稿号分开保存。保留 BMJ 稿号和 ORCID 查询。"
   ],
   "history": [
+    {
+      "version": "1.2.28",
+      "date": "2026-12-30",
+      "title": "新增 Frontiers 和 BMJ 投稿追踪，优化看板与刷新提示",
+      "emphasizeLead": true,
+      "notes": [
+        "新增 Frontiers（试用），支持多账号登录，查看 My Submissions 中的稿件进度。",
+        "新增 BMJ（试用），支持按稿号查询，或通过 ORCID 授权查看投稿记录。",
+        "推出 Linux 预览版，支持桌面小组件、侧栏、投稿提醒和本机加密保存。",
+        "精简 Mac 看板底部的登录状态，点击可展开各平台的刷新时间、结果和验证提示。",
+        "修复 Mac 删除 CMT 账号后仍提示登录的问题，相关稿件从看板、统计和侧边小组件隐藏。"
+      ]
+    },
     {
       "version": "1.2.27",
       "date": "2026-12-29",

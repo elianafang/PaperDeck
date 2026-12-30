@@ -13,7 +13,8 @@
     "linuxPreview": "Linux-Vorschau"
   },
   "faq": {
-    "whatsNew": "Was ist neu in Version 1.2.28?",
+    "whatsNew": "Was ist neu in Version 1.2.29?",
+    "scholarOne": "Wie verfolge ich Artikel über ScholarOne?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -37,12 +38,12 @@
   },
   "faqA": {
     "whatsNew": [
-      "Frontiers unterstützt mehrere Konten und zeigt den Status unter My Submissions an.",
-      "BMJ-Beiträge per Manuskript-ID finden oder den Verlauf über ORCID abrufen.",
-      "Die Linux-Vorschau bietet Desktop-Widgets, eine Seitenleiste und Benachrichtigungen.",
-      "Auf dem Mac zeigt ein Klick auf die Statusleiste Aktualisierungen und nötige Prüfungen an.",
-      "Nach Entfernen eines CMT-Kontos blendet der Mac seine Beiträge aus und fragt nicht mehr nach der Anmeldung."
+      "ScholarOne ist auf macOS, Windows, Android und Linux als Vorschau verfügbar.",
+      "Wählen Sie eine BMJ-Zeitschrift oder geben Sie eine andere ScholarOne-Adresse ein.",
+      "Status, Version, Begutachtungsrunde, Aktualisierungszeit und Gutachterzahlen erscheinen, soweit verfügbar.",
+      "Überarbeitungen zählen nur einmal. Gleiche Nummern verschiedener Zeitschriften bleiben getrennt."
     ],
+    "scholarOne": "Wählen Sie eine Zeitschrift oder geben Sie ihre Adresse auf mc.manuscriptcentral.com ein. Melden Sie sich an und importieren Sie unter Author → Submitted Manuscripts jede Seite einzeln. Aktualisierungen nutzen die Sitzung bis zum Ablauf. Ein Strich steht für fehlende Angaben.",
     "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
     "submissionAlerts": "Erlauben Sie Systemmitteilungen. Aktivieren Sie am Mac die Desktopmitteilungen in den Einstellungen und unter Windows und Android die Benachrichtigungen in den Elsevier-Einstellungen. Nach dem Erstimport werden neue Einreichungen und Änderungen bei Status oder Begutachtungszahlen gemeldet. Am Mac werden auch Änderungen der Punktzahl gemeldet.",
@@ -259,6 +260,11 @@
     "恢复自动展示": "Automatisch",
     "保存选择": "Speichern",
     "上移": "Nach oben",
-    "下移": "Nach unten"
+    "下移": "Nach unten",
+    "修订版": "Version",
+    "更新时间": "Stand",
+    "发出评审邀请": "Eingeladen",
+    "接受评审邀请": "Zugesagt",
+    "评审完成": "Fertig"
   }
 }

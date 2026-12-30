@@ -13,7 +13,8 @@
     "linuxPreview": "Linux プレビュー版"
   },
   "faq": {
-    "whatsNew": "1.2.28 の新機能は？",
+    "whatsNew": "1.2.29 の新機能は？",
+    "scholarOne": "ScholarOne で投稿状況を確認するには？",
     "multiAccount": "同じサービスに複数のアカウントを追加できますか？",
     "textScale": "文字サイズを変えるには？",
     "submissionAlerts": "Mac で投稿状況の通知を受け取るには？",
@@ -37,12 +38,12 @@
   },
   "faqA": {
     "whatsNew": [
-      "Frontiers の複数アカウントに対応し、My Submissions の進捗を表示します。",
-      "BMJ の原稿番号で検索するか、ORCID で認証して投稿履歴を確認できます。",
-      "Linux プレビュー版でデスクトップウィジェット、サイドバー、通知を利用できます。",
-      "Mac ではステータスバーをクリックすると更新時刻と必要な認証を確認できます。",
-      "Mac で CMT アカウントを削除すると、関連する投稿とログインの案内が非表示になります。"
+      "macOS、Windows、Android、Linux で ScholarOne の試用に対応しました。",
+      "BMJ 系列誌を選択するか、他の ScholarOne 誌の URL を入力できます。",
+      "投稿状況、改訂版、査読ラウンド、更新日、査読者数をジャーナルの表示に応じて確認できます。",
+      "改訂稿は同じ論文として集計し、別の雑誌の同じ番号は区別します。"
     ],
+    "scholarOne": "雑誌を選択するか、mc.manuscriptcentral.com の雑誌の URL を入力します。ログイン後、Author → Submitted Manuscripts からページごとに読み込んでください。更新時は有効なセッションを再利用します。未公開の項目は「—」で表示します。",
     "multiAccount": "Mac では環境設定で各サービスのアカウントメニューを開きます。Windows と Android では設定でサービスを選びます。OpenReview、Microsoft CMT、Frontiers、IEEE、Springer Nature、Taylor & Francis、Wiley の投稿をまとめて表示したり、アカウントで絞り込んだりできます。",
     "textScale": "Mac の環境設定、Windows と Android の設定で 80%～150% に調整できます。初期値は 100% です。",
     "submissionAlerts": "システムの通知を許可し、Mac では環境設定でデスクトップ通知を、Windows と Android では Elsevier の設定で通知を有効にします。初回の取り込み後、新規投稿や進捗・査読件数の変化をお知らせします。Mac ではスコアの変化も通知します。",
@@ -259,6 +260,11 @@
     "恢复自动展示": "自動に戻す",
     "保存选择": "保存",
     "上移": "上へ",
-    "下移": "下へ"
+    "下移": "下へ",
+    "修订版": "改訂版",
+    "更新时间": "更新日",
+    "发出评审邀请": "招待",
+    "接受评审邀请": "承諾",
+    "评审完成": "完了"
   }
 }

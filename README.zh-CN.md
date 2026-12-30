@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.28/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Wiley-7654a7" alt="试用 Wiley" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Frontiers-258559" alt="试用 Frontiers" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-BMJ-1564ad" alt="试用 BMJ" height="20">
+  <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-ScholarOne-5664b9" alt="试用 ScholarOne" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&amp;color=007ec6" alt="最新版本" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
@@ -43,16 +44,16 @@
 
 ## 📦 下载安装
 
-**1.2.28**　新增 Frontiers 和 BMJ 投稿追踪，推出 Linux 预览版。Mac 看板的刷新详情可点开查看，删除 CMT 账号后会隐藏相关稿件并停止提醒。
+**1.2.29**　新增 ScholarOne 投稿追踪（试用）。选刊登录后，可在同一看板查看多本期刊的稿件进度和评审人数。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
-| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -72,8 +73,20 @@
 | Springer Nature（试用） | 登录后读取 **Your research → Submitted** | 投稿人或通讯作者可见的标题、期刊、状态，以及页面提供的稿号和日期。目前仅用模拟数据验证。 |
 | Frontiers（试用） | 登录 Frontiers，可添加多个账号。 | 查看 My Submissions 中的稿件、期刊和审稿阶段。 |
 | BMJ（试用） | 在 Where Is My Paper? 输入稿号，或在官网通过 ORCID 授权。 | 查询单篇进度或查看已授权的投稿历史。 |
+| ScholarOne（试用） | 选择期刊，在官网登录后读取作者投稿列表。 | 查看状态、修订版本、审稿轮次、评审邀请与进度、更新时间。各项以期刊提供的信息为准。 |
 
 ## ❓ 常见问题
+
+<details>
+<summary><strong>如何连接 ScholarOne 期刊？</strong></summary>
+
+在投稿平台中选择 ScholarOne。可直接选择 The BMJ、BMJ Open、BMJ Case Reports、Heart、Thorax 或 Gut，也可填写其他期刊在 `mc.manuscriptcentral.com` 的首页地址。请勿粘贴含登录参数的链接。
+
+首次登录每本期刊后，进入 **Author → Submitted Manuscripts**，点击「读取投稿」。有多页时请逐页读取。刷新时复用官网会话，过期后需重新登录。未返回的本地稿件会保留。
+
+同一期刊的修订版（如 R1 和 R2）合并计数，审稿轮次单独读取。未公开的人数显示「—」，官网明确给出的 0 会保留。此功能已用模拟作者页测试，各刊页面可能不同。
+
+</details>
 
 <details>
 <summary><strong>怎么添加多个账号和调整字号？</strong></summary>

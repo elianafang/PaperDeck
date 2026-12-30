@@ -4,10 +4,10 @@ Linux 测试版与 macOS 共用投稿页面读取脚本，桌面看板与 Window
 
 ## 安装
 
-推荐 Debian 13 或 Ubuntu 24.04 的图形桌面。在下载目录执行以下命令。安装软件需要系统授权，使用时请以普通用户运行。
+推荐 Debian 13 或 Ubuntu 24.04 的图形桌面。以下以官网下载的 1.2.29 为例，请在下载目录执行命令，其他版本请替换文件名。安装软件需要系统授权，使用时请以普通用户运行。
 
 ```sh
-sudo apt install ./paperdeck_*_all.deb
+sudo apt install ./PaperDeck-1.2.29-linux-all.deb
 paperdeck
 ```
 
@@ -16,7 +16,7 @@ paperdeck
 ```sh
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-cryptography python3-secretstorage gir1.2-ayatanaappindicator3-0.1 fonts-noto-cjk
 mkdir -p PaperDeck
-tar -xzf paperdeck_*_all.tar.gz -C PaperDeck
+tar -xzf PaperDeck-1.2.29-linux-all.tar.gz -C PaperDeck
 ./PaperDeck/paperdeck
 ```
 
@@ -31,6 +31,7 @@ tar -xzf paperdeck_*_all.tar.gz -C PaperDeck
 ## 连接投稿
 
 - 在「连接投稿平台」打开官网，完成登录，进入作者页后点「读取投稿」。OpenReview、IEEE、Springer Nature、Taylor & Francis、Wiley、Microsoft CMT、Frontiers 可在设置中添加多账号及备注。每个账号使用独立会话。机构登录、ORCID 和额外验证由本人完成。
+- ScholarOne（试用）支持六个 BMJ 期刊快捷入口，也可填写 mc.manuscriptcentral.com 上的期刊首页。首次登录后进入 Author → Submitted Manuscripts，点击「读取投稿」。请逐页导入，刷新会复用有效会话。期刊未提供的评审人数以「—」表示。
 - BMJ 可按稿号查询或用 ORCID 查看跨刊历史。Elsevier 按稿号和通讯作者姓名查询，保留原始修订后缀。复查间隔至少一小时，部分查询需要在官方页面验证。
 - 应用密码保护账号编辑器。自动登录依赖已解锁的 Secret Service 密钥环。无可用密钥环时仍可使用本机加密文件，重启后需先在账号设置中解锁一次，普通看板和手动登录无需解锁。
 - 右键稿件可临时删除或永久排除。换机时从设置导出 JSON，在另一端合并导入。备份可能包括论文标题和备注，请妥善保管。不会导出账号密码或登录会话。

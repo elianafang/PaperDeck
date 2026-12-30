@@ -11,7 +11,7 @@ const venues = {
   ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'},
   cmt: {name:'DemoConf 2027', platform:'Microsoft CMT'},
   taylor: {name:'Taylor & Francis'}, wiley: {name:'Wiley'},
-  frontiers: {name:'Frontiers'}, bmj: {name:'BMJ'}
+  frontiers: {name:'Frontiers'}, bmj: {name:'BMJ'}, scholarone: {name:'ScholarOne'}
 };
 // Venue, paper, role, initial outcome, score or editorial stage, review scores or journal.
 const sample = [
@@ -34,7 +34,8 @@ const sample = [
   ['taylor','Learning in Community Archives','corresponding','pending','Under Review','Social History'],
   ['wiley','Seasonal Trends in River Ecology','last','pending','With Editor','Freshwater Biology'],
   ['frontiers','Forest Growth Under Drought','first','pending','With Editor','Frontiers in Plant Science'],
-  ['bmj','Air Quality and Sleep','corresponding','pending','With Editor','BMJ Open']
+  ['bmj','Air Quality and Sleep','corresponding','pending','With Editor','BMJ Open'],
+  ['scholarone','Exercise and Cardiac Recovery','first','pending','Under Review','Heart']
 ];
 
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
@@ -65,7 +66,7 @@ function section(key, label, body, style) {
 }
 
 function paperRow(p) {
-  const number = p.journal ? p.journal.split(' ').pop()+'-'+(1201+p.id)+'-2026' : '#'+(1201+p.id);
+  const number = p.venue==='scholarone' ? 'DEMO-320.R1' : p.journal ? p.journal.split(' ').pop()+'-'+(1201+p.id)+'-2026' : '#'+(1201+p.id);
   const ref = p.journal ? p.journal+' · '+number : venues[p.venue].name+' '+number;
   const label = p.journal ? p.detail : (p.state==='pending'?'待定':states[p.state]);
   const title = '<span class="paper-name">'+dot(p.role)+p.title+'</span>';
@@ -77,12 +78,13 @@ function paperRow(p) {
     ${cells}<span class="${p.state}">${label}</span></button>
     <div class="meta" id="meta-${p.id}" ${selected===p.id?'':'hidden'}>
     <div>${ref} · ${roles[p.role]}</div>
-    <div>投稿日期　${p.venue==='arr'?'2026-10-':'2026-11-'}${12+p.id}</div>
+    <div>投稿日期　${p.venue==='arr'?'2026-10-':'2026-11-'}${Math.min(30,12+p.id)}</div>
+    ${p.venue==='scholarone'?'<div>修订版 R1 · 更新时间 2026-12-30</div><div>发出评审邀请 3 · 接受评审邀请 2 · 评审完成 1</div>':''}
     ${current(p)?'':'<div>历史投稿 · 不计入统计</div>'}</div></div>`;
 }
-const keys=['conference','ieee','elsevier','springer','cmt','taylor','wiley','frontiers','bmj'];
-const sources=['OpenReview','IEEE','Elsevier','Springer Nature',venues.cmt.platform,venues.taylor.name,venues.wiley.name,venues.frontiers.name,venues.bmj.name];
-const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42','2027-02-03 10:24:43','2027-02-03 10:24:44','2027-02-03 10:24:45','2027-02-03 10:24:46','2027-02-03 10:24:47'];
+const keys=['conference','ieee','elsevier','springer','cmt','taylor','wiley','frontiers','bmj','scholarone'];
+const sources=['OpenReview','IEEE','Elsevier','Springer Nature',venues.cmt.platform,venues.taylor.name,venues.wiley.name,venues.frontiers.name,venues.bmj.name,venues.scholarone.name];
+const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42','2027-02-03 10:24:43','2027-02-03 10:24:44','2027-02-03 10:24:45','2027-02-03 10:24:46','2027-02-03 10:24:47','2027-02-03 10:24:48'];
 let syncTimes=initialTimes.slice();
 const connected=new Set(keys.slice(0,2));
 const sourceFor=p=>venues[p.venue].schedule?'conference':p.venue;
@@ -359,7 +361,8 @@ const updates = [
   [16,'accepted','Taylor & Francis 新录用 1 篇','Accepted'],
   [17,'pending','Wiley 进入外审','Under Review'],
   [18,'pending','Frontiers 进入外审','Under Review'],
-  [19,'pending','BMJ 进入外审','Under Review']
+  [19,'pending','BMJ 进入外审','Under Review'],
+  [20,'accepted','ScholarOne · Heart 新录用 1 篇','Accepted']
 ];
 el('refresh').onclick = () => {
   previewAlert('');

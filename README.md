@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.28/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/Beta-Wiley-7654a7" alt="Beta Wiley" height="20">
   <img src="https://img.shields.io/badge/Beta-Frontiers-258559" alt="Beta Frontiers" height="20">
   <img src="https://img.shields.io/badge/Beta-BMJ-1564ad" alt="Beta BMJ" height="20">
+  <img src="https://img.shields.io/badge/Beta-ScholarOne-5664b9" alt="Beta ScholarOne" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=Release&amp;color=007ec6" alt="Release" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
@@ -43,16 +44,16 @@
 
 ## 📦 Download and install
 
-**1.2.28** adds Frontiers and BMJ tracking and a Linux preview. On Mac, click the status bar for refresh details. Removing a CMT account now hides its papers and stops sign-in prompts.
+**1.2.29** adds ScholarOne tracking in preview. Connect journals to see your submission status and available reviewer counts on one dashboard.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
-| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -72,8 +73,20 @@
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
 | Frontiers (preview) | Sign in with one or more Frontiers accounts. | Track papers, journals and review stages from My Submissions. |
 | BMJ (preview) | Enter a manuscript ID in Where Is My Paper? or authorize ORCID on the official site. | Look up one article or view your authorized submission history. |
+| ScholarOne (preview) | Select a journal and sign in on its official site. | View status, revisions, review rounds, reviewer counts and dates when available. |
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>How do I connect a ScholarOne journal?</strong></summary>
+
+Choose ScholarOne and select The BMJ, BMJ Open, BMJ Case Reports, Heart, Thorax or Gut. For other journals, enter the journal’s home page on `mc.manuscriptcentral.com` without session parameters.
+
+Sign in to each journal, open **Author → Submitted Manuscripts** and choose **Read submissions**. Import one page at a time. Refresh reuses an active session. Sign in again if it expires. Previously imported papers stay on the dashboard when a page omits them.
+
+Revisions such as R1 and R2 count as one paper within a journal. Review rounds are read separately. A dash means no count was provided. An explicit zero stays zero. Tested with simulated author pages. Journal layouts may vary.
+
+</details>
 
 <details>
 <summary><strong>How do I add accounts and resize text?</strong></summary>

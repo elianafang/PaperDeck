@@ -72,11 +72,11 @@ async function check(browser,dir,width){
  await page.locator('#settings [name=author]').fill('Local Draft');
  await page.getByRole('button',{name:'更新日志…'}).click();
  const q=page.locator('.history-tools input'),entries=page.locator('.release-history section');
- assert.equal(await entries.count(),38);
- assert.match(await entries.first().innerText(),/1\.2\.28/);
- assert.match(await entries.first().innerText(),/Frontiers.*BMJ/s);
- assert.match(await entries.nth(1).innerText(),/Elsevier/);
- assert.match(await entries.first().innerText(),/CMT/);
+ assert.equal(await entries.count(),39);
+ assert.match(await entries.first().innerText(),/1\.2\.29/);
+ assert.match(await entries.first().innerText(),/ScholarOne.*BMJ/s);
+ assert.match(await entries.nth(2).innerText(),/Elsevier/);
+ assert.match(await entries.nth(1).innerText(),/Frontiers.*BMJ.*CMT/s);
  assert.match(await entries.last().innerText(),/1\.0\.0/);
  assert.ok(await page.locator('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  await q.fill('v1.2.1');assert.equal(await entries.count(),1);

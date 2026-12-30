@@ -46,12 +46,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
    assert.deepEqual(linux,['deb','tar.gz'].map(ext=>'/releases/PaperDeck-'+version+'-linux-all.'+ext));
    for(const file of linux)assert(fs.statSync(path.join(root,file)).size>0);
    await p.locator('#platform-picker').evaluate(e=>e.click());
-   assert.equal(await p.locator('#platform-options input').count(),9);
-   for(const key of ['frontiers','bmj']){
+   assert.equal(await p.locator('#platform-options input').count(),10);
+   for(const key of ['frontiers','bmj','scholarone']){
      await p.locator('#platform-options input[value='+key+']').evaluate(e=>e.click());
      assert(await p.locator('#row-'+key).count());
    }
    await p.locator('#demo-platforms form button').evaluate(e=>e.click());
+   await p.locator('#row-scholarone').evaluate(e=>{if(e.getAttribute('aria-expanded')!=='true')e.click()});
+   await p.locator('#body-scholarone [data-paper]').evaluate(e=>e.click());
+   const details=await p.locator('#body-scholarone .meta').innerText();
+   assert(details.includes('DEMO-320.R1') && details.includes('2026-12-30'));
+   assert((await p.locator('.faq-list').textContent()).includes('Submitted Manuscripts'));
    assert((await p.locator('.faq-list').textContent()).includes(release.version));
    for(const k in files){
      await p.locator('[data-device='+k+']').evaluate(n=>n.click());
