@@ -4,8 +4,8 @@ const Deck = (() => {
   // Older manual records do not say which of the two green roles applied.
   const legacyRole = '通讯或尾作者';
   const states = {pending:'待定',accepted:'录用',rejected:'拒稿',withdrawn:'撤稿'};
-  const sources = ['OpenReview','IEEE','Elsevier','Springer Nature','Taylor & Francis','Wiley','CMT','其他'];
-  const publisher = name=>['Springer Nature','Taylor & Francis','Wiley'].includes(name);
+  const sources = ['OpenReview','IEEE','Elsevier','Springer Nature','Taylor & Francis','Wiley','CMT','Frontiers','BMJ','其他'];
+  const publisher = name=>['Springer Nature','Taylor & Francis','Wiley','Frontiers','BMJ'].includes(name);
   const text = (s,n=500) => ['string','number'].includes(typeof s) ? String(s).trim().slice(0,n) : '';
   const norm = s => text(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const journalNames = new Map([
@@ -60,8 +60,9 @@ const Deck = (() => {
   function clean(p) {
     if(!p || !text(p.title) || !text(p.venue) || !sources.includes(p.source) ||
         !Object.keys(states).includes(p.status) || !text(p.id,800)) throw Error('稿件资料不完整，请检查备份格式。');
-    return {...(Array.isArray(p.profiles)?{profiles:p.profiles.filter(k=>typeof k==='string' && k.split('~')[0]===p.source && /^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)(~[0-9a-f]{32})?$/.test(k))}:{}),...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
+    return {...(Array.isArray(p.profiles)?{profiles:p.profiles.filter(k=>typeof k==='string' && k.split('~')[0]===p.source && /^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT|Frontiers|BMJ)(~[0-9a-f]{32})?$/.test(k))}:{}),...(p.source==='IEEE' && validBoard(p.ieeeBoard)?{ieeeBoard:p.ieeeBoard}:{}),
       ...elsevierProgress(p),
+      ...(['OpenReview','CMT'].includes(p.source)&&Number.isSafeInteger(p.reviews)&&p.reviews>=0?{reviews:p.reviews}:{}),
       ...(Number.isSafeInteger(p.portalOrder)&&p.portalOrder>=0?{portalOrder:p.portalOrder}:{}),...correction(p),...(p.superseded===true&&p.computedHistory!==true?{superseded:true}:{}),...(typeof p.correspondenceOverride==="boolean"?{correspondenceOverride:p.correspondenceOverride}:{}),id:text(p.id,800),title:text(p.title),venue:text(p.venue,140),source:p.source,status:p.status,
       rating:text(p.rating,40),assessment:text(p.assessment,120),role:roles.includes(p.role)||p.role===legacyRole?p.role:'',score:text(p.score,60),number:text(p.number,80),note:text(p.note,1500),
       date:typeof p.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date:'',detail:text(p.detail,120),
@@ -75,8 +76,8 @@ const Deck = (() => {
     const venue = p.venue || p.publication || p.source;
     const assessment = Array.isArray(p.overallAssessments)?p.overallAssessments.join(' / '):'';
     const awaiting=publisher(p.source) ? /^pending:/.test(p.number) : p.source==='IEEE' && /^pending:[A-Za-z0-9_-]+$/.test(p.number);
-    return clean({...(publisher(p.source) && /^replaced/i.test(phase)?{superseded:true}:{}),ieeeBoard:p.board,id:[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
-      reviewsCompleted:p.reviewsCompleted,reviewsAccepted:p.reviewsAccepted,reviewsInvited:p.reviewsInvited,
+    return clean({...(publisher(p.source) && /^replaced/i.test(phase)?{superseded:true}:{}),ieeeBoard:p.board,id:p.source==='BMJ'&&p.number?'BMJ|'+text(p.number).toLowerCase():[p.source,p.console||venue,p.number||p.title].join('|'),source:p.source,venue,
+      reviews:p.reviews,reviewsCompleted:p.reviewsCompleted,reviewsAccepted:p.reviewsAccepted,reviewsInvited:p.reviewsInvited,
       statusUpdatedOn:p.source==='Elsevier'?elsevierDay(p.statusUpdatedOn):undefined,
       title:p.title,number:awaiting?'待分配稿号':p.number,rating:p.averageRating,assessment,score:assessment?'OA '+assessment:p.averageRating,
       authors:p.authors || [p.firstAuthor],partial:!p.authors,corresponding:p.correspondingAuthors||[p.correspondingAuthor],
@@ -179,7 +180,7 @@ const Deck = (() => {
         }
       }
       // A sparse card can temporarily lose an assigned manuscript ID.
-      if(online && ['Taylor & Francis','Wiley'].includes(p.source) && p.number==='待分配稿号' && !db.has(p.id)){
+      if(online && ['Taylor & Francis','Wiley','Frontiers'].includes(p.source) && p.number==='待分配稿号' && !db.has(p.id)){
         const same=records.filter(old=>old.source===p.source && old.venue===p.venue && old.title===p.title &&
           old.number && old.number!=='待分配稿号' && old.id===[old.source,old.venue,old.number].join('|'));
         if(same.length===1){p.id=same[0].id;p.number=same[0].number;}
@@ -196,12 +197,16 @@ const Deck = (() => {
       // Keep a union of owner IDs even when one account temporarily omits the paper.
       if(online && (publisher(p.source)||['OpenReview','CMT','IEEE'].includes(p.source))){
         const owner=profile||p.source;
-        if(owner.split('~')[0]!==p.source || !/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)(~[0-9a-f]{32})?$/.test(owner))throw Error('账号来源不匹配');
+        if(owner.split('~')[0]!==p.source || !/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT|Frontiers|BMJ)(~[0-9a-f]{32})?$/.test(owner))throw Error('账号来源不匹配');
         p.profiles=[...new Set([...(old?.profiles||(old?[old.source]:[])),owner])];
       }else if(old?.profiles && !p.profiles && old.source===p.source)p.profiles=old.profiles;
       if(old && online) Object.assign(p,{role:old.role,note:old.note,rating:p.rating||old.rating,assessment:p.assessment||old.assessment,score:p.score||old.score,date:p.date||old.date});
       if(old?.ieeeBoard && !p.ieeeBoard && p.source==='IEEE')p.ieeeBoard=old.ieeeBoard;
       if(old && online){
+        if(p.source==='BMJ'){
+          if(p.title===p.number)p.title=old.title;
+          if(p.venue==='BMJ')p.venue=old.venue;
+        }
         if(p.source==='CMT' && !raw.status)p.status=old.status;
         if(old.transferMode)Object.assign(p,correction(old));
         if(typeof old.correspondenceOverride==="boolean")p.correspondenceOverride=old.correspondenceOverride;

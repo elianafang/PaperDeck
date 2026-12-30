@@ -26,7 +26,8 @@ import UIKit
             ieee:AccountSecret(account:"demo-b@example.invalid",password:"synthetic-b"),
             springer:.init(account:"demo-c@example.invalid",password:"synthetic-c"),
             taylor:.init(account:"tf@example.invalid",password:"synthetic-tf"),
-            wiley:.init(account:"wi@example.invalid",password:"synthetic-wi"),extras:profiles)
+            wiley:.init(account:"wi@example.invalid",password:"synthetic-wi"),
+            frontiers:.init(account:"fr@example.invalid",password:"synthetic-fr"),extras:profiles)
         let pin="fixture-only"
         if phase=="--account-seed" {
             try DeviceLogin.remove()

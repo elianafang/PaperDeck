@@ -3,10 +3,18 @@ import WebKit
 
 enum Portal: String, Codable, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
-    case taylor = "Taylor & Francis", wiley = "Wiley", cmt = "CMT"
+    case taylor = "Taylor & Francis", wiley = "Wiley", cmt = "CMT", frontiers = "Frontiers", bmj = "BMJ"
 
-    static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley,.cmt]
-    var usesAuthorDashboard: Bool { self == .taylor || self == .wiley }
+    static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley,.cmt,.frontiers]
+    // BMJ is connected through an article ID or interactive ORCID only.
+    static let tracked = managed + [Portal.bmj]
+    static let bmjHome = URL(string:"https://whereismypaper.bmj.com/")!
+    static func bmjArticle(_ number:String) -> URL? {
+        guard (3...80).contains(number.count),
+              number.range(of:#"\A(?=[^\n]*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+\z"#,options:.regularExpression) != nil else {return nil}
+        return Portal.bmj.authorDashboard?.appendingPathComponent(number)
+    }
+    var usesAuthorDashboard: Bool { self == .taylor || self == .wiley || self == .frontiers || self == .bmj }
     var key: String {
         switch self {
         case .openReview: return "openReview"
@@ -14,15 +22,30 @@ enum Portal: String, Codable, Sendable {
         case .springer: return "springer"
         case .taylor: return "taylor"
         case .wiley: return "wiley"
+        case .bmj: return "bmj"
+        case .frontiers: return "frontiers"
         case .cmt: return "cmt"
         }
     }
     var authorDashboard: URL? {
         switch self {
         case .taylor: return URL(string:"https://rp.tandfonline.com/dashboard/")
+        case .bmj: return URL(string:"https://whereismypaper.bmj.com/manuscript-details")
+        case .frontiers: return URL(string:"https://www.frontiersin.org/my-frontiers/overview")
         case .wiley: return URL(string:"https://authors.wiley.com/dashboard")
         default: return nil
         }
+    }
+    func isDashboard(_ url:URL) -> Bool {
+        guard permits(url), url.host == authorDashboard?.host else { return false }
+        if self == .bmj {
+            if url.path == "/manuscript-details" {return true}
+            return Self.bmjArticle(url.lastPathComponent)?.path == url.path
+        }
+        if self == .frontiers {
+            return ["/my-frontiers","/my-frontiers/overview","/my-frontiers/submissions","/my-frontiers/my-submissions"].contains(url.path)
+        }
+        return url.path == "/dashboard"
     }
     var storeID: UUID {
         switch self {
@@ -31,6 +54,8 @@ enum Portal: String, Codable, Sendable {
         case .springer: return UUID(uuidString:"E96AD23A-60D5-4E53-AB52-34F7EB934193")!
         case .taylor: return UUID(uuidString:"C090F27A-E344-42CF-B1AB-55B21F6E99B3")!
         case .cmt: return UUID(uuidString:"3021EDAC-81AB-4EA9-880C-3622BFF1E94B")!
+        case .bmj: return UUID(uuidString:"9167DC2F-5D84-45E1-A2D3-5204761E5D51")!
+        case .frontiers: return UUID(uuidString:"82B165E8-A44D-44D8-98B1-9B60C79578A2")!
         case .wiley: return UUID(uuidString:"4B391C85-38F7-4804-94A8-B80B24C8D789")!
         }
     }
@@ -47,6 +72,8 @@ enum Portal: String, Codable, Sendable {
                 || (host == "api.taylorfrancis.com" && url.path == "/v2/auth/user/auth/authorize")
                 || (host == "new-api.taylorfrancis.com" && (url.path == "/user-auth/callback" || url.path.hasPrefix("/user-auth/callback/")))
         }
+        if self == .bmj { return host == "whereismypaper.bmj.com" }
+        if self == .frontiers { return host == "www.frontiersin.org" }
         if self == .wiley { return ["authors.wiley.com","wiley.scienceconnect.io"].contains(host) }
         if self == .cmt { return host == "cmt3.research.microsoft.com" }
         if self == .openReview { return host == "openreview.net" }
@@ -64,7 +91,7 @@ enum Portal: String, Codable, Sendable {
             return host == "api.taylorfrancis.com" &&
                 ["/v2/auth/user/auth/orcid","/v2/auth/user/auth/orcid/callback"].contains(url.path)
         }
-        guard ["wiley.scienceconnect.io","scienceconnect.io"].contains(host) else { return false }
+        guard self == .wiley, ["wiley.scienceconnect.io","scienceconnect.io"].contains(host) else { return false }
         return ["/api/oauth/2/orcid/start","/api/oauth/2/orcid/callback",
                 "/proxy/api/oauth/2/orcid/start","/proxy/api/oauth/2/orcid/callback"].contains(url.path)
     }
@@ -75,6 +102,8 @@ enum Portal: String, Codable, Sendable {
             return url.host=="accounts.taylorfrancis.com" && url.path=="/identity" &&
                 url.fragment?.split(separator:"?").first == "/login"
         }
+        if self == .bmj { return false }
+        if self == .frontiers { return url.path == "/people/login" && url.fragment == nil }
         if self == .wiley { return url.host=="wiley.scienceconnect.io" && url.path=="/login" }
         if self == .springer {
             return url.host == "idp.springernature.com" && ["/auth/personal","/auth/personal/springernature","/auth/personal/springernature/login","/auth/personal/springernature/password"].contains(url.path)
@@ -162,9 +191,10 @@ final class PortalLogin: NSObject, WKUIDelegate {
         loginPageSince = nil
     }
 
-    var dashboardConnected:Bool { portal.usesAuthorDashboard && defaults.bool(forKey:accountKey+"DashboardConnected") }
+    private var tracksDashboard:Bool { portal.usesAuthorDashboard || portal == .cmt }
+    var dashboardConnected:Bool { tracksDashboard && defaults.bool(forKey:accountKey+"DashboardConnected") }
     func setDashboardConnected(_ value:Bool) {
-        guard portal.usesAuthorDashboard else { return }
+        guard tracksDashboard else { return }
         defaults.set(value,forKey:accountKey+"DashboardConnected")
     }
     func signedIn() {
@@ -190,7 +220,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         case .succeeded(let s): message=s ?? "已读取"
         default:
             message = portal == .cmt ? "在 My Conferences 批量读取，或选择会议后切换到 Author Console" :
-                "可在官网登录页选择 ORCID，登录后读取投稿"
+                portal == .bmj ? "输入稿号，或用 ORCID 登录。显示结果后点「读取投稿」" : "可在官网登录页选择 ORCID，登录后读取投稿"
         }
         label.stringValue=message
         label.toolTip=message
@@ -371,7 +401,11 @@ final class PortalLogin: NSObject, WKUIDelegate {
             enable()
         } else {
             disable()
-            if record == nil { clearPause() }
+            if record == nil {
+                clearPause()
+                setDashboardConnected(false)
+                if portal == .cmt { defaults.removeObject(forKey:portal.rawValue+".lastSignIn") }
+            }
         }
     }
     func restoreSession(_ record: AccountSecret?) { sessionAccount=record }
@@ -412,12 +446,14 @@ final class PortalLogin: NSObject, WKUIDelegate {
     static let validate = #"""
     const isTF = provider === 'Taylor & Francis';
     const isWiley = provider === 'Wiley';
-    const publisherForm = isTF || isWiley;
+    const isFrontiers = provider === 'Frontiers';
+    const publisherForm = isTF || isWiley || isFrontiers;
     const isSN = provider === 'Springer Nature';
     const isOR = provider === 'OpenReview';
     const isCMT = provider === 'CMT';
     const trusted = () => window===window.top && !location.username && !location.password &&
       (isTF ? location.origin==='https://accounts.taylorfrancis.com' && /^\/identity\/?$/.test(location.pathname) && location.hash.split('?')[0]==='#/login'
+            : isFrontiers ? location.origin==='https://www.frontiersin.org' && location.pathname==='/people/login' && !location.hash
             : isWiley ? location.origin==='https://wiley.scienceconnect.io' && location.pathname==='/login' && !location.hash.replace(/^#$/,'')
             : isSN ? location.origin==='https://idp.springernature.com' && /^\/auth\/personal(?:\/springernature(?:\/(?:login|password))?)?$/.test(location.pathname)
             : isCMT ? location.origin==='https://cmt3.research.microsoft.com' && location.pathname==='/User/Login' && !location.hash
@@ -429,7 +465,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     };
     const visible = e => !!e?.getClientRects().length && !e.disabled && !e.readOnly;
     const user = document.querySelector(isTF ? 'input#inputEmail[name="inputEmail"]' :
-      isWiley ? 'input[name="email"],input#email-input,input[autocomplete="username"]' : isCMT ? '#loginForm #emailTextbox' : isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
+      isFrontiers ? 'input[name="emailAddress"]:is(:not([type]),[type=text],[type=email])' : isWiley ? 'input[name="email"],input#email-input,input[autocomplete="username"]' : isCMT ? '#loginForm #emailTextbox' : isOR ? '#email-input' : isSN ? 'input[type="email"],input[name="username"],input[name="email"]' : 'input[name="pf.username"]');
     const secret = document.querySelector(publisherForm ? 'input[type="password"]:not([autocomplete="new-password"])' : isCMT ? '#loginForm #passwordTextbox' : isOR ? '#password-input' : isSN ? 'input[type="password"]:not([autocomplete="new-password"])' : 'input[name="pf.pass"]');
     if (isSN && /create (?:your |an? )?account|reset your password|create (?:a |your )?password/i.test(document.querySelector('h1')?.innerText||'')) return 'manual';
     if (publisherForm && (/reset|sign\s*up|register|new password|注册|找回密码|重置密码/i.test(document.querySelector('h1')?.innerText||'') ||
@@ -446,6 +482,8 @@ final class PortalLogin: NSObject, WKUIDelegate {
        const label=(e.innerText || (e.type==='image' ? e.alt : e.value) || e.getAttribute?.('aria-label') || e.title || '').trim();
        if (isCMT) return e.type==='submit' && /^log\s*in$/i.test(label);
        if (isTF) return e.type==='submit' && e.id==='loginBtn' && /^(login|log in|登录)$/i.test(label);
+       if (isFrontiers) return e.type==='submit' && e.id==='button-login' &&
+          secret?.name==='password' && /^log in with email$/i.test(label);
        if (isWiley) return e.type==='submit' && (identify ? e.id==='sign-in-btn' && /^(continue|next|继续|下一步)$/i.test(label) : /^(log\s*in|sign\s*in|continue|登录|继续)$/i.test(label));
        return identify ? /^(?:continue|next)$/i.test(label) : isOR ? /^login to openreview$/i.test(label) : isSN ? /^(?:log\s*in|sign\s*in|continue)$/i.test(label) : /^sign\s*in$/i.test(label);
     });
@@ -472,7 +510,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         field.dispatchEvent(new Event('input',{bubbles:true}));
         field.dispatchEvent(new Event('change',{bubbles:true}));
     };
-    // These two portals use script-handled forms with no POST action.
+    // These portals use script-handled forms with no POST action.
     // Allow their handlers to run but never a native GET containing credentials.
     const clickLogin = () => {
         if (!publisherForm) { submit.click(); return; }

@@ -30,6 +30,11 @@
   } else if (['link.springernature.com','my-profile.springernature.com'].includes(host)) {
     // The reader also follows the official sign-in link on a signed-out home page.
     if (!text.trim()) return 'wait';
+  } else if (host === 'whereismypaper.bmj.com') {
+    if (!/^\/manuscript-details(?:\/[a-z0-9][a-z0-9._-]{1,79})?\/?$/i.test(location.pathname))return 'stop';
+    if (!document.querySelector('.articleListItems .cards,.manuscriptDetailsContainer,#msId,#msTitle'))return 'wait';
+  } else if (host === 'www.frontiersin.org') {
+    if (!/^\/my-frontiers(?:\/(?:overview|(?:my-)?submissions))?\/?$/.test(location.pathname) || !text.trim()) return 'wait';
   } else if (['authors.wiley.com','rp.tandfonline.com'].includes(host)) {
     if (!/^\/dashboard\/?$/.test(location.pathname) || !text.trim()) return 'wait';
   } else if (host === 'webapps.elsevier.cn' && location.pathname === '/st-wechat/manuscript-status') {

@@ -3,6 +3,8 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const tf='Taylor & Francis',wi='Wiley',email='fixture@example.invalid',secret='fixture-only';
 const identity='https://accounts.taylorfrancis.com/identity/#/login',connect='https://wiley.scienceconnect.io/login';
+const fr='Frontiers',front='https://www.frontiersin.org/people/login';
+const frontForm='<h1>Login</h1><form><input name="emailAddress"><input type="password" name="password"><button id="button-login">Log in with email</button><button>Continue with ORCID</button></form>';
 const login='<form><input name="inputEmail" id="inputEmail"><input name="password" type="password"><button id="loginBtn" type="submit">Login</button></form>';
 const first='<iframe hidden></iframe><form action="#"><input type="email" name="email" id="email-input"><button id="sign-in-btn" type="submit">继续</button></form>';
 const second='<form action="#"><input name="email" type="hidden" value="'+email+'"><input type="password"><button type="submit">Sign in</button></form>';
@@ -21,7 +23,7 @@ async function check(browser,dir) {
       document.addEventListener('submit',e=>{window.prevented=e.defaultPrevented;e.preventDefault();window.clicks++});
     });
   }
-  for(const [provider,url,form,identify] of [[tf,identity,login,false],[wi,connect,first,true],[wi,connect,second,false]]){
+  for(const [provider,url,form,identify] of [[fr,front,frontForm,false],[tf,identity,login,false],[wi,connect,first,true],[wi,connect,second,false]]){
     await open(provider,url,form);
     assert.equal(await probe(),identify?'identify':'credentials');
     if(identify) assert.equal(await fill(secret),'manual');
@@ -30,6 +32,13 @@ async function check(browser,dir) {
     assert.deepEqual(await page.evaluate(()=>[window.prevented,...Array.from(document.querySelectorAll('input'),e=>e.value)]),identify?[true,email]:[true,email,secret]);
   }
   for(const [provider,url,form] of [
+    [fr,front.replace('login','register'),frontForm],
+    [fr,front.replace('.org/', '.org.invalid/'),frontForm],
+    [fr,front,frontForm.replace('<form>','<form action="https://example.invalid/">')],
+    [fr,front,frontForm.replace('id="button-login"','formaction="/other" id="button-login"')],
+    [fr,front,frontForm.replace('Log in with email','Continue with ORCID')],
+    [fr,front,frontForm+'<input autocomplete="one-time-code">'],
+    [fr,front,frontForm+'<p>Invalid email or password</p>'],
     [tf,identity,login.replace('<form>','<form action="https://outside.invalid/">')],
     [tf,identity,login.replace('id="loginBtn"','id="loginBtn" formaction="/elsewhere"')],
     [tf,identity.replace('login','register'),login],

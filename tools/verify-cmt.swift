@@ -162,4 +162,73 @@ import AppKit
     try store.importCMT(updated,expected:nil,baseline:true)
     try check(restored().snapshot.venues.map(\.count)==[4,1],"isolation and persisted block")
     print("PASS scoped IDs, accounts, refresh, decisions, alerts, cache, deletion, widget, export")
+    let cached=try Data(contentsOf:cache)
+    try check(restored().connected,"confirmed session must survive restart")
+    store.login.pause()
+    store.login.apply(nil,automatic:false)
+    try check(!store.connected && !store.login.paused && !store.login.dashboardConnected,"CMT deletion")
+    // A legacy user already deleted their primary account before this upgrade.
+    defaults.removeObject(forKey:"cmtDashboardConnected")
+    let offline=restored()
+    try check(!offline.connected && !offline.snapshot.venues.isEmpty,"cache-only migration")
+    offline.refresh()
+    try check(!offline.refreshing && !offline.login.visible,"manual refresh after deletion")
+    offline.refresh(quiet:true)
+    try check(!offline.refreshing && !offline.login.visible,"quiet refresh after restart")
+    let localAccount=dir.appendingPathComponent("accounts.v1")
+    let review=PaperStore(seed:Snapshot(date:"2026-01-12",venues:[or]),cache:dir.appendingPathComponent("review.json"),defaults:defaults)
+    let ieee=IEEEStore(cache:dir.appendingPathComponent("ieee.json"),defaults:defaults)
+    let springer=IEEEStore(portal:.springer,cache:dir.appendingPathComponent("springer.json"),defaults:defaults)
+    let tracker=ElsevierStore(cache:dir.appendingPathComponent("tracker.json"),defaults:defaults)
+    let publishers=PublisherStores()
+    let deck=AccountDeck(review,ieee,springer,publishers,cmt:offline,accountFile:localAccount)
+    let original=AccountDeck.current
+    AccountDeck.current=deck
+    defer {AccountDeck.current=original}
+    func verifyDetached() throws {
+        let visible=review.displaySnapshot.venues
+        let unfiltered=review.combined().venues
+        try check(visible.count==1 && unfiltered.count==1 && review.platformSnapshot(.cmt).venues.isEmpty,"hidden primary CMT in all views")
+        let counts=SubmissionIndex(venues:visible,ieee:[],elsevier:[])
+        let feeds=PanelFeed.list(counts,review,ieee,springer,tracker,publishers)
+        let cmtFeed=feeds.first{$0.id=="cmt"}!
+        try check(cmtFeed.records==0 && cmtFeed.historyCount==0 && !cmtFeed.showSection(filtered:false,showHistory:true),"hidden history")
+        try check(!PanelFeed.updates(feeds).contains{$0.id=="cmt"} && counts.totals.total==1,"no CMT footer or counts")
+        let papers=WidgetPapers(counts,venues:unfiltered,journals:[],trackers:[])
+        try check(papers.preview().listCount==1 && !papers.all.contains{$0.platform=="CMT"},"hidden sidebar details")
+        let export=try PortableExport.data(venues:unfiltered,journals:[],trackers:[])
+        try check(!String(decoding:export,as:UTF8.self).contains("\"CMT\""),"hidden CMT in export")
+        try check(try Data(contentsOf:cache)==cached,"account deletion must preserve papers")
+    }
+    try verifyDetached()
+    var vault=try AccountVault.create("fixture-pass",at:localAccount)
+    vault=try vault.saving(.init(cmt:secret))
+    func reloadProfiles() {NotificationCenter.default.post(name:.init("PaperDeck.profiles"),object:[UUID]())}
+    reloadProfiles()
+    try check(!offline.login.enabled && review.platformSnapshot(.cmt).venues.count==2,"disabling startup refresh must keep the account")
+    let profile=AccountVault.Profile(id:UUID(),portal:.cmt,name:secret.account,alias:"fixture",enabled:false)
+    let path=dir.appendingPathComponent("Profiles")
+    try FileManager.default.createDirectory(at:path,withIntermediateDirectories:true)
+    let extraSnapshot=Snapshot(date:"2026-01-13",venues:[venues[1]])
+    try JSONEncoder().encode(extraSnapshot).write(to:path.appendingPathComponent(profile.id.uuidString+".json"))
+    vault=try vault.saving(.init(extras:[.init(profile:profile,secret:secret)]))
+    reloadProfiles()
+    try check(review.platformSnapshot(.cmt).venues.map(\.console)==[venues[1].console],"only remaining profile visible")
+    try check(review.combined().venues.filter(\.isCMT).count==1,"no deleted primary in widget with extra profile")
+    try vault.remove()
+    reloadProfiles()
+    try verifyDetached()
+    print("PASS detached CMT hidden from dashboard, history, totals, footer, widget and export; startup off and other profile preserved")
+    let other=PortalLogin(.cmt,defaults:defaults,accountID:UUID())
+    other.apply(secret,automatic:true)
+    try check(other.enabled && !offline.connected,"additional CMT must not re-enable primary")
+    try await offline.syncCMT(first,readingWindow:true) { _,_ in throw SubmissionReadError("unexpected website request") }
+    try check(offline.snapshot.venues.count==1 && review.platformSnapshot(.cmt).venues.count==1,"reconnection mixed in a former account")
+    let oldFiles=try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil).filter{$0.lastPathComponent.hasPrefix("cmt-") && $0.pathExtension=="json"}
+    try check(try oldFiles.count==1 && Data(contentsOf:oldFiles[0])==cached,"missing detached account archive")
+    try check(offline.connected && restored().connected,"manual reconnection")
+    offline.login.apply(nil,automatic:false)
+    offline.login.apply(secret,automatic:true)
+    try check(offline.connected && restored().connected,"re-add account")
+    print("PASS removed CMT, legacy cache, manual/quiet refresh, restart, footer, multi-account, reconnect")
 }

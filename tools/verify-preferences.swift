@@ -17,7 +17,8 @@ import AppKit
 @MainActor final class PublisherStores {
     let taylor=IEEEStore(.taylor,defaults:UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!)
     let wiley=IEEEStore(.wiley,defaults:UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!)
-    var stores:[IEEEStore] { [taylor,wiley] }
+    let frontiers=IEEEStore(.frontiers,defaults:UserDefaults(suiteName:"PaperDeckFixtures."+AccountVault.location.deletingLastPathComponent().lastPathComponent)!)
+    var stores:[IEEEStore] { [taylor,wiley,frontiers] }
     var busy:Bool {false}
 }
 @MainActor final class AccountDeck {
@@ -85,6 +86,7 @@ import AppKit
         let testKey="mock-local-123"
         let first=AccountSecret(account:"fixture one",password:"A-Example-1")
         let tf=AccountSecret(account:"tf@example.invalid",password:"Demo-TF")
+        let fr=AccountSecret(account:"fr@example.invalid",password:"Demo-Frontiers")
         let cm=AccountSecret(account:"cm@example.invalid",password:"Demo-CMT")
         let wi=AccountSecret(account:"wi@example.invalid",password:"Demo-WI")
         let third=AccountSecret(account:"springer@example.invalid",password:"Demo-Three")
@@ -94,10 +96,10 @@ import AppKit
         if CommandLine.arguments.contains("--check-password-change") {
             defer { defaults.removePersistentDomain(forName:suite) }
             guard let (_,stored) = try? AccountVault.unlock(replacement,at:AccountVault.location),
-                  stored.review == updated, stored.ieee == second,stored.springer == third, stored.taylor==tf, stored.wiley==wi,stored.cmt==cm,
+                  stored.review == updated, stored.ieee == second,stored.springer == third, stored.taylor==tf, stored.wiley==wi,stored.cmt==cm,stored.frontiers==fr,
                   (try? AccountVault.unlock(testKey,at:AccountVault.location)) == nil
                   else { fatalError("App password change did not survive process restart") }
-            print("PASS fresh process accepts only the new password and preserves six accounts")
+            print("PASS fresh process accepts only the new password and preserves seven accounts")
             return
         }
         weak var handledPrompt:NSWindow?
@@ -175,7 +177,7 @@ import AppKit
                 guard sn.requests==1 && a.requests==2 && b.requests==1 && a.login.sessionAccount==nil && b.login.sessionAccount==nil && prompts==2 && ticks>0 else {
                     finish(2,"Failed login counts or UI heartbeat");return
                 }
-                done=true;finish(0,"PASS locked editor, cancellation, no credential handoff, six accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
+                done=true;finish(0,"PASS locked editor, cancellation, no credential handoff, seven accounts, asynchronous save, double-save guard, single-account edit and prompt count");return
             }
             if phase==7 && !Preferences.inUse {
                 phase=8;Preferences.show(a,b,sn,papers:{[.init(id:"test",title:"Sample Paper",detail:"Example #123",active:true,detected:false),.init(id:"auto",title:"Auto Paper",detail:"Example #4",active:true,detected:true),.init(id:"old",title:"Old Paper",detail:"Old #4",active:false,detected:false)]});return
@@ -210,6 +212,7 @@ import AppKit
                       field("Taylor & Francis 账号")?.stringValue==tf.account,
                       field("Wiley 账号")?.stringValue==wi.account,
                       field("CMT 账号")?.stringValue==cm.account,
+                      field("Frontiers 账号")?.stringValue==fr.account,
                       children.compactMap({$0 as? NSTextField}).filter({$0.accessibilityLabel()?.hasSuffix(" 密码")==true}).allSatisfy({$0.isHidden && $0.stringValue.isEmpty}),
                       let eye=buttons.first(where:{$0.toolTip=="显示密码"}) else {finish(2,"masked list leaked or hid an account");return}
                 guard mask.isEnabled else{return}
@@ -304,7 +307,7 @@ import AppKit
                     stored.review==updated,stored.ieee==second,stored.springer==third,p.stringValue=="unsaved login draft",
                     author.stringValue=="Not saved",a.requests==1,b.requests==1,
                     children.compactMap({$0 as? NSTextField}).contains(where:{$0.stringValue.contains("App 密码已修改")})
-                    else{finish(2,"Password change did not preserve the six accounts and drafts");return}
+                    else{finish(2,"Password change did not preserve the seven accounts and drafts");return}
                 p.stringValue=updated.password
                 author.stringValue="Example Name"
                 print("PASS immediate password dialog, cancel, minimum length, mismatch, new key, old key rejected and drafts preserved")
@@ -332,8 +335,8 @@ import AppKit
                     select(Portal.managed.count+tag)
                     guard !fields[1].superview!.isHidden && fields[1].stringValue=="draft" else {finish(2,"lost extra draft");return}
                 }
-                print("PASS profile switcher hit testing, isolated drafts, all six platforms")
-                done=true;finish(0,"PASS reopened six saved accounts using the new App password");return
+                print("PASS profile switcher hit testing, isolated drafts, all seven platforms")
+                done=true;finish(0,"PASS reopened seven saved accounts using the new App password");return
             }
             if phase==11 || phase==13 {phase+=1;rule.performClick(nil);return}
             if phase==15 {
@@ -384,6 +387,8 @@ import AppKit
                 field("Wiley 密码")?.stringValue=wi.password
                 field("CMT 账号")?.stringValue=cm.account
                 field("CMT 密码")?.stringValue=cm.password
+                field("Frontiers 账号")?.stringValue=fr.account
+                field("Frontiers 密码")?.stringValue=fr.password
                 phase=2
                 save.performClick(nil)
                 save.performClick(nil)

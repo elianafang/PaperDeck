@@ -267,7 +267,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                            springer:requested && enabled[2] ? accounts.springer:nil,
                                            taylor:requested && enabled[3] ? accounts.taylor:nil,
                                            wiley:requested && enabled[4] ? accounts.wiley:nil,
-                                           cmt:requested && enabled[5] ? accounts.cmt:nil, extras:requested ? accounts.extras?.filter(\.profile.enabled):nil)
+                                           cmt:requested && enabled[5] ? accounts.cmt:nil,
+                                           frontiers:requested && enabled[6] ? accounts.frontiers:nil, extras:requested ? accounts.extras?.filter(\.profile.enabled):nil)
         do {
             try MacAutoLogin.replace(selected,vault:vault,at:AccountVault.location)
             return true
@@ -317,7 +318,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     case .openReview: if !review.refreshing {review.refresh(quiet:true)}
                     case .springer: if !springer.refreshing {springer.refresh(quiet:true)}
                     case .cmt: AccountDeck.current?.cmt.refresh(quiet:true)
-                    case .taylor, .wiley: AccountDeck.current?.publishers.stores.first{$0.login === login}?.refresh(quiet:true)
+                    case .bmj: break
+                    case .taylor, .wiley, .frontiers: AccountDeck.current?.publishers.stores.first{$0.login === login}?.refresh(quiet:true)
                     }
                 }
             } catch {
@@ -346,7 +348,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             guard !finished,Self.current === self,locked,!saving else {return}
             configureRows(.init())
             loadProfiles(names)
-            for (row,name) in zip(rows,[names?.review,names?.ieee,names?.springer,names?.taylor,names?.wiley,names?.cmt]) {
+            for (row,name) in zip(rows,[names?.review,names?.ieee,names?.springer,names?.taylor,names?.wiley,names?.cmt,names?.frontiers]) {
                 row.protect(name,owner:self)
             }
             updatePickers()
@@ -377,7 +379,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 for row in rows.dropFirst(Portal.managed.count) {
                     row.unlock(accounts.extras?.first(where:{$0.profile.id == row.login.accountID})?.secret)
                 }
-                for (row,record) in zip(rows,[accounts.review,accounts.ieee,accounts.springer,accounts.taylor,accounts.wiley,accounts.cmt]) {
+                for (row,record) in zip(rows,[accounts.review,accounts.ieee,accounts.springer,accounts.taylor,accounts.wiley,accounts.cmt,accounts.frontiers]) {
                     row.unlock(record)
                 }
                 updatePickers()
@@ -393,7 +395,8 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func configureRows(_ accounts:AccountVault.Accounts){
         let entries=[(review.login,accounts.review),(ieee.login,accounts.ieee),(springer.login,accounts.springer),
-                     (publishers.taylor.login,accounts.taylor),(publishers.wiley.login,accounts.wiley),(cmt.login,accounts.cmt)]
+                     (publishers.taylor.login,accounts.taylor),(publishers.wiley.login,accounts.wiley),(cmt.login,accounts.cmt),
+                     (publishers.frontiers.login,accounts.frontiers)]
         accountArea.frame.size.height=Layout.securityHeight+CGFloat(entries.count)*Layout.rowHeight+40
         rows=entries.enumerated().map { index, entry in
             let y=Layout.securityHeight+CGFloat(entries.count-1-index)*Layout.rowHeight
@@ -489,7 +492,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         mark()
     }
     private func draftVault(_ edits:[AccountSecret?]) throws -> AccountVault.Accounts {
-        var result=AccountVault.Accounts(review:edits[0],ieee:edits[1],springer:edits[2],taylor:edits[3],wiley:edits[4],cmt:edits[5])
+        var result=AccountVault.Accounts(review:edits[0],ieee:edits[1],springer:edits[2],taylor:edits[3],wiley:edits[4],cmt:edits[5],frontiers:edits[6])
         var seen=Set<String>(), extras=[AccountVault.Extra](), aliases=[String:String]()
         for (i,row) in rows.enumerated() {
             guard let secret=edits[i] else {continue}
@@ -996,6 +999,11 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let enrollment=deviceOK && useDevice && !initialDevice && enabled
             let toggled=record != nil && enabled != login.enabled
             guard changed || toggled || enrollment else { continue }
+            if login.portal == .cmt && changed && row.original?.account != record?.account {
+                // Invalidate the previous session before queuing the WebKit cleanup.
+                login.apply(nil,automatic:false)
+                login.hide()
+            }
             if !enabled {login.disable()}
             else if changed || toggled {login.enable()}
             let start=enabled && deviceOK && !login.paused && !login.limited

@@ -6,7 +6,9 @@ import WebKit
 struct IEEEManuscript: Codable, TrackedSubmission {
     var byline: AuthorByline? = nil
     var number: String
-    let title, status: String
+    var title: String
+    let status: String
+    var bmjDirect: Bool? = nil
     var publication: String
     let overview: URL?
     var authorRoles: [AuthorRole]? = nil
@@ -57,8 +59,8 @@ struct IEEESnapshot: Codable {
 // Preserve dashboard caches and cookie-only connections across upgrades.
 @MainActor
 final class PublisherStores: ObservableObject {
-    let taylor=IEEEStore(portal:.taylor), wiley=IEEEStore(portal:.wiley)
-    var stores:[IEEEStore] { [taylor,wiley] }
+    let taylor=IEEEStore(portal:.taylor), wiley=IEEEStore(portal:.wiley), frontiers=IEEEStore(portal:.frontiers), bmj=IEEEStore(portal:.bmj)
+    var stores:[IEEEStore] { [taylor,wiley,frontiers,bmj] }
     private var changes: AnyCancellable?
     init() {
         changes = Publishers.MergeMany(stores.map(\.objectWillChange)).sink { [weak self] in
@@ -146,21 +148,21 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         if let dashboard=portal.authorDashboard {
             navigation.onFinish = { [weak self] url in
                 guard let self, self.manualSignIn, self.login.visible, !self.refreshing,
-                      dashboard.host == url.host, url.path == "/dashboard" else { return }
+                      portal.isDashboard(url) else { return }
                 self.login.readConsole?()
             }
             login.conferenceList = { [weak self] in
                 guard let self, !self.refreshing, self.login.canStartRequest() else { return }
                 // Start from the publisher, never replay a previous POST or OAuth URL.
                 self.manualSignIn = true
-                self.navigation.load(dashboard, in:self.browser)
+                self.navigation.load(portal == .bmj ? Portal.bmjHome : dashboard, in:self.browser)
                 self.login.consoleFeedback(.idle)
             }
             login.readConsole = { [weak self] in
                 guard let self, !self.refreshing, let url=self.browser.url, !self.browser.isLoading,
                       self.navigation.failure == nil, self.login.canStartRequest() else { return }
-                guard dashboard.host == url.host, portal.permits(url), url.path == "/dashboard" else {
-                    self.login.consoleFeedback(.failed("请先完成官网登录，返回作者投稿列表后再读取"))
+                guard portal.isDashboard(url) else {
+                    self.login.consoleFeedback(.failed(portal == .bmj ? "请先查询稿号或用 ORCID 登录，看到结果后再读取" : "请先完成官网登录，返回作者投稿列表后再读取"))
                     return
                 }
                 self.readCurrentDashboard = true
@@ -205,6 +207,14 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             manualSignIn = login.portal.usesAuthorDashboard
             login.show(browser)
             login.consoleFeedback(status)
+            return
+        }
+        if login.portal == .bmj {
+            guard !refreshing else {return}
+            manualSignIn=true
+            login.show(browser)
+            navigation.load(Portal.bmjHome,in:browser)
+            login.consoleFeedback(.partial("输入稿号查询单篇，或用 ORCID 登录查看投稿历史。显示结果后点「读取投稿」。"))
             return
         }
         connecting=true
@@ -260,6 +270,10 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 login.finish()
             }
             do {
+                if login.portal == .bmj {
+                    try await refreshBMJ()
+                    return
+                }
                 if login.portal.usesAuthorDashboard {
                     try await refreshDashboard(quiet:quiet)
                     return
@@ -323,6 +337,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     nonisolated static func publisherRows(_ json:String, portal:Portal, previous:[IEEEManuscript]) throws -> [IEEEManuscript] {
         guard portal == .springer || portal.usesAuthorDashboard else { throw SubmissionReadError("平台不匹配") }
         var rows = try JSONDecoder().decode([IEEEManuscript].self, from:Data(json.utf8))
+        let singleBMJRead = portal == .bmj && rows.count == 1 && rows[0].bmjDirect == true
         var ids=Set<String>()
         for i in rows.indices {
             rows[i].springer = portal == .springer ? true : nil
@@ -333,6 +348,17 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             guard !paper.title.isEmpty, !paper.publication.isEmpty, !paper.number.isEmpty,
                   !paper.status.isEmpty, paper.overview == nil, ids.insert(paper.attemptID).inserted
             else { throw SubmissionReadError(portal.rawValue + " 列表不完整，已保留原记录") }
+            if portal == .bmj {
+                guard Portal.bmjArticle(paper.number) != nil else {throw SubmissionReadError("请核对 BMJ 稿号")}
+                if let old=previous.first(where:{$0.attemptID==paper.attemptID}) {
+                    // A lookup of a known article must not disconnect the ORCID history.
+                    if old.bmjDirect != true {rows[i].bmjDirect=nil}
+                    if paper.title == paper.number {rows[i].title=old.title}
+                    if paper.publication=="BMJ" {rows[i].publication=old.publication}
+                    rows[i].submittedAt=paper.submittedAt ?? old.submittedAt
+                }
+                continue
+            }
             let sameJournal=previous.filter { $0.source==paper.source && $0.publication==paper.publication }
             let exact=sameJournal.first { $0.number==paper.number }
             let aliases=sameJournal.filter { $0.title==paper.title &&
@@ -344,17 +370,77 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             }
         }
         guard Set(rows.map(\.attemptID)).count == rows.count else { throw SubmissionReadError("请核对 " + portal.rawValue + " 重复稿件") }
-        if !previous.isEmpty && Set(rows.map(\.attemptID)).isDisjoint(with:previous.map(\.attemptID)) {
+        if portal != .bmj && !previous.isEmpty && Set(rows.map(\.attemptID)).isDisjoint(with:previous.map(\.attemptID)) {
             throw SubmissionReadError(portal.rawValue + " 未返回原有稿件，请核对账号，原记录已保留")
         }
         if portal.usesAuthorDashboard {
             let current=Set(rows.map(\.attemptID))
             for var prior in previous where prior.source==portal.rawValue && !current.contains(prior.attemptID) {
-                prior.retained=true
+                if !singleBMJRead {prior.retained=true}
                 rows.append(prior)
             }
         }
         return rows.sorted { ($0.submittedAt ?? 0) > ($1.submittedAt ?? 0) }
+    }
+
+    // Read only a page opened by the author or a previously confirmed article.
+    // A partial run never replaces the last good snapshot or sends alerts.
+    private func refreshBMJ() async throws {
+        let previous=snapshot?.manuscripts ?? []
+        let portal=Portal.bmj
+        guard let home=portal.authorDashboard, let file=Bundle.main.url(forResource:"PublisherPortal",withExtension:"js")
+        else {throw SubmissionReadError("找不到 BMJ 读取脚本")}
+        let script=try String(contentsOf:file,encoding:.utf8)
+        login.begin()
+        let interactive=readCurrentDashboard
+        var targets=[URL]()
+        if interactive {
+            guard let page=browser.url,portal.isDashboard(page) else {throw SubmissionReadError("请先查询稿号或登录 ORCID")}
+            targets=[page]
+        } else {
+            guard !login.visible else {throw SubmissionReadError("请在 BMJ 结果页点「读取投稿」")}
+            if previous.isEmpty || previous.contains(where:{$0.bmjDirect != true}) {targets.append(home)}
+            targets += previous.filter{$0.bmjDirect==true}.compactMap{Portal.bmjArticle($0.number)}
+            guard !targets.isEmpty else {throw SubmissionReadError("请从 BMJ 官网添加投稿")}
+        }
+        var collected=[IEEEManuscript]()
+        for target in targets {
+            try Task.checkCancellation()
+            guard login.canStartRequest() else {throw SubmissionReadError(login.limitMessage)}
+            if target != home && collected.contains(where:{$0.number.lowercased()==target.lastPathComponent.lowercased()}) {continue}
+            if !interactive {navigation.load(target,in:browser)}
+            let deadline=ProcessInfo.processInfo.systemUptime+50
+            let job=UUID().uuidString
+            var last="",done=false
+            while ProcessInfo.processInfo.systemUptime<deadline {
+                try await Task.sleep(nanoseconds:500_000_000)
+                try login.checkLimit()
+                if let failure=navigation.failure {throw failure}
+                if interactive && !login.visible {throw CancellationError()}
+                if !interactive && login.visible {throw CancellationError()}
+                guard !browser.isLoading,let page=browser.url else {continue}
+                guard portal.isDashboard(page),page.path==target.path else {break}
+                let value=try await browser.callAsyncJavaScript("return "+script,arguments:["bmjJob":job],in:nil,contentWorld:.defaultClient) as? String
+                guard browser.url==page,let value,!value.isEmpty else {last="";continue}
+                if value=="rate-limited" {login.limit();throw SubmissionReadError(login.limitMessage)}
+                if value=="signin" {break}
+                if value != last {last=value;continue}
+                if value=="incomplete" {throw SubmissionReadError("BMJ 列表不完整，请清除筛选并从首页读取。已保留原记录")}
+                let batch=try JSONDecoder().decode([IEEEManuscript].self,from:Data(value.utf8))
+                guard !batch.isEmpty, target.path==home.path || (batch.count==1 && batch[0].number.lowercased()==target.lastPathComponent.lowercased())
+                else {break}
+                collected += batch
+                done=true
+                break
+            }
+            if !done {throw SubmissionReadError("请打开 BMJ 核对稿号或完成 ORCID 登录，已保留原记录")}
+        }
+        let raw=String(decoding:try JSONEncoder().encode(collected),as:UTF8.self)
+        let rows=blocks.keeping(try Self.publisherRows(raw,portal:portal,previous:previous),replacing:previous)
+        try Task.checkCancellation()
+        try save(IEEESnapshot(date:Date(),manuscripts:rows))
+        login.signedIn()
+        status=Self.refreshOutcome(rows,automatic:false)
     }
 
     private func refreshDashboard(quiet:Bool) async throws {
@@ -365,7 +451,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         let manual=SubmissionReadError(portal.rawValue+" 需要登录，请点 ↗ 完成后刷新")
         login.begin()
         // Don't navigate away from an in-progress sign-in or challenge.
-        if !readCurrentDashboard && !(login.visible && browser.url != nil && browser.url?.host != url.host && navigation.failure == nil) {
+        if !readCurrentDashboard && !(login.visible && browser.url != nil && browser.url.map({ !portal.isDashboard($0) }) == true && navigation.failure == nil) {
             manualSignIn = false
             navigation.load(url,in:browser)
         }
@@ -395,7 +481,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 return
             }
             guard portal.permits(page) else { throw manual }
-            if page.host != url.host {
+            if !portal.isDashboard(page) {
                 last=""
                 if !manualSignIn && ((login.enabled && !login.paused) || login.attempted) {
                     do {
@@ -424,7 +510,6 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 status = .running("正在前往官网登录页…")
                 continue
             }
-            guard page.path == "/dashboard" else { continue }
             let result=try? await browser.callAsyncJavaScript("return "+script,arguments:[:],in:nil,contentWorld:.defaultClient) as? String
             guard browser.url==page, !browser.isLoading, let result, !result.isEmpty else {last="";continue}
             if result=="rate-limited" { login.limit(); throw SubmissionReadError(login.limitMessage) }

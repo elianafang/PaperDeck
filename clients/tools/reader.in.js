@@ -18,9 +18,13 @@
       if (result==='rate-limited') return fail(result);
       return pack(JSON.parse(result).map(row=>({...row,source:'Springer Nature'})));
     }
-    if(['https://rp.tandfonline.com','https://authors.wiley.com'].includes(location.origin)){
-      const source=location.hostname==='rp.tandfonline.com'?'Taylor & Francis':'Wiley';
+    if(['https://whereismypaper.bmj.com','https://rp.tandfonline.com','https://authors.wiley.com','https://www.frontiersin.org'].includes(location.origin)){
+      const bmjJob='__RUN_ID__';
+      const source=location.hostname==='whereismypaper.bmj.com'?'BMJ':location.hostname==='www.frontiersin.org'?'Frontiers':location.hostname==='rp.tandfonline.com'?'Taylor & Francis':'Wiley';
       const result=/*Publisher*/;
+      if(result==='signin')return fail('请登录 BMJ 的 ORCID 账号，或按稿号查询。');
+      if(source==='BMJ' && !result && !location.pathname.startsWith('/manuscript-details'))
+        return fail('输入稿号或使用 ORCID 登录，看到结果后再读取。');
       if(!result)return '';
       if(result==='incomplete')return fail(source+' 列表有筛选、分页或缺失字段，已保留原记录。');
       if(result==='rate-limited')return fail(result);

@@ -118,6 +118,8 @@ sealed partial class PaperDeck:Form {
         if(command=="https://paperdeck.local/connect/cmt")return "https://cmt3.research.microsoft.com/";
         if(command=="https://paperdeck.local/connect/springer")return "https://link.springernature.com/home/";
         if(command=="https://paperdeck.local/connect/taylor")return "https://rp.tandfonline.com/dashboard/";
+        if(command=="https://paperdeck.local/connect/bmj")return "https://whereismypaper.bmj.com/";
+        if(command=="https://paperdeck.local/connect/frontiers")return "https://www.frontiersin.org/my-frontiers/overview";
         if(command=="https://paperdeck.local/connect/wiley")return "https://authors.wiley.com/dashboard";
         const string china="https://paperdeck.local/connect/elsevier-cn";
         const string em="https://paperdeck.local/connect/elsevier-em/";
@@ -139,8 +141,9 @@ sealed partial class PaperDeck:Form {
     // Only a visible publisher window may handle ORCID. No secrets on these pages.
     static bool InteractiveOrcid(Uri u,string original) {
         if(u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="" ||
-           (original!="authors.wiley.com" && original!="rp.tandfonline.com"))return false;
+           (original!="authors.wiley.com" && original!="rp.tandfonline.com" && original!="whereismypaper.bmj.com" && original!="www.frontiersin.org"))return false;
         if(u.Host=="orcid.org")return true;
+        if(original=="whereismypaper.bmj.com"||original=="www.frontiersin.org")return false;
         if(original=="rp.tandfonline.com")return u.Host=="api.taylorfrancis.com" &&
             (u.AbsolutePath=="/v2/auth/user/auth/orcid" || u.AbsolutePath=="/v2/auth/user/auth/orcid/callback");
         return (u.Host=="wiley.scienceconnect.io" || u.Host=="scienceconnect.io") &&
@@ -173,7 +176,7 @@ sealed partial class PaperDeck:Form {
         f.FormClosed+=(s,e)=>popup=null;
         f.Show(this);
         try{
-            await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":null));
+            await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":null));
             if(f.IsDisposed)return;
             Configure(remote);
             var c=remote.CoreWebView2;
@@ -209,7 +212,7 @@ sealed partial class PaperDeck:Form {
                                 if(next!=null){pageReady=false;c.Navigate(next);continue;}
                                 result=json.Serialize(batch.Result());
                             }
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host=="publishingportal.ieee.org"?"IEEE":host=="cmt3.research.microsoft.com"?"CMT":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host=="publishingportal.ieee.org"?"IEEE":host=="cmt3.research.microsoft.com"?"CMT":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);

@@ -9,6 +9,7 @@ import WebKit
     let publishers:PublisherStores
     let review:PaperStore, cmt:PaperStore, ieee:IEEEStore, springer:IEEEStore
     private(set) var reviews=[PaperStore](), journals=[IEEEStore]()
+    private let accountFile:URL
     private var names:AccountVault.Names?
     private var observations=[AnyCancellable]()
     private var changes=[AnyCancellable]()
@@ -17,9 +18,19 @@ import WebKit
     var busy:Bool { cmt.refreshing || !running.isEmpty || reviews.contains(where:\.refreshing) || journals.contains(where:\.refreshing) }
     var extras:[any SubmissionRemoving] { reviews.map{$0 as any SubmissionRemoving}+journals.map{$0 as any SubmissionRemoving} }
     var extraLogins:[PortalLogin] {[cmt.login]+reviews.map(\.login)+journals.map(\.login)}
-    var extraStatuses:[SubmissionRefreshStatus] {[cmt.status]+reviews.map(\.status)+journals.map(\.status)}
+    var extraStatuses:[SubmissionRefreshStatus] {conferenceStores.dropFirst().map(\.status)+journals.map(\.status)}
     var visibleLogin:Bool { extraLogins.contains(where:\.visible) }
-    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores, cmt:PaperStore?=nil) {
+    // The primary store exists even without an account so the user can open
+    // CMT. A saved account with startup refresh turned off still owns its papers.
+    var primaryCMTAttached:Bool { cmt.connected || names?.cmt != nil }
+    fileprivate var conferenceStores:[PaperStore] {
+        (primaryCMTAttached ? [review,cmt] : [review]) + reviews
+    }
+    var hasCMTConnection:Bool {
+        ([cmt]+reviews).contains { $0.login.portal == .cmt && selected($0.login) && $0.connected }
+    }
+    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores, cmt:PaperStore?=nil, accountFile:URL=AccountVault.location) {
+        self.accountFile=accountFile
         self.publishers=publishers
         review=r; ieee=i; springer=s
         self.cmt=cmt ?? PaperStore.cmtStore()
@@ -40,7 +51,7 @@ import WebKit
         springer.objectWillChange.send()
     }
     private func reload(_ retry:[UUID]) {
-        let file=AccountVault.location
+        let file=accountFile
         let index=AccountVault.Names.read(at:file)
         if index == nil && FileManager.default.fileExists(atPath:file.path) {return}
         let profiles=index?.extras ?? []
@@ -59,8 +70,9 @@ import WebKit
         observations.removeAll()
         let previous=reviews, prior=journals
         reviews=[]; journals=[]; names=index
+        if !primaryCMTAttached && filter[.cmt] == Portal.cmt.storeID { filter[.cmt]=nil }
         var start=Set<UUID>()
-        var seen=Set(Portal.managed.map(\.storeID))
+        var seen=Set(Portal.tracked.map(\.storeID))
         for p in profiles where seen.insert(p.id).inserted {
             let url=file.deletingLastPathComponent().appendingPathComponent("Profiles/"+p.id.uuidString+".json")
             let login:PortalLogin
@@ -83,7 +95,7 @@ import WebKit
     }
     enum Reason {case manual,startup,hourly,edited(Set<UUID>)}
     func refresh(_ reason:Reason) {
-        for site in Portal.managed where !running.contains(site) {
+        for site in Portal.tracked where !running.contains(site) {
             let list=logins(site)
             running.insert(site)
             Task { @MainActor in
@@ -125,7 +137,7 @@ import WebKit
         changed()
     }
     private func logins(_ portal:Portal)->[PortalLogin] {
-        if portal == .openReview || portal == .cmt {return ([review,cmt]+reviews).map(\.login).filter{$0.portal==portal}}
+        if portal == .openReview || portal == .cmt {return conferenceStores.map(\.login).filter{$0.portal==portal}}
         return ([ieee,springer]+publishers.stores+journals).map(\.login).filter{$0.portal==portal}
     }
     func selected(_ login:PortalLogin)->Bool {
@@ -133,7 +145,8 @@ import WebKit
         return id == (login.accountID ?? login.portal.storeID)
     }
     func open(_ portal:Portal) {
-        if let match=([review,cmt]+reviews).first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
+        if let match=conferenceStores.first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
+        else if portal == .cmt { cmt.connect() }
         else {([ieee,springer]+publishers.stores+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
     }
     func label(_ login:PortalLogin)->String {
@@ -142,7 +155,8 @@ import WebKit
     }
     func status(_ portal:Portal, fallback:SubmissionRefreshStatus)->SubmissionRefreshStatus {
         let list=logins(portal)
-        guard list.count>1 else {return fallback}
+        guard !list.isEmpty else {return .idle}
+        if list.count == 1 && list[0].accountID == nil {return fallback}
         let options=list.filter(selected)
         let rows=options.map { login -> SubmissionRefreshStatus in
             if let item=([review,cmt]+reviews).first(where:{$0.login===login}) {return item.status}
@@ -219,14 +233,14 @@ import WebKit
 extension PaperStore {
     func combined(_ filtered:Bool=false)->Snapshot {
         guard let group=AccountDeck.current,group.review===self else {return snapshot}
-        let sets=([self,group.cmt]+group.reviews).filter{!filtered || group.selected($0.login)}.map(\.snapshot)
+        let sets=group.conferenceStores.filter{!filtered || group.selected($0.login)}.map(\.snapshot)
         return AccountDeck.merged(sets)
     }
     func platformSnapshot(_ site:Portal)->Snapshot {
         guard let group=AccountDeck.current, group.review===self else {
             return login.portal==site ? snapshot : Snapshot(date:"尚未同步",venues:[])
         }
-        let slots=([self,group.cmt]+group.reviews).filter{$0.login.portal==site && group.selected($0.login)}
+        let slots=group.conferenceStores.filter{$0.login.portal==site && group.selected($0.login)}
         return AccountDeck.merged(slots.map(\.snapshot))
     }
     var displayStatus:SubmissionRefreshStatus {AccountDeck.current?.status(login.portal,fallback:status) ?? status}

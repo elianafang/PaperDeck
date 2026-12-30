@@ -17,13 +17,16 @@ final class TestWeb:WKWebView {
         let sn=provider == .springer
         let dashboard=provider.authorDashboard?.absoluteString ?? (sn ? "https://link.springernature.com/home/" : or ? "https://openreview.net/" : "https://ieee.submission.researchexchange.com/submission/dashboard?userRole=all")
         let signin=provider == .taylor ? "https://accounts.taylorfrancis.com/identity/#/login" :
+            provider == .frontiers ? "https://www.frontiersin.org/people/login" :
             provider == .wiley ? "https://wiley.scienceconnect.io/login" : sn ? "https://idp.springernature.com/auth/personal/springernature" : or ? "https://openreview.net/login":"https://services10.ieee.org/idp/SSO.saml2"
-        let url=mode=="orcid" ? "https://orcid.org/signin" : mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
+        let url=provider == .bmj ? request.url!.absoluteString : mode=="orcid" ? "https://orcid.org/signin" : mode=="signup" ? "https://www.ieee.org/profile/public/createwebaccount/showCreateAccount.html" : mode=="reuse" ? dashboard:signin
         loaded.append(url)
         var login=sn ? #"<h1>Log in</h1><form method="post" action="/auth/personal" onsubmit="accept();return false"><input type="email"><input type="password"><button>Log in</button></form>"# : or ? #"<form><input id="email-input"><input id="password-input" type="password"><button type="button" onclick="accept()">Login to OpenReview</button></form>"# :
         #"<form method="post" action="/idp/SSO.saml2" onsubmit="return false"><input name="pf.username"><input type="password" name="pf.pass"><button type="submit" onclick="accept()">Sign in</button></form><a href="/help">Unable to sign in?</a><a href="/recovery">Unable to sign in</a>"#
         if provider == .taylor {
             login = #"<form onsubmit="accept();return false"><input name="inputEmail" id="inputEmail"><input name="password" type="password"><button type="submit" id="loginBtn">Login</button></form>"#
+        } else if provider == .frontiers {
+            login = #"<form onsubmit="accept();return false"><input name="emailAddress"><input name="password" type="password"><button type="submit" id="button-login">Log in with email</button></form>"#
         } else if provider == .wiley {
             login = ##"""
             <iframe hidden></iframe><form action="#" onsubmit="identify(this);return false"><input type="email" name="email" id="email-input"><button id="sign-in-btn" type="submit">继续</button></form>
@@ -53,6 +56,12 @@ final class TestWeb:WKWebView {
         let content:String
         switch mode {
         case "signup":content = #"<div>Registration CAPTCHA</div><a href="/signin" onclick="window.visits=(window.visits||0)+1;return false">Sign in</a>"#
+        case "bmj-id":
+            content = "<main><h1 id='msId'>"+request.url!.lastPathComponent+"</h1><div class='manuscriptDetailsContainer'><span class='detailLabel'>Status:</span><span class='detailValue'>Under review</span></div></main>"
+        case "bmj-history":
+            content = #"<main><ul class="articleListItems"><li class="cards"><div class="cards-item"><span class="cards-title">Manuscript ID</span><p class="cards-details">bmj-2025-123456</p></div><div class="cards-item"><span class="cards-title">Journal</span><p class="cards-details">The BMJ</p></div><div class="cards-item"><span class="cards-title">Manuscript title</span><p class="cards-details">Example article</p></div><div class="cards-item"><span class="cards-title">5 May 2026</span><p class="cards-details">Accepted</p></div></li></ul></main>"#
+        case "reuse" where provider == .frontiers:
+            content = #"<main><button role="tab" aria-selected="true">My Submissions</button><article data-manuscript-id="121"><h3>Example publisher paper</h3><p>Frontiers in Neuroscience</p><p>Interactive Review</p></article></main>"#
         case "reuse" where provider.usesAuthorDashboard:
             content = #"<h1>My submissions (1)</h1><table><thead><tr><th>Submission ID</th><th>Article title</th><th>Journal</th><th>Status</th></tr></thead><tbody><tr><td>F-12</td><td>Example publisher paper</td><td>Journal A</td><td>With Editor</td></tr></tbody></table>"#
         case "reuse":content=sn ? #"<main><h2>Your research</h2><button aria-controls="submitted" role="tab" aria-selected="true">Submitted (1)</button><section id="submitted"><article><h3>Example Springer paper</h3><div>Journal: Sample journal</div><p>Manuscript ID: X-01</p><p>Submission status: Under review</p></article></section></main>"# : or ? review:journal
@@ -167,7 +176,17 @@ struct Flow {
         let (_,accounts)=try AccountVault.unlock("test-only",at:tmp)
         precondition(accounts.review==test && accounts.ieee==test)
         print("PASS vault save, denial and unlock")
-        for source in [Portal.taylor,.wiley,.openReview,.ieee,.springer] {
+        web.provider = .bmj
+        for history in [true,false] {
+            let track=PortalRun(.bmj,assets:assets,defaults:defaults)
+            web.mode=history ? "bmj-history":"bmj-id"
+            if !history { track.bmjPlan=["bmj-2025-123456","bmjopen-2025-654321"] }
+            let result=try await track.run(in:web,account:nil)
+            let count=try Shared.validate(Data(result.utf8),source:"BMJ")
+            precondition(!track.attempted && count==(history ? 1:2))
+            print("PASS BMJ",web.mode,"WebKit refresh without stored credentials")
+        }
+        for source in [Portal.taylor,.wiley,.frontiers,.openReview,.ieee,.springer] {
             web.provider=source
             for mode in (source == .springer || source.usesAuthorDashboard) ? (source.usesAuthorDashboard ? ["orcid"] : [])+["login","reuse","verify","limit"] : (source == .ieee ? ["signup"] : [])+["login","reuse","prompt","verify","denied","limit"] {
                 defaults.set(mode=="prompt",forKey:CookieChoice.key)

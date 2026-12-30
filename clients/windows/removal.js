@@ -49,7 +49,7 @@ window.submissionRemoval=(()=>{
       if(ids.some(k=>removed.has(k))){
         skip.add(i);
         for(const k of ids)removed.add(k);
-      }else if(online && ['Springer Nature','Taylor & Francis','Wiley'].includes(p.source) && p.number!=='待分配稿号'){
+      }else if(online && ['Springer Nature','Taylor & Francis','Wiley','Frontiers'].includes(p.source) && p.number!=='待分配稿号'){
         const provisional=[p.source,p.venue,'pending:'+p.title].join('|');
         if(!removed.has(token(provisional))||removed.has(token('assigned:'+provisional)))continue;
         if(!candidates.has(provisional))candidates.set(provisional,new Map());

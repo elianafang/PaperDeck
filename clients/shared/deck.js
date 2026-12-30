@@ -22,11 +22,23 @@ function selectRole(next){
 const roleDot=role=>E('i','','dot r'+(role===Deck.roles[0]?1:role===Deck.roles[1]?2:3));
 let conferenceZone='AoE';
 let removalTokens=new Set();
+// Device-only, populated only by official page imports. An ordinary backup
+// must not opt someone into sending article IDs to a remote service.
+let bmjTracking={};
+window.bmjRefreshPlan=()=>{
+  const active=new Set(records.filter(p=>p.source==='BMJ').map(p=>p.id));
+  const values=Object.entries(bmjTracking).filter(([id])=>active.has(id)).map(([,value])=>value);
+  return [...new Set(values)].sort((a,b)=>Number(!!a)-Number(!!b));
+};
 let records=[],author='',filter=0,folded=new Set(),storageOK=true;
 try{
   const data=JSON.parse(localStorage.getItem(key)||'{"papers":[]}');
   records=Deck.restore(data.papers);
-  if(platform==='windows' && data.removed!==undefined){
+  for(const [id,value] of Object.entries(data.bmj||{})){
+    if(typeof value==='string' && id.startsWith('BMJ|') && (!value ||
+       (value.length<=80 && /^[a-z0-9]+(?:[-._][a-z0-9]+)+$/i.test(value) && id==='BMJ|'+value.toLowerCase())))bmjTracking[id]=value;
+  }
+  if((platform==='windows'||platform==='linux') && data.removed!==undefined){
     if(!Array.isArray(data.removed)||data.removed.some(t=>typeof t!=='string'))throw Error();
     removalTokens=new Set(data.removed);
   }
@@ -36,12 +48,14 @@ try{
 }catch{
   storageOK=false;notice('无法读取本机数据，已暂停写入。请检查存储权限。');
 }
-function save(next,name=author,zone=conferenceZone,resetView=false,removed=removalTokens){
+function save(next,name=author,zone=conferenceZone,resetView=false,removed=removalTokens,bmj=bmjTracking){
   let data;
   try{
     if(!storageOK)throw Error();
     // Commit the removal and its local exclusion together, including on quota failure.
     data={version:1,author:name,conferenceZone:zone,papers:next};
+    const keep=next.filter(p=>p.source==='BMJ' && Object.hasOwn(bmj,p.id));
+    if(keep.length)data.bmj=Object.fromEntries(keep.map(p=>[p.id,bmj[p.id]]));
     window.elsevier?.persist(data,next);
     if(removed.size)data.removed=[...removed];
     localStorage.setItem(key,JSON.stringify(data));
@@ -51,8 +65,10 @@ function save(next,name=author,zone=conferenceZone,resetView=false,removed=remov
   }
   if(name!==author && roleFilter){roleFilter='';folded=normalFolds||folded;}
   removalTokens=removed;
+  bmjTracking=data.bmj||{};
   records=next;author=name;conferenceZone=zone;
   window.elsevier?.reconcile(data);
+  window.linuxHost?.snapshot();
   if(author) $('author-start').hidden=true;
   render();
 }
@@ -294,6 +310,7 @@ function removeSubmission(id,permanent=false){
     return members.length>1?{...rest,transferMode,transferIDs:members}:rest;
   });
   save(remaining,author,conferenceZone,!remaining.length,removed);
+  window.linuxHost?.removed(paper.id);
   if(paper.source==='Elsevier')window.elsevier?.removed(paper.id);
   const rows=Deck.describe(remaining,author);
   const active=rows.filter(r=>r.active).length;
@@ -459,11 +476,11 @@ guide.onsubmit=e=>{
   catch(error){guide.elements.author.setCustomValidity(error.message);guide.elements.author.reportValidity();}
 };
 guide.elements.author.oninput=()=>guide.elements.author.setCustomValidity('');
-const urls=['https://openreview.net/','https://publishingportal.ieee.org/app/dashboard','https://webapps.elsevier.cn/st-wechat/manuscript-query','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard','https://cmt3.research.microsoft.com/'];
+const urls=['https://openreview.net/','https://publishingportal.ieee.org/app/dashboard','https://webapps.elsevier.cn/st-wechat/manuscript-query','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard','https://cmt3.research.microsoft.com/','https://www.frontiersin.org/my-frontiers/overview','https://whereismypaper.bmj.com/'];
 const bridge=platform==='ios'?'paperdeck://connect/':'https://paperdeck.local/connect/';
 function connect(i){
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
-  if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley','cmt'][i-3];return;}
+  if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley','cmt','frontiers','bmj'][i-3];return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
   show('查询 Elsevier 稿件');
   trackerForm($('view'),()=>modal.close());
@@ -473,7 +490,7 @@ function trackerForm(container,finish){
 }
 Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
-  info.append(E('b',s),E('small',['会议投稿','期刊投稿','按稿号查询','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿','Microsoft CMT · 会议投稿（试用）'][i]));
+  info.append(E('b',s),E('small',['会议投稿','期刊投稿','按稿号查询','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿','Microsoft CMT · 会议投稿（试用）','期刊投稿 · My Submissions','输入稿号或用 ORCID 登录'][i]));
   row.append(info,button(web?'官网 ↗':i===2?'查询投稿':'连接',()=>connect(i)));$('sources').append(row);
 });
 // Both automatic refresh and official-page imports may assign a final
@@ -482,8 +499,14 @@ function applySyncedRows(rows,profile){
   const assigned=new Map();
   const incoming=removalTokens.size?window.submissionRemoval.filter(rows,true):{rows,removed:removalTokens};
   const previous=records,next=Deck.merge(records,incoming.rows,true,assigned,profile);
-  save(next,author,conferenceZone,false,incoming.removed);
+  const bmj={...bmjTracking};
+  for(const row of incoming.rows)if(row.source==='BMJ'){
+    const id=Deck.fromSite(row).id;
+    if(bmj[id]!=='' || !row.bmjDirect)bmj[id]=row.bmjDirect?row.number:'';
+  }
+  save(next,author,conferenceZone,false,incoming.removed,bmj);
   updateDraftIDs(assigned);
+  window.linuxHost?.changes(previous,next,assigned,profile,incoming.rows);
   if(incoming.rows.some(p=>p.source==='Elsevier'))window.elsevier?.notify(previous,next,assigned);
   return incoming.rows.length;
 }

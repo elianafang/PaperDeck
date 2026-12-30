@@ -90,8 +90,8 @@ extension AccountVault.Profile {
     }
 }
 extension AccountVault.Accounts {
-    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ springerOn:Bool=true,_ taylorOn:Bool=true,_ wileyOn:Bool=true)->Self {
-        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,springer:springerOn ? springer:nil,taylor:taylorOn ? taylor:nil,wiley:wileyOn ? wiley:nil,extras:extras?.filter(\.profile.enabled),aliases:aliases)
+    func forRefresh(_ reviewOn:Bool,_ ieeeOn:Bool,_ springerOn:Bool=true,_ taylorOn:Bool=true,_ wileyOn:Bool=true,_ frontiersOn:Bool=true)->Self {
+        .init(review:reviewOn ? review:nil,ieee:ieeeOn ? ieee:nil,springer:springerOn ? springer:nil,taylor:taylorOn ? taylor:nil,wiley:wileyOn ? wiley:nil,frontiers:frontiersOn ? frontiers:nil,extras:extras?.filter(\.profile.enabled),aliases:aliases)
     }
 }
 
@@ -100,9 +100,9 @@ extension AccountVault.Accounts {
 struct RefreshSettings {
     var review=true, ieee=true, cookies=false
     var interval=30
-    var springer=true,taylor=true,wiley=true
+    var springer=true,taylor=true,wiley=true,frontiers=true
     func commit(_ previous:AccountVault.Accounts,_ next:AccountVault.Accounts,to defaults:UserDefaults) {
-        for (name,old,new) in [("OpenReview",previous.review,next.review),("IEEE",previous.ieee,next.ieee),("Springer Nature",previous.springer,next.springer),("Taylor & Francis",previous.taylor,next.taylor),("Wiley",previous.wiley,next.wiley)] {
+        for (name,old,new) in [("OpenReview",previous.review,next.review),("IEEE",previous.ieee,next.ieee),("Springer Nature",previous.springer,next.springer),("Taylor & Francis",previous.taylor,next.taylor),("Wiley",previous.wiley,next.wiley),("Frontiers",previous.frontiers,next.frontiers)] {
             if old?.account != new?.account {
                 defaults.set(true,forKey:"reset."+name)
                 defaults.removeObject(forKey:"connected."+name)
@@ -138,6 +138,7 @@ struct RefreshSettings {
         defaults.set(springer,forKey:"auto.Springer Nature")
         defaults.set(taylor,forKey:"auto.Taylor & Francis")
         defaults.set(wiley,forKey:"auto.Wiley")
+        defaults.set(frontiers,forKey:"auto.Frontiers")
         defaults.set(review,forKey:"auto.OpenReview")
         defaults.set(ieee,forKey:"auto.IEEE")
         defaults.set(cookies,forKey:CookieChoice.key)
@@ -166,7 +167,7 @@ final class Credentials: ObservableObject {
         }
         return active.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
             defaults.object(forKey:"auto.IEEE") as? Bool ?? true,
-            defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
+            defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true, defaults.object(forKey:"auto.Frontiers") as? Bool ?? true)
     }
     @Published var busy=false
     @Published var status=""
@@ -189,7 +190,7 @@ final class Credentials: ObservableObject {
                 }.value
                 guard generation==lockGeneration else {return}
                 let automatic=loaded.1.forRefresh(defaults.object(forKey:"auto.OpenReview") as? Bool ?? true,
-                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true)
+                    defaults.object(forKey:"auto.IEEE") as? Bool ?? true, defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true, defaults.object(forKey:"auto.Taylor & Francis") as? Bool ?? true, defaults.object(forKey:"auto.Wiley") as? Bool ?? true, defaults.object(forKey:"auto.Frontiers") as? Bool ?? true)
                 var warning=""
                 if defaults.bool(forKey:DeviceLogin.option) {
                     do {try await Task.detached {try writeLogin(automatic)}.value}
@@ -205,7 +206,7 @@ final class Credentials: ObservableObject {
         guard !busy,!locked else {return}
         let generation=lockGeneration,writeLogin=self.writeLogin
         let old=vault,previous=list,biometricsEnabled=biometrics
-        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.springer,settings.taylor,settings.wiley)
+        let automatic=accounts.forRefresh(settings.review,settings.ieee,settings.springer,settings.taylor,settings.wiley,settings.frontiers)
         busy=true
         let hadDeviceLogin=defaults.bool(forKey:DeviceLogin.option)
         let enableDevice=remember && !accounts.empty && deviceLogin
@@ -307,6 +308,7 @@ struct AccountSheet: View {
     @State private var snAuto=true
     @State private var tf=AdditionalLogin(portal:.taylor)
     @State private var wi=AdditionalLogin(portal:.wiley)
+    @State private var fr=AdditionalLogin(portal:.frontiers)
     @ObservedObject var store:Credentials
     let resume:Bool
     let textScale:CGFloat
@@ -335,6 +337,7 @@ struct AccountSheet: View {
         }
         tf=draft(.taylor,store.list.taylor)
         wi=draft(.wiley,store.list.wiley)
+        fr=draft(.frontiers,store.list.frontiers)
         snName=store.list.springer?.account ?? "";snPass=store.list.springer?.password ?? ""
         snAuto=defaults.object(forKey:"auto.Springer Nature") as? Bool ?? true
         orAlias=store.list.aliases?["openReview"] ?? ""
@@ -356,8 +359,9 @@ struct AccountSheet: View {
         let c=snName.trimmingCharacters(in:.whitespacesAndNewlines)
         guard c.isEmpty==snPass.isEmpty else {store.status="请补全 Springer Nature 账号或密码";return}
         let d=tf.user.trimmingCharacters(in:.whitespacesAndNewlines), e=wi.user.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard d.isEmpty==tf.password.isEmpty,e.isEmpty==wi.password.isEmpty else {store.status="请完整填写投稿账号和密码，或清空该平台的两栏。";return}
-        var seen=Set(["openReview|"+a.lowercased(),"ieee|"+b.lowercased(),"springer|"+c.lowercased(),"taylor|"+d.lowercased(),"wiley|"+e.lowercased()])
+        let f=fr.user.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard d.isEmpty==tf.password.isEmpty,e.isEmpty==wi.password.isEmpty,f.isEmpty==fr.password.isEmpty else {store.status="请完整填写投稿账号和密码，或清空该平台的两栏。";return}
+        var seen=Set(["openReview|"+a.lowercased(),"ieee|"+b.lowercased(),"springer|"+c.lowercased(),"taylor|"+d.lowercased(),"wiley|"+e.lowercased(),"frontiers|"+f.lowercased()])
         var profiles=[AccountVault.Extra]()
         for draft in extra {
             let user=draft.user.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -369,18 +373,19 @@ struct AccountSheet: View {
             let p=AccountVault.Profile(id:id,portal:draft.portal,name:user,alias:String(draft.alias.prefix(32)),enabled:draft.enabled)
             profiles.append(.init(profile:p,secret:.init(account:user,password:draft.password)))
         }
-        let aliases=["openReview":orAlias,"ieee":ieeeAlias,"springer":snAlias,"taylor":tf.alias,"wiley":wi.alias].filter{!$0.value.isEmpty}.mapValues{String($0.prefix(32))}
+        let aliases=["openReview":orAlias,"ieee":ieeeAlias,"springer":snAlias,"taylor":tf.alias,"wiley":wi.alias,"frontiers":fr.alias].filter{!$0.value.isEmpty}.mapValues{String($0.prefix(32))}
         let accounts=AccountVault.Accounts(review:a.isEmpty ? nil:AccountSecret(account:a,password:orPass),
                                            ieee:b.isEmpty ? nil:AccountSecret(account:b,password:ieeePass),
                                            springer:c.isEmpty ? nil:.init(account:c,password:snPass),
                                            taylor:d.isEmpty ? nil:.init(account:d,password:tf.password),
                                            wiley:e.isEmpty ? nil:.init(account:e,password:wi.password),
+                                           frontiers:f.isEmpty ? nil:.init(account:f,password:fr.password),
                                            extras:profiles.isEmpty ? nil:profiles,aliases:aliases.isEmpty ? nil:aliases)
         if remember && !accounts.empty {
             if pin != again {store.status="两次输入的 App 密码不同";return}
             if face && !store.biometrics && pin.isEmpty {store.status="首次启用生物识别，请设置并确认 App 密码。";return}
         }
-        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,cookies:acceptCookies,interval:interval,springer:snAuto,taylor:tf.enabled,wiley:wi.enabled)
+        let settings=RefreshSettings(review:orAuto,ieee:ieeeAuto,cookies:acceptCookies,interval:interval,springer:snAuto,taylor:tf.enabled,wiley:wi.enabled,frontiers:fr.enabled)
         store.save(accounts,remember:remember,pass:pin,face:face,settings:settings,deviceLogin:deviceLogin){
             close(sync)
         }
@@ -400,6 +405,7 @@ struct AccountSheet: View {
                     LoginFields(name:"Springer Nature",login:$snName,password:$snPass,automatic:$snAuto,alias:$snAlias)
                     LoginFields(name:"Taylor & Francis",login:$tf.user,password:$tf.password,automatic:$tf.enabled,alias:$tf.alias)
                     LoginFields(name:"Wiley",login:$wi.user,password:$wi.password,automatic:$wi.enabled,alias:$wi.alias)
+                    LoginFields(name:"Frontiers",login:$fr.user,password:$fr.password,automatic:$fr.enabled,alias:$fr.alias)
                     ForEach($extra){ $row in
                         LoginFields(name:row.portal.rawValue+" · "+(row.alias.isEmpty ? "附加账号":row.alias),login:$row.user,password:$row.password,automatic:$row.enabled,alias:$row.alias)
                     }.onDelete {extra.remove(atOffsets:$0)}

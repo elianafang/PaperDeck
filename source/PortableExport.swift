@@ -22,6 +22,7 @@ enum PortableExport {
                 "partial":byline?.complete != true,"rating":rating,"assessment":assessment,
                 "score":assessment.isEmpty ? rating:"OA "+assessment,
                 "date":date.map {fmt.string(from:Date(timeIntervalSince1970:$0))} ?? ""]
+            if source=="BMJ" {row["id"]="BMJ|"+number.lowercased()}
             if let progress {
                 row["statusUpdatedOn"]=progress.updated
                 row["reviewsCompleted"]=progress.completed

@@ -22,6 +22,7 @@
    const cmd={cmd:'elsevier',action,ticket,payload};
    if(platform==='ios')window.webkit.messageHandlers.deck.postMessage(cmd);
    else if(platform==='android')window.PaperDeck.post(JSON.stringify(cmd));
+   else if(platform==='linux')window.linuxHost.postMessage(JSON.stringify(cmd));
    else window.chrome.webview.postMessage(JSON.stringify(cmd));
  }
  function status(message,ok){
@@ -41,7 +42,7 @@
      };
      line.append(input,document.createTextNode(text));box.append(line);
    }
-   box.append(E('small',platform==='windows'?'跟随自动刷新设置，间隔至少一小时。':
+   box.append(E('small',(platform==='windows'||platform==='linux')?'跟随自动刷新设置，间隔至少一小时。':
      '在前台复查，回到应用时补查。间隔至少一小时，选择「仅手动」时暂停。'));
    parent.after(box);
  }
@@ -126,7 +127,7 @@
  // initial import, backup restoration, a local edit, or missing review fields.
  const removedThisRun=new Set();
  function notify(previous,next,assigned){
-   if(!options.alerts)return;
+   if(!options.alerts || platform==='linux'&&!window.linuxHost.alerts())return;
    const old=new Map(previous.filter(p=>p.source===source).map(p=>[assigned.get(p.id)||p.id,p]));
    if(!old.size)return;
    const events=new Set(),normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
@@ -273,7 +274,7 @@
      notice('请在 Elsevier 稿件旁点「重新查询」，获取可复查的详情页。');return true;
    }
    if(current||gap)return true;
-   if(automatic&&(!options.enabled||!interval||modal.open||document.hidden&&platform!=='windows'))return false;
+   if(automatic&&(!options.enabled||!interval||modal.open||document.hidden&&platform!=='windows'&&platform!=='linux'))return false;
    if(Date.now()<options.retry){if(!automatic)notice('Elsevier 暂时限流，请稍后再试。');return true}
    const batch={prompted:false};
    const active=new Set(Deck.describe(records,author).filter(p=>p.active&&p.status==='pending').map(p=>p.id));

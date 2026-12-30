@@ -112,7 +112,31 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     lower.number = "j-7"
     try check(blocks.keeping([lower,second]).map(\.number) == ["J-8"], "IEEE same-title and case")
     try check(IEEEStore(cache:journalURL,defaults:prefs).snapshot?.manuscripts.isEmpty == true, "journal reload")
-    for portal in [Portal.springer, .taylor, .wiley] {
+    let bmjPage = #" [{"number":"bmj-2025-123456","title":"bmj-2025-123456","publication":"BMJ","status":"With Editor","bmjDirect":true,"submittedAt":1781222400}]"#
+    let bmjList = #"[{"number":"bmj-2025-123456","title":"Example study","publication":"The BMJ","status":"Accepted"}]"#
+    let direct=try IEEEStore.publisherRows(bmjPage,portal:.bmj,previous:[])
+    let named=try IEEEStore.publisherRows(bmjList,portal:.bmj,previous:direct)
+    let back=try IEEEStore.publisherRows(bmjPage,portal:.bmj,previous:named)
+    try check(back.count==1 && back[0].title=="Example study" && back[0].publication=="The BMJ" &&
+              named[0].submittedAt==direct[0].submittedAt && back[0].attemptID==direct[0].attemptID,"BMJ identity and metadata")
+    var other=named[0]
+    other.number="bmj-2025-654321"
+    let lookup=try IEEEStore.publisherRows(bmjPage,portal:.bmj,previous:named+[other])
+    try check(back[0].bmjDirect != true && lookup.count==2 && lookup.allSatisfy{$0.bmjDirect != true && $0.retained != true},
+              "BMJ article lookup keeps ORCID history connected and other rows current")
+    let handoff=try PortableExport.data(venues:[],journals:named,trackers:[])
+    let encoded=String(decoding:handoff,as:UTF8.self)
+    try check(encoded.contains("BMJ|bmj-2025-123456") && !encoded.contains("bmjDirect"),"BMJ backup identity")
+    try check(history.changes(before:direct.map(\.alertRow),after:named.map(\.alertRow),hasBaseline:true).count==1,"BMJ decision alert")
+    let bmjFile=dir.appendingPathComponent("bmj.json")
+    try JSONEncoder().encode(IEEESnapshot(date:date,manuscripts:lookup)).write(to:bmjFile)
+    let bmjStore=IEEEStore(portal:.bmj,cache:bmjFile,defaults:prefs)
+    let bmjReloaded=bmjStore.snapshot?.manuscripts ?? []
+    try check(bmjReloaded.count==2 && bmjReloaded.allSatisfy{$0.bmjDirect != true},"BMJ reload preserves ORCID mode")
+    try check(try bmjStore.removeSubmission(named[0].attemptID,mode:.permanent),"BMJ delete")
+    try check(blocks.keeping(direct).isEmpty,"BMJ hidden title cannot undo permanent removal")
+    print("PASS BMJ guest ID, ORCID merge, protected title, alert, backup, permanent removal")
+    for portal in [Portal.springer, .taylor, .wiley, .frontiers] {
         var paper = first
         paper.springer = portal == .springer ? true : nil
         paper.publisher = portal.usesAuthorDashboard ? portal.rawValue : nil

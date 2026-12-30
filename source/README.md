@@ -10,7 +10,7 @@
 
 ## 多账号和字号
 
-打开「首选项 → 查看或修改账号」，在 OpenReview、CMT、IEEE、Springer Nature、Taylor & Francis 或 Wiley 旁边展开账号菜单，选择「添加账号」。输入账号和密码后点「保存」。可在同一菜单设置账号备注，例如「学校」和「实验室」。每个账号有自己的「启动刷新」选项。
+打开「首选项 → 查看或修改账号」，在 OpenReview、CMT、IEEE、Springer Nature、Taylor & Francis、Wiley 或 Frontiers 旁边展开账号菜单，选择「添加账号」。输入账号和密码后点「保存」。可在同一菜单设置账号备注，例如「学校」和「实验室」。每个账号有自己的「启动刷新」选项。
 
 主看板默认汇总全部账号。切换某个平台的账号可以只查看该账号的稿件，其他平台的选择保持不变。相同投稿会合并，通知中心小组件和跨端导出始终使用全部账号的汇总。移除附加账号后，其独有的稿件不再参与 Mac 汇总。
 
@@ -27,6 +27,18 @@ IEEE 数据来自 Publishing Portal 的 My Manuscripts。官网少返回稿件�
 在「首选项 → 查看或修改账号」填写 CMT 邮箱和密码。勾选「启动刷新」后，PaperDeck 会尝试自动登录，从 My Conferences 逐个读取会议的 Author Console。可在 CMT 旁添加其他账号。也可以从「投稿平台 → 打开 CMT」登录，在 My Conferences 点「读取投稿」。
 
 同时担任审稿人或主席时，请在官网把角色切换为 Author，再点「读取投稿」。看到安全验证时请本人完成。列表有筛选或分页时，请清除筛选并选择 All。只读取作者列表里的稿号、标题、状态和可见作者信息。尚未公布决定的新稿显示为「待定」。首次导入静默，后续新增或决定变化按通知设置提醒。
+
+## BMJ（试用）
+
+从菜单栏 → 投稿平台 → 打开 BMJ（稿号或 ORCID）进入 [Where Is My Paper?](https://whereismypaper.bmj.com/)。输入确认邮件中的稿号可查询单篇，也可以在官网通过 ORCID 授权后读取跨期刊的 Article History。显示结果后点击「读取投稿」。无需将 ORCID 密码交给 PaperDeck。
+
+只显示稿号时，先以稿号作为标题。登录后读到完整标题、期刊名时会合并到原记录。列表上的状态更新时间不会用作投稿日期。刷新只复查已连接的官网记录，遇到登录过期、限流或读取不完整时保留原数据。仅从备份导入不会自动发起新查询。
+
+## Frontiers（试用）
+
+打开「首选项 → 查看或修改账号」，填写 Frontiers 注册邮箱和密码。也可打开 [My Frontiers](https://www.frontiersin.org/my-frontiers/overview) 登录，选择 My Submissions。使用 ORCID 时请在官网完成授权。刷新会先复用已登录的会话，遇到安全验证请返回官网窗口处理。
+
+看板按期刊显示已投稿件的标题、稿号、提交日期和当前阶段（以官网显示为准），排除草稿、审稿邀请和编辑任务。若列表还有分页、筛选或缺少必要信息，保留上次同步的稿件。
 
 ## Taylor & Francis 和 Wiley（试用）
 
@@ -80,7 +92,7 @@ PaperDeck 在本机通过 [Elsevier 官方论文查询页](https://webapps.elsev
 
 ## 首选项
 
-打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。OpenReview、CMT、IEEE、Springer Nature、Taylor & Francis 和 Wiley 均可按账号设置「启动刷新」。Elsevier 已保存的有效详情页支持每小时复查，不参与账号启动登录。
+打开菜单栏小猫图标 → 首选项。修改署名、通讯标记和会议时区无需输入密码。点“保存”或按 ⌘S 生效。OpenReview、CMT、IEEE、Springer Nature、Taylor & Francis、Wiley 和 Frontiers 均可按账号设置「启动刷新」。Elsevier 已保存的有效详情页支持每小时复查，不参与账号启动登录。
 
 Springer Nature（试验性）优先复用官网会话，过期后按自动登录设置尝试一次，读取 Your research → Submitted。若投稿入口在登录前返回 HTTP 503，会尝试一次官方个人主页。仍不可用时保留上次记录，稍后点刷新即可。当前仅使用模拟稿件验证。
 

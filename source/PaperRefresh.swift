@@ -79,9 +79,9 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         super.init()
         snapshot.venues = snapshot.venues.filter { $0.isCMT == (portal == .cmt) }.map { filteredVenue($0) }
         reassignAuthors()
-        if login.limited { status = .failed(login.limitMessage) }
+        if login.limited && (portal != .cmt || connected) { status = .failed(login.limitMessage) }
         login.onRetryReady = { [weak self] in
-            guard let self, !self.refreshing else { return }
+            guard let self, !self.refreshing, self.login.portal != .cmt || self.connected else { return }
             self.status = .retryReady
         }
         navigation.onLimit = { [weak self] retry in self?.login.limit(retry) }
@@ -108,8 +108,22 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         snapshot = updated
     }
 
+    // CMT revisits previous consoles on refresh. Never seed a different
+    // account with those consoles, even if it uses the same primary slot.
+    private func retireCMTCache() throws {
+        guard login.portal == .cmt, !snapshot.venues.isEmpty else { return }
+        if FileManager.default.fileExists(atPath:cache.path) {
+            let archive=cache.deletingLastPathComponent().appendingPathComponent("cmt-"+UUID().uuidString+".json")
+            try FileManager.default.moveItem(at:cache,to:archive)
+        }
+        snapshot=Snapshot(date:"尚未同步",venues:[])
+        needsBaseline=true
+    }
+
     func resetLogin(refreshAfter:Bool) {
         guard !refreshing else { return }
+        do { try retireCMTCache() }
+        catch { status = .failed("无法归档原 CMT 账号的缓存"); return }
         clock.started()
         refreshing = true
         status = .running("正在清理旧会话…")
@@ -120,14 +134,21 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
             browser = login.makeBrowser()
             browser.navigationDelegate = navigation
             refreshing = false
-            status = login.limited ? .failed(login.limitMessage) : .idle
+            status = login.limited && (login.portal != .cmt || connected) ? .failed(login.limitMessage) : .idle
             if refreshAfter { refresh() }
         }
     }
 
     private var needsBaseline = false
     private var opened = false
-    var connected:Bool { opened || login.enabled || login.visible || snapshot.date != "尚未同步" || !snapshot.venues.isEmpty }
+    var connected:Bool {
+        if login.portal == .cmt {
+            // A local console snapshot survives account deletion. Only a configured
+            // account or a confirmed web session can opt back into bulk refresh.
+            return login.enabled || login.dashboardConnected || login.accountID != nil
+        }
+        return opened || login.enabled || login.visible || snapshot.date != "尚未同步" || !snapshot.venues.isEmpty
+    }
     func connect() {
         opened=true
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
@@ -149,6 +170,8 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     private(set) var clock=SubmissionClock()
     func refresh(quiet:Bool=false, retryPaused:Bool=false) {
         guard !refreshing else { return }
+        // Explicit “读取投稿” in an open CMT window is allowed to reconnect.
+        guard login.portal != .cmt || connected || (!quiet && login.visible) else { return }
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
         clock.started()
         refreshing = true
@@ -707,6 +730,9 @@ extension PaperStore {
                  load: (String,URL) async throws -> CMTConsole) async throws {
         guard login.portal == .cmt, [.author,.list,.empty,.emptyAuthor].contains(first.kind)
         else { throw SubmissionReadError("请从 CMT 作者控制台读取") }
+        if let deck=AccountDeck.current, deck.cmt === self, !deck.primaryCMTAttached {
+            try retireCMTCache()
+        }
         let baseline=snapshot.date != "尚未同步" && !needsBaseline
         login.signedIn()
         if first.kind == .author {

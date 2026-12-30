@@ -25,6 +25,7 @@ final class OfflinePortalWebView: WKWebView {
             case .taylor: address = "https://accounts.taylorfrancis.com/identity#/login"
             case .wiley: address = "https://wiley.scienceconnect.io/login"
             case .ieee: preconditionFailure("Use OfflineIEEE")
+            case .frontiers, .bmj: preconditionFailure("Use dedicated publisher fixtures")
             }
             html = """
             <p>\(page == .challenge ? "Verification code" : page == .denied ? "Incorrect password" : "Sign in")</p>

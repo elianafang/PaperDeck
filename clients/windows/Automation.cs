@@ -10,17 +10,17 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class PaperDeck {
-    static readonly string[] Sites={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"};
+    static readonly string[] Sites={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT","Frontiers"};
     static readonly string DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PaperDeck");
     bool syncing,updating;
     static string FileFor(string name)=>Path.Combine(DataRoot,name+".protected");
-    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}\z");
+    static bool Extra(string key)=>key!=null && System.Text.RegularExpressions.Regex.IsMatch(key,@"\A(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT|Frontiers)~[0-9a-f]{32}\z");
     static string Provider(string key)=>key.Split('~')[0];
     static IEnumerable<string> Logins(){
         return Sites.Concat(Directory.Exists(DataRoot)?Directory.GetFiles(DataRoot,"*.protected")
             .Select(path=>Path.GetFileNameWithoutExtension(path)).Where(Extra):Enumerable.Empty<string>());
     }
-    static bool IsAccountPublisher(string key)=>key!=null && (Provider(key)=="CMT" || Provider(key)=="Taylor & Francis" || Provider(key)=="Wiley");
+    static bool IsAccountPublisher(string key)=>key!=null && (Provider(key)=="CMT" || Provider(key)=="Taylor & Francis" || Provider(key)=="Wiley" || Provider(key)=="Frontiers");
     // Bind the publisher's cookies to the saved identity, not the anonymous browser
     // or another login. A password-only edit keeps the existing session.
     string PublisherSession(string key,string user){
@@ -153,6 +153,12 @@ sealed partial class PaperDeck {
             if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
             if(!req.TryGetValue("name",out name))return;
+            if(name=="BMJ"){
+                // ORCID stays in the interactive browser. No password or profile operations.
+                string article;
+                if(cmd=="sync"&&req.TryGetValue("article",out article))await Sync(name,article);
+                return;
+            }
             if(!Sites.Contains(name)&&!Extra(name))return;
             if(cmd=="openProfile" && Extra(name) && File.Exists(FileFor(name)) && popup==null && !syncing){
                 string site=Provider(name);
@@ -188,6 +194,7 @@ sealed partial class PaperDeck {
         return u.Scheme=="https"&&u.UserInfo==""&&u.IsDefaultPort&&
             (name=="Taylor & Francis"&&u.Host=="accounts.taylorfrancis.com"&&
                 (u.AbsolutePath=="/identity/"||u.AbsolutePath=="/identity")&&u.Fragment.Split('?')[0]=="#/login"||
+             name=="Frontiers"&&u.Host=="www.frontiersin.org"&&u.AbsolutePath=="/people/login"&&u.Fragment==""||
              name=="Wiley"&&u.Host=="wiley.scienceconnect.io"&&u.AbsolutePath=="/login"&&(u.Fragment==""||u.Fragment=="#")||
              name=="OpenReview"&&u.Host=="openreview.net"&&u.AbsolutePath=="/login"||
              name=="Springer Nature"&&u.Host=="idp.springernature.com"&&
@@ -230,7 +237,7 @@ sealed partial class PaperDeck {
         }
         public object Result(){return new{rows};}
     }
-    async Task Sync(string profile){
+    async Task Sync(string profile,string article=""){
         string name=Provider(profile);
         if(syncing||popup!=null){await Emit(new{kind="result",name=profile,reason="offline"});return;}
         syncing=true;
@@ -240,6 +247,11 @@ sealed partial class PaperDeck {
         WebView2 remote=null;
         try{
             var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant()));
+            if(name=="BMJ"){
+                if(article==null || article.Length>80 || article.Length>0 &&
+                   !System.Text.RegularExpressions.Regex.IsMatch(article,@"\A(?=.*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+\z")){reason="manual";return;}
+                baseUrl+="manuscript-details"+(article==""?"":"/"+article);
+            }
             var host=new Uri(baseUrl).Host;
             var batch=name=="CMT"?new CmtBatch():null;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);

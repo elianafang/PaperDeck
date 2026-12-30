@@ -16,17 +16,19 @@ import javax.crypto.spec.*;
 import org.json.*;
 
 final class Automation {
-    static final String[] SITES={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"};
+    static final String[] SITES={"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT","Frontiers"};
     static final String OR="https://openreview.net/";
     static final String IEEE="https://publishingportal.ieee.org/app/dashboard";
     static final String CMT="https://cmt3.research.microsoft.com/";
     static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
+    static final String BMJ="https://whereismypaper.bmj.com/";
+    static final String FRONTIERS="https://www.frontiersin.org/my-frontiers/overview";
     static final String WILEY="https://authors.wiley.com/dashboard";
     static final String SPRINGER="https://link.springernature.com/home/";
-    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT)~[0-9a-f]{32}");}
+    static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT|Frontiers)~[0-9a-f]{32}");}
     static String provider(String key){return key.split("~",2)[0];}
     static boolean publisher(String key){
-        return key!=null && ("CMT".equals(provider(key)) || "Taylor & Francis".equals(provider(key)) || "Wiley".equals(provider(key)));
+        return key!=null && ("CMT".equals(provider(key)) || "Taylor & Francis".equals(provider(key)) || "Frontiers".equals(provider(key)) || "Wiley".equals(provider(key)));
     }
     String browserIdentity(String key){
         if(publisher(key) && profilesAvailable()){
@@ -184,13 +186,13 @@ final class Automation {
             if("lock".equals(cmd)){if(request.getString("ticket").equals(editorID))lockEditor();return;}
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
-            if(!Arrays.asList(SITES).contains(name)&&!extra(name))return;
+            if(!Arrays.asList(SITES).contains(name)&&!extra(name)&&!("BMJ".equals(name)&&"sync".equals(cmd)))return;
             if(extra(name)&&("openProfile".equals(cmd)||"sync".equals(cmd))&&!profilesAvailable()){
                 emit(obj("kind","result","name",name,"reason","unsupported"));return;
             }
             if("openProfile".equals(cmd)&&extra(name)&&prefs.contains(name)&&job==null&&activity.site==null){
                 String site=provider(name);
-                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("CMT")?CMT:site.equals("Taylor & Francis")?TAYLOR:site.equals("Wiley")?WILEY:SPRINGER,name);return;
+                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("CMT")?CMT:site.equals("Taylor & Francis")?TAYLOR:site.equals("Frontiers")?FRONTIERS:site.equals("Wiley")?WILEY:SPRINGER,name);return;
             }
             if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
@@ -226,7 +228,11 @@ final class Automation {
             }
             if("sync".equals(cmd)){
                 if(job!=null||activity.site!=null||!foreground){emit(obj("kind","result","name",name,"reason","offline"));return;}
-                job=new Job(name);job.begin();
+                String id=request.optString("article","");
+                if("BMJ".equals(name) && (id.length()>80 || !id.isEmpty() && !id.matches("(?=.*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+"))){
+                    emit(obj("kind","result","name",name,"reason","manual"));return;
+                }
+                job=new Job(name);job.article=id;job.begin();
             }
         }catch(Exception e){
             if(job!=null&&job.profile.equals(name))job.finish("locked",null);
@@ -240,8 +246,9 @@ final class Automation {
     static boolean interactiveOrcid(String name,Uri u){
         String h=u.getHost(),p=u.getEncodedPath();
         if(!"https".equals(u.getScheme())||h==null||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
-        if(!"Taylor & Francis".equals(name)&&!"Wiley".equals(name))return false;
+        if(!"Taylor & Francis".equals(name)&&!"Wiley".equals(name)&&!"BMJ".equals(name)&&!"Frontiers".equals(name))return false;
         if("orcid.org".equals(h))return true;
+        if("BMJ".equals(name)||"Frontiers".equals(name))return false;
         if("Taylor & Francis".equals(name))return "api.taylorfrancis.com".equals(h) &&
             Arrays.asList("/v2/auth/user/auth/orcid","/v2/auth/user/auth/orcid/callback").contains(p);
         return ("scienceconnect.io".equals(h)||"wiley.scienceconnect.io".equals(h)) &&
@@ -254,6 +261,8 @@ final class Automation {
             ("new-api.taylorfrancis.com".equals(h) && ("/user-auth/authorize".equals(u.getEncodedPath()) ||
                 "/user-auth/callback".equals(u.getEncodedPath()) || (u.getEncodedPath()!=null&&u.getEncodedPath().startsWith("/user-auth/callback/")))) ||
             ("api.taylorfrancis.com".equals(h) && "/v2/auth/user/auth/authorize".equals(u.getEncodedPath()));
+        if("BMJ".equals(name))return "whereismypaper.bmj.com".equals(h);
+        if("Frontiers".equals(name))return "www.frontiersin.org".equals(h);
         if("Wiley".equals(name))return Arrays.asList("authors.wiley.com","wiley.scienceconnect.io").contains(h);
         if("Springer Nature".equals(name))return Arrays.asList("link.springernature.com","my-profile.springernature.com","idp.springernature.com").contains(h);
         if("CMT".equals(name))return "cmt3.research.microsoft.com".equals(h);
@@ -293,7 +302,7 @@ final class Automation {
         int generation;
         final String token=UUID.randomUUID().toString();
         final Runnable deadline=()->finish(attempted?"manual":"timeout",null);
-        String probe,reader;
+        String probe,reader,article="";
         CmtBatch cmt;
         Job(String site){profile=site;name=provider(site);}
         void begin()throws Exception{
@@ -304,6 +313,8 @@ final class Automation {
             if("CMT".equals(name)){start=CMT;cmt=new CmtBatch();}
             if("Springer Nature".equals(name))start=SPRINGER;
             if("Taylor & Francis".equals(name))start=TAYLOR;
+            if("BMJ".equals(name))start=BMJ+"manuscript-details"+(article.isEmpty()?"":"/"+article);
+            if("Frontiers".equals(name))start=FRONTIERS;
             if("Wiley".equals(name))start=WILEY;
             browser=activity.browser(profile);
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -424,6 +435,7 @@ final class Automation {
                 "Taylor & Francis".equals(name)&&"accounts.taylorfrancis.com".equals(u.getHost())&&
                     Arrays.asList("/identity/","/identity").contains(u.getEncodedPath())&&u.getEncodedFragment()!=null&&
                     "/login".equals(u.getEncodedFragment().split("[?]",2)[0])||
+                "Frontiers".equals(name)&&origin.equals("www.frontiersin.org/people/login")&&u.getFragment()==null||
                 "Wiley".equals(name)&&origin.equals("wiley.scienceconnect.io/login")&&android.text.TextUtils.isEmpty(u.getFragment())||
                 "CMT".equals(name)&&origin.equals("cmt3.research.microsoft.com/User/Login")&&android.text.TextUtils.isEmpty(u.getFragment())||
                 "IEEE".equals(name)&&origin.equals("services10.ieee.org/idp/SSO.saml2"))||prefs.getBoolean("pending."+profile,false)){

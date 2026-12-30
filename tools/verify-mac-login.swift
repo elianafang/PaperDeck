@@ -18,7 +18,8 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         let tf=AccountSecret(account:"tf@example.invalid",password:"test-taylor-secret")
         let wi=AccountSecret(account:"wi@example.invalid",password:"test-wiley-secret")
         let cm=AccountSecret(account:"cm@example.invalid",password:"test-cmt-secret")
-        let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm)
+        let fr=AccountSecret(account:"frontiers@example.invalid",password:"test-frontiers-secret")
+        let pair=AccountVault.Accounts(review:a,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm,frontiers:fr)
         let auto=MacAutoLogin.file(path)
         if CommandLine.arguments.last=="--publishers" {
             let app=NSApplication.shared
@@ -46,16 +47,16 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         switch CommandLine.arguments.last {
         case "--create":
             let v=try AccountVault.create("mock-123",at:path).saving(pair)
-            try MacAutoLogin.replace(.init(review:nil,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm),vault:v,at:path)
+            try MacAutoLogin.replace(.init(review:nil,ieee:b,springer:sn,taylor:tf,wiley:wi,cmt:cm,frontiers:fr),vault:v,at:path)
             let bytes=try Data(contentsOf:auto)
-            for s in [a.account,b.account,b.password,sn.account,sn.password,tf.account,tf.password,wi.account,wi.password,cm.account,cm.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
+            for s in [a.account,b.account,b.password,sn.account,sn.password,tf.account,tf.password,wi.account,wi.password,cm.account,cm.password,fr.account,fr.password,"mock-123"] {precondition(bytes.range(of:Data(s.utf8))==nil)}
             print("PASS local test key and encrypted login file")
         case "--browser":
             guard AccountVault.location.path == path.path else {exit(2)}
             let app=NSApplication.shared
             app.setActivationPolicy(.prohibited)
             Task { @MainActor in
-                do {try await checkBrowser();try await checkSpringer();try await checkPublishers(stored:[.taylor:tf,.wiley:wi]);exit(0)}
+                do {try await checkBrowser();try await checkSpringer();try await checkPublishers(stored:[.taylor:tf,.wiley:wi,.frontiers:fr]);exit(0)}
                 catch {print("FAIL isolated WebKit sign-in",error.localizedDescription);exit(4)}
             }
             DispatchQueue.global().asyncAfter(deadline:.now()+35){exit(5)}
@@ -70,12 +71,12 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             #endif
         case "--upgrade-read":
             guard try MacAutoLogin.read(.ieee,at:path)==b,
-                  try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm,
+                  try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm, try MacAutoLogin.read(.frontiers,at:path)==fr,
                   (try? MacAutoLogin.read(.openReview,at:path))==nil else { exit(6) }
             print("PASS upgraded process read opted-in fixture credentials without re-saving")
         case "--repair-test":
             let original = try Data(contentsOf:path)
-            let selected:Set<Portal> = [.ieee,.springer,.taylor,.wiley,.cmt]
+            let selected:Set<Portal> = [.ieee,.springer,.taylor,.wiley,.cmt,.frontiers]
             let prior=try Data(contentsOf:auto)
             guard (try? MacAutoLogin.restore(password:"wrong-fixture",enabled:selected,at:path)) == nil,
                   try Data(contentsOf:auto)==prior else {exit(8)}
@@ -84,7 +85,7 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             legacy.removeValue(forKey:"service")
             try JSONSerialization.data(withJSONObject:legacy).write(to:auto)
             try MacAutoLogin.restore(password:"mock-123",enabled:selected,at:path)
-            guard try MacAutoLogin.read(.ieee,at:path)==b, try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm,
+            guard try MacAutoLogin.read(.ieee,at:path)==b, try MacAutoLogin.read(.springer,at:path)==sn, try MacAutoLogin.read(.taylor,at:path)==tf, try MacAutoLogin.read(.wiley,at:path)==wi, try MacAutoLogin.read(.cmt,at:path)==cm, try MacAutoLogin.read(.frontiers,at:path)==fr,
                   (try? MacAutoLogin.read(.openReview,at:path))==nil, try Data(contentsOf:path)==original
             else {exit(9)}
             print("PASS legacy migration, original vault unchanged, opted-out account skipped and wrong password rejected")
@@ -94,6 +95,7 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             precondition((try? MacAutoLogin.read(.taylor,at:path))==tf)
             precondition((try? MacAutoLogin.read(.wiley,at:path))==wi)
             precondition((try? MacAutoLogin.read(.cmt,at:path))==cm)
+            precondition((try? MacAutoLogin.read(.frontiers,at:path))==fr)
             precondition((try? MacAutoLogin.read(.openReview,at:path))==nil)
             let v=try AccountVault.unlock("mock-123",at:path).0
             let next=try AccountVault.create("mock-456",at:path,replacing:v).saving(pair)
@@ -144,10 +146,10 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             }
             throw SubmissionReadError("offline timeout")
         }
-        for portal in [Portal.taylor,.wiley] {
+        for portal in [Portal.taylor,.wiley,.frontiers] {
             let home=portal.authorDashboard!
             let login=PortalLogin(portal,defaults:defaults)
-            let provider=URL(string:portal == .taylor ? "https://accounts.taylorfrancis.com/identity/#/login" : "https://wiley.scienceconnect.io/login")!
+            let provider=URL(string:portal == .frontiers ? "https://www.frontiersin.org/people/login" : portal == .taylor ? "https://accounts.taylorfrancis.com/identity/#/login" : "https://wiley.scienceconnect.io/login")!
             precondition(!login.enabled && portal.permits(provider) && portal.passwordPage(provider))
             let secret=stored[portal] ?? AccountSecret(account:"user@example.invalid",password:"fixture-password")
             if stored[portal] != nil {
@@ -157,7 +159,8 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             login.begin()
             let formTF=#"<form><input name="inputEmail" id="inputEmail"><input type="password" name="password"><button id="loginBtn" type="submit">LOGIN</button></form>"#
             let formWI=##"<form action="#"><input type="hidden" name="email" value="\##(secret.account)"><input type="password" name="password"><button type="submit">Sign in</button></form>"##
-            let route = portal == .wiley ? ["https://wiley.scienceconnect.io/api/oauth/2/orcid/start",
+            let formFR=#"<form><input name="emailAddress"><input type="password" name="password"><button id="button-login" type="submit">Log in with email</button><button type="submit">Continue with ORCID</button></form>"#
+            let route = portal == .frontiers ? [] : portal == .wiley ? ["https://wiley.scienceconnect.io/api/oauth/2/orcid/start",
                 "https://scienceconnect.io/proxy/api/oauth/2/orcid/start","https://scienceconnect.io/api/oauth/2/orcid/start",
                 "https://scienceconnect.io/proxy/api/oauth/2/orcid/callback?code=mock"] :
                 ["https://api.taylorfrancis.com/v2/auth/user/auth/orcid","https://api.taylorfrancis.com/v2/auth/user/auth/orcid/callback?code=mock"]
@@ -189,19 +192,21 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
                 let ok=try await view.callAsyncJavaScript("return window.clicks===1 && document.querySelector('input').value===expected",arguments:["expected":secret.account],in:nil,contentWorld:.page) as? Bool
                 guard ok==true,!login.attempted else {throw SubmissionReadError("CONNECT identity step")}
             }
-            try await page(portal == .taylor ? formTF:formWI)
+            try await page(portal == .frontiers ? formFR : portal == .taylor ? formTF:formWI)
             try await login.advance(view)
             try await login.advance(view)
             let ok=try await view.callAsyncJavaScript("return window.clicks===1 && document.querySelector('input').value===expected && document.querySelector('input[type=password]').value===password",arguments:["expected":secret.account,"password":secret.password],in:nil,contentWorld:.page) as? Bool
             guard ok==true,login.attempted else {throw SubmissionReadError(portal.rawValue+" did not submit once")}
             login.signedIn()
             login.begin()
-            try await page("<p>Verification code</p>"+(portal == .taylor ? formTF:formWI))
+            try await page("<p>Verification code</p>"+(portal == .frontiers ? formFR : portal == .taylor ? formTF:formWI))
             do {try await login.advance(view)} catch {}
             guard login.paused,!login.attempted else {throw SubmissionReadError("challenge was ignored")}
             login.apply(nil,automatic:false)
             print("PASS",portal.rawValue,stored[portal] == nil ? "session" : "isolated Keychain", "automatic submit once, pause on challenge")
-            let body=portal == .taylor
+            let body=portal == .frontiers
+                ? "<h1>My Submissions</h1><article data-manuscript-id='P-7'><h3>A study</h3><p>Interactive Review</p><p>Journal: Example</p></article><article><h3>Draft title</h3><p>In Preparation</p><p>Journal: Example</p></article>"
+                : portal == .taylor
                 ? "<table><tr><th>Title</th><th>Submission ID</th><th>Journal</th><th>Status</th></tr><tr><td>A study</td><td>P-7</td><td>Example</td><td>With Editor</td></tr></table>"
                 : "<article><h3>A study</h3><p>In Screening</p><p>Journal: Example</p><p>Manuscript ID: P-7</p></article>"
             let refusal=try await load(body,provider)
@@ -218,6 +223,20 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             precondition(partial=="incomplete")
             print("PASS offline WebKit",portal.rawValue,"list, login boundary, restart, incomplete page")
         }
+        let bmj=Portal.bmj
+        let paper=Portal.bmjArticle("bmj-2025-123456")!
+        precondition(!Portal.managed.contains(bmj) && Portal.tracked.contains(bmj))
+        precondition(bmj.isDashboard(paper) && !bmj.passwordPage(paper) && !bmj.isDashboard(Portal.bmjHome))
+        precondition(Portal.bmjArticle("../login")==nil && !bmj.permits(URL(string:"https://whereismypaper.bmj.com.example.invalid/")!))
+        precondition(bmj.isORCIDRoute(URL(string:"https://orcid.org/signin")!))
+        let item=#"<h1 id="msId">bmj-2025-123456</h1><div class="manuscriptDetailsContainer"><div><span class="detailLabel">Status:</span><span class="detailValue">Under review</span></div><div><span class="detailLabel">Submission date:</span><span class="detailValue">12 Jun 2026</span></div></div>"#
+        let guest=try await load(item,paper)
+        let mismatch=try await load(item,Portal.bmjArticle("bmj-2025-654321")!)
+        let landing=try await load(item,Portal.bmjHome)
+        guard guest.contains("Under review"),guest.contains("submittedAt"),mismatch=="incomplete",landing.isEmpty else {
+            throw SubmissionReadError("BMJ article boundary")
+        }
+        print("PASS offline WebKit BMJ anonymous status, submission date, ID guard and ORCID boundary")
         code=try String(contentsOfFile:"source/ElsevierPortal.js",encoding:.utf8)
         let cn="https://webapps.elsevier.cn/st-wechat/"
         let detail="""

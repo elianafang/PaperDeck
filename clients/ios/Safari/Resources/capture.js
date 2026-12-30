@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
- const source={'openreview.net':'OpenReview','ieee.submission.researchexchange.com':'IEEE','webapps.elsevier.cn':'Elsevier'}[location.hostname];
+ const source={'whereismypaper.bmj.com':'BMJ','www.frontiersin.org':'Frontiers','openreview.net':'OpenReview','ieee.submission.researchexchange.com':'IEEE','webapps.elsevier.cn':'Elsevier'}[location.hostname];
+ if(source==='BMJ' && !/^\/manuscript-details(?:\/[a-z0-9][a-z0-9._-]{1,79})?\/?$/i.test(location.pathname))return;
  if(source==='Elsevier' && location.pathname!=='/st-wechat/manuscript-status')return;
  if(!source || window!==top || location.protocol!=='https:'||location.port||location.username||location.password)return;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -8,6 +9,11 @@
  const until='limit.'+source;
  async function run(){
    if(active)return;
+   if(source==='Frontiers' && !/^\/my-frontiers\/(?:my-)?submissions\/?$/.test(location.pathname) &&
+      ![...document.querySelectorAll('h1,h2,[aria-selected=true],[aria-current=page],.active')].some(n=>
+        n.getClientRects().length && /^my submissions(?:\s*\(\d+\))?$/i.test(n.innerText.trim()))){
+     message='请先打开 My Submissions，再导入投稿。';return;
+   }
    active=true;
    try{
      if((await browser.storage.local.get(until))[until]>Date.now()){message='官网限流，请稍后重试';return;}

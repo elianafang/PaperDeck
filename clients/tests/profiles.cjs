@@ -76,7 +76,7 @@ async function verify(browser,dir,width,density) {
   });
   assert.ok(sizes[0]<sizes[1] && sizes[1]<sizes[2],String(sizes));
   if(result.platform!=='ios'){
-    assert.equal(await page.locator('.add-login').count(),6);
+    assert.equal(await page.locator('.add-login').count(),7);
     await page.locator('.add-login').nth(1).click();
     await page.locator('#account-lock input').first().fill('fixture-only');
     await page.locator('#account-lock [type=submit]').click();

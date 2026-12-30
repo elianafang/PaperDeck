@@ -143,7 +143,24 @@ func verifyRoles() {
     let alerts=PanelFeed.updates(data + [feed("New",0,.running("…")),feed("Warning",0,.failed("!"))])
     precondition(alerts.prefix(2).map(\.id)==["Warning","New"] && alerts.count==4)
     precondition(PanelFeed.updates([empty,archived]).isEmpty)
-    print("PASS dashboard empty, history, pending links, two-row status priority and overflow")
+    var zero = feed("CMT")
+    zero.configured = true
+    let details = PanelFeed.updates([feed("OpenReview",2,.succeeded("已复用登录")),
+        feed("IEEE",1,.failed("会话已过期，请点 ↗ 手动登录后刷新")),
+        feed("Wiley",1,.failed("要求安全验证，请点 ↗ 在官网完成")),
+        feed("Springer",1,.failed("连接网站超时")),
+        feed("Taylor",2,.running("正在验证登录…")),zero,
+        feed("elsevier",1,.succeeded("已复查 1 篇")),feed("bmj",1,.succeeded())])
+    precondition(details.map(\.loginState) == [.signIn,.verify,.check,.refreshing,.signedIn,.waiting,.synced,.synced])
+    precondition(details.filter{$0.loginState.attention}.count == 3)
+    precondition(details[1].refreshDetail.contains("安全验证") && details[4].refreshDetail.contains("已复用登录"))
+    precondition(feed("elsevier",1,.running("请完成 Elsevier 安全验证")).loginState == .verify)
+    precondition(feed("IEEE",1,.partial("1 个账号待检查")).loginState == .check)
+    precondition(feed("IEEE",1,.cancelled).loginState == .cancelled)
+    precondition(feed("IEEE",1,.retryReady).loginState == .retry)
+    zero.includeInUpdates = false
+    precondition(PanelFeed.updates([zero]).isEmpty)
+    print("PASS dashboard, full status list, authentication, verification, article tracking, zero papers and disconnected account")
     let rows = try! IEEEStore.springerRows("""
     [{"number":"1","title":"Example A","publication":"Journal A","status":"Peer review","submittedAt":12345678},
      {"number":"1","title":"Example B","publication":"Journal B","status":"Accepted","submittedAt":12345778},

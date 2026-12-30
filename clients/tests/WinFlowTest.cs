@@ -66,6 +66,7 @@ namespace Microsoft.Web.WebView2.WinForms {
                 if(!code.Contains("fixture-only"))throw new Exception("Missing simulated input");
                 submits++;success=true;
                 Navigate(Source.Contains("taylorfrancis")?"https://rp.tandfonline.com/dashboard/":
+                    Source.Contains("frontiersin")?"https://www.frontiersin.org/my-frontiers/overview":
                     Source.Contains("wiley")?"https://authors.wiley.com/dashboard":Source.Contains("springernature")?"https://link.springernature.com/home/":Source.Contains("cmt3.")?"https://cmt3.research.microsoft.com/":Source.Contains("ieee")?"https://publishingportal.ieee.org/app/dashboard":"https://openreview.net/");
                 return Task.FromResult("\"sent\"");
             }else if(scenario=="blocked")val="verify";
@@ -81,6 +82,8 @@ namespace Microsoft.Web.WebView2.WinForms {
                 Navigate("https://services10.ieee.org/idp/SSO.saml2");val="wait";
             }else if(Source=="https://rp.tandfonline.com/dashboard/"){
                 Navigate("https://accounts.taylorfrancis.com/identity/#/login");val="wait";
+            }else if(Source=="https://www.frontiersin.org/my-frontiers/overview"){
+                Navigate("https://www.frontiersin.org/people/login");val="wait";
             }else if(Source=="https://authors.wiley.com/dashboard"){
                 Navigate("https://wiley.scienceconnect.io/login");val="wait";
             }else val="credentials";
@@ -161,12 +164,27 @@ sealed partial class PaperDeck {
             StoreSecret(name,app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
             Console.WriteLine("PASS "+name+" dashboard and isolated login host");
         }
+        const string fr="www.frontiersin.org";
+        if(Target("https://paperdeck.local/connect/frontiers")!="https://"+fr+"/my-frontiers/overview" ||
+           !Sites.Contains("Frontiers") || !IsAccountPublisher("Frontiers") ||
+           !PasswordPage("Frontiers",new Uri("https://"+fr+"/people/login")) ||
+           PasswordPage("Frontiers",new Uri("https://"+fr+"/my-frontiers/overview")) ||
+           PasswordPage("Frontiers",new Uri("https://"+fr+".example.invalid/people/login")) ||
+           Allowed(new Uri("https://orcid.org/signin"),fr) || !InteractiveOrcid(new Uri("https://orcid.org/signin"),fr))
+            throw new Exception("Frontiers routes");
+        StoreSecret("Frontiers",app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
         StoreSecret("CMT",app.json.Serialize(new {username="demo",password="fixture-only",session="fixture"}));
         if(PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com.evil.invalid/User/Login")) ||
            PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com/User/Login#alt")) ||
            Allowed(new Uri("https://cmt3.research.microsoft.com.evil.invalid/"),"cmt3.research.microsoft.com"))throw new Exception("CMT isolation");
-        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT"}){
+        const string bmj="whereismypaper.bmj.com";
+        if(Sites.Contains("BMJ") || Target("https://paperdeck.local/connect/bmj")!="https://"+bmj+"/" ||
+           PasswordPage("BMJ",new Uri("https://"+bmj+"/login")) ||
+           !InteractiveOrcid(new Uri("https://orcid.org/signin"),bmj) || Allowed(new Uri("https://orcid.org/signin"),bmj))
+           throw new Exception("BMJ must be session-only");
+        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT","Frontiers","BMJ"}){
             var modes=new[]{"fresh","session","blocked","denied","429","attack"};
+            if(name=="BMJ")modes=new[]{"session","blocked","429","attack"};
             if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
             foreach(string mode in modes){
                 WebView2.profiles=0;

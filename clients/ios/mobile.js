@@ -33,7 +33,7 @@
  try{
    const saved=JSON.parse(localStorage.getItem('paperdeck.sync')||'{}');
    for(const name of Object.keys(saved)){
-     if(!sources.includes(name)&&!/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley)~[a-f0-9]{32}$/.test(name))continue;
+     if(!sources.includes(name)&&!/^(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|Frontiers)~[a-f0-9]{32}$/.test(name))continue;
      const row=saved[name];
      if(typeof row?.msg!=='string'||typeof row.ok!=='boolean')continue;
      const time=Number.isFinite(row.time)&&row.time>0&&row.time<=8640000000000000?row.time:undefined;
@@ -115,6 +115,7 @@
    action.disabled=refresh.disabled;
    action.textContent=refresh.disabled?'刷新中，稍后可打开账号设置':'账号与自动登录  ›';
    $('elsevier-once').disabled=refresh.disabled;
+   $('bmj-open').disabled=refresh.disabled;
    $('clear').disabled=refresh.disabled;
    $('clear').textContent=refresh.disabled?'刷新结束后可清空记录':'清空本机论文记录';
    document.querySelectorAll('#tracker-once button').forEach(open=>{if(!open.closest('.els-form.is-busy'))open.disabled=refresh.disabled});
@@ -162,7 +163,12 @@
    once.id='elsevier-once';
    once.setAttribute('aria-expanded','false');once.setAttribute('aria-controls',tracker.id);
    const tip=E('p','也可以在 Safari 的投稿列表中使用 PaperDeck 扩展导入，返回后自动合并。');
-   $('settings').after(once,tracker,tip);
+   const bmj=button('BMJ　稿号查询或 ORCID 登录',()=>{
+     if(!canLeaveSettings()){notice('请先保存设置或结束当前查询');return;}
+     modal.close();connect(Deck.sources.indexOf('BMJ'));
+   },'subtle');
+   bmj.id='bmj-open';
+   $('settings').after(once,tracker,bmj,tip);
    openedSettings.set($('settings'),settingsValues($('settings')));
    settingsBusy();
  };

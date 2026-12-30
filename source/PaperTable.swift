@@ -294,6 +294,8 @@ struct PanelFeed: Identifiable {
     let timestamp: String
     let status: SubmissionRefreshStatus
     var unresolved = 0
+    var includeInUpdates = true
+    var configured = false
     // The active badge, history and footer must all use the same local snapshot.
     var historyCount: Int { max(0, records - total) }
     static func summary(active: Int, records: Int, filtered: Bool, unresolved: Int = 0) -> String {
@@ -319,29 +321,38 @@ struct PanelFeed: Identifiable {
         }
     }
     static func updates(_ feeds:[Self]) -> [Self] {
-        let current=feeds.filter { $0.total > 0 || $0.unresolved > 0 || $0.priority < 2 }
-        return current.count > 2 ? current.sorted { $0.priority < $1.priority } : current
+        let current = feeds.filter { $0.includeInUpdates && ($0.configured || $0.total > 0 || $0.unresolved > 0 || $0.priority < 2) }
+        return current.sorted { $0.priority < $1.priority }
     }
     @MainActor static func list(_ index:SubmissionIndex, _ review:PaperStore, _ ieee:IEEEStore,
                                 _ springer:IEEEStore, _ tracker:ElsevierStore, _ publishers:PublisherStores) -> [Self] {
+        func configured(_ primary: PortalLogin) -> Bool {
+            let deck = AccountDeck.current
+            return ([primary] + (deck?.extraLogins ?? [])).contains {
+                $0.portal == primary.portal && (deck?.selected($0) ?? true) &&
+                ($0.enabled || $0.dashboardConnected || $0.accountID != nil)
+            }
+        }
         func journal(_ id:String, _ store:IEEEStore, _ count:Int) -> Self {
             let snapshot = store.displaySnapshot
             return Self(id:id,name:store.login.portal.rawValue,total:count,records:snapshot?.manuscripts.count ?? 0,
-                 timestamp:snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.displayStatus)
+                 timestamp:snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.displayStatus,
+                 configured:configured(store.login))
         }
         let open=review.platformSnapshot(.openReview), cmt=review.platformSnapshot(.cmt)
         return [
             Self(id:"conference",name:"OpenReview",total:index.openReviewTotals.total,
                  records:open.venues.reduce(0){$0+$1.count},
-                 timestamp:SubmissionUpdateTime.recorded(open.date),status:review.displayStatus),
+                 timestamp:SubmissionUpdateTime.recorded(open.date),status:review.displayStatus,configured:configured(review.login)),
             Self(id:"cmt",name:"CMT",total:index.cmtTotals.total,
                  records:cmt.venues.reduce(0){$0+$1.count},
-                 timestamp:SubmissionUpdateTime.recorded(cmt.date),status:AccountDeck.current?.cmt.displayStatus ?? .idle),
+                 timestamp:SubmissionUpdateTime.recorded(cmt.date),status:AccountDeck.current?.cmt.displayStatus ?? .idle,
+                 includeInUpdates:AccountDeck.current?.hasCMTConnection == true,configured:true),
             journal("ieee",ieee,index.ieeeTotals.total),
             journal("springer",springer,index.springerTotals.total),
             Self(id:"elsevier",name:"Elsevier",total:index.elsevierTotals.total,records:tracker.papers.count,
                  timestamp:tracker.updatedAt.map(SubmissionUpdateTime.format) ?? "尚未同步",status:tracker.status,
-                 unresolved:tracker.entries.count-tracker.papers.count)
+                 unresolved:tracker.entries.count-tracker.papers.count,configured:!tracker.entries.isEmpty)
         ] + publishers.stores.map { journal($0.login.portal.key,$0,index.journalTotals($0.login.portal.rawValue).total) }
     }
 }
@@ -386,59 +397,176 @@ private extension SubmissionRefreshStatus {
     }
 }
 
-private struct SubmissionUpdate: View {
-    let source: String
-    let timestamp: String
-    let status: SubmissionRefreshStatus
+// A local snapshot or a successful article lookup is not proof of a live login.
+enum PanelLoginState: String, CaseIterable {
+    case verify = "需验证", signIn = "需登录", check = "待检查", retry = "可重试"
+    case refreshing = "刷新中", signedIn = "已登录", synced = "已同步"
+    case waiting = "待刷新", cancelled = "已取消"
 
+    var color: Color {
+        switch self {
+        case .verify, .signIn, .check, .retry: return Color(red: 1, green: 0.73, blue: 0.49)
+        case .refreshing: return Color(red: 0.48, green: 0.76, blue: 1)
+        case .signedIn, .synced: return Color(red: 0.48, green: 0.88, blue: 0.61)
+        case .waiting, .cancelled: return .secondary
+        }
+    }
+    var attention: Bool {
+        switch self {
+        case .verify, .signIn, .check, .retry: return true
+        default: return false
+        }
+    }
+}
 
-    private var action: (site: Portal, label: String)? { status.loginAction(for:source) }
-    private var result: (label: String, detail: String?, color: Color) {
-        let warning = Color(red: 1, green: 0.73, blue: 0.49)
+extension PanelFeed {
+    var loginState: PanelLoginState {
         switch status {
-        case .idle: return ("", nil, .secondary)
-        case .retryReady: return ("可重试", "等待已结束，点击刷新重试", accent)
-        case .running(let detail):
-            return ("刷新中", detail, Color(red: 0.48, green: 0.76, blue: 1))
-        case .succeeded(let detail):
-            return ("刷新成功", detail, Color(red: 0.48, green: 0.88, blue: 0.61))
-        case .partial(let detail): return (action?.label ?? "部分成功", detail, warning)
-        case .failed(let detail):
-            return (action?.label ?? (detail.contains("限流") ? "官网限流" : "刷新失败"), detail, warning)
-        case .cancelled: return ("已取消", nil, .secondary)
+        case .idle: return .waiting
+        case .cancelled: return .cancelled
+        case .retryReady: return .retry
+        case .running(let message):
+            return message.contains("请完成") && message.contains("验证") ? .verify : .refreshing
+        case .succeeded:
+            return id == "elsevier" || id == "bmj" ? .synced : .signedIn
+        case .partial(let message), .failed(let message):
+            if message.contains("安全验证") || message.contains("完成验证") || message.contains("需验证") { return .verify }
+            if message.contains("会话已过期") || message.contains("手动登录") || message.contains("请先登录") { return .signIn }
+            return .check
+        }
+    }
+
+    var refreshDetail: String {
+        switch footerStatus {
+        case .idle: return timestamp == "尚未同步" ? "尚未同步" : "显示上次保存的数据"
+        case .retryReady: return "等待已结束，点击刷新重试"
+        case .running(let message): return message
+        case .failed(let message): return "刷新失败 · " + message
+        case .partial(let message): return "部分成功 · " + message
+        case .succeeded(let message): return "刷新成功" + (message.map { " · " + $0 } ?? "")
+        case .cancelled: return "刷新已取消"
+        }
+    }
+}
+
+struct PlatformStatusBar: View {
+    let feeds: [PanelFeed]
+    @State private var expanded = false
+
+    private func indicator(_ state: PanelLoginState, name: String? = nil, count: Int? = nil) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(state.color).frame(width: 6, height: 6)
+            if let name { Text(name).foregroundStyle(.white.opacity(0.88)).fontWeight(.semibold) }
+            Text(state.rawValue + (count.map { " \($0)" } ?? "")).foregroundStyle(state.color)
         }
     }
 
     var body: some View {
-        if let action {
-            Button { AccountDeck.current?.open(action.site) } label: { statusLine }
-                .buttonStyle(.plain)
-        } else {
-            statusLine
+        let counts = Dictionary(grouping: feeds, by: \.loginState).mapValues(\.count)
+        let attention = feeds.filter { $0.loginState.attention }.count
+        Button { expanded.toggle() } label: {
+            HStack(spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(feeds) { feed in
+                            indicator(feed.loginState, name: feed.name)
+                        }
+                    }.fixedSize()
+                    HStack(spacing: 12) {
+                        ForEach(PanelLoginState.allCases, id: \.self) { state in
+                            if let count = counts[state] { indicator(state, count: count) }
+                        }
+                    }.fixedSize()
+                    HStack(spacing: 12) {
+                        Text("共 \(feeds.count) 个平台").foregroundStyle(.secondary)
+                        if let signedIn = counts[.signedIn] { indicator(.signedIn, count: signedIn) }
+                        if attention > 0 {
+                            Text("待处理 \(attention)").foregroundStyle(PanelLoginState.check.color)
+                        } else if let busy = counts[.refreshing] {
+                            indicator(.refreshing, count: busy)
+                        }
+                    }.fixedSize()
+                    Text(attention > 0 ? "\(attention) 个平台待处理" : "\(counts[.signedIn] ?? 0) 个平台已登录")
+                        .foregroundStyle(attention > 0 ? Color.orange : .secondary).minimumScaleFactor(0.85)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 3) {
+                    Text("详情")
+                    Image(systemName: expanded ? "chevron.down" : "chevron.up").font(.system(size: 9, weight: .bold))
+                }.foregroundStyle(accent).fixedSize()
+            }
+            .font(.caption.monospacedDigit().weight(.medium)).lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 21).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("查看各平台的登录状态、刷新时间和结果")
+        .accessibilityLabel("刷新详情")
+        .accessibilityValue(feeds.map { $0.name + " " + $0.loginState.rawValue }.joined(separator: "，"))
+        .popover(isPresented: $expanded, arrowEdge: .bottom) {
+            PlatformRefreshDetails(feeds: feeds) { expanded = false }
         }
     }
+}
 
-    @ViewBuilder private var statusLine: some View {
-        let feedback = result
-        let prefix = source + "更新时间 · " + timestamp
-        let suffix = feedback.label.isEmpty ? "" : " · " + feedback.label
-        let summary = prefix + suffix
-        let full = summary + (feedback.detail.map { " · " + $0 } ?? "")
-        let expanded = action == nil ? full : prefix + " · " + (feedback.detail ?? feedback.label)
-        let stamp = timestamp.prefix { $0 != "（" }
-        let clock = stamp.count == 19 ? String(stamp.suffix(8)) : String(stamp)
-        ViewThatFits(in: .horizontal) {
-            Text(expanded).fixedSize()
-            Text(summary).fixedSize()
-            Text(source + " " + clock + suffix).minimumScaleFactor(0.88)
+struct PlatformRefreshDetails: View {
+    let feeds: [PanelFeed]
+    let close: () -> Void
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("刷新详情").font(.headline)
+                Text("\(feeds.count) 个平台").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(action: close) {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("关闭刷新详情")
+            }.padding(.bottom, 6)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(feeds) { feed in
+                        if feed.id != feeds.first?.id { Divider() }
+                        row(feed)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+            }.frame(height: min(324, contentHeight > 0 ? contentHeight : CGFloat(feeds.count) * 65))
         }
-        .lineLimit(1)
-        .font(.caption2.monospacedDigit().weight(.medium))
-        .foregroundStyle(feedback.color)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .help(expanded)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(expanded)
+        .padding(.horizontal, 15).padding(.top, 10).padding(.bottom, 5)
+        .frame(width: 350).preferredColorScheme(.dark)
+    }
+
+    private func row(_ feed: PanelFeed) -> some View {
+        let state = feed.loginState
+        let action = feed.status.loginAction(for: feed.name)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(feed.name).font(.subheadline.bold()).foregroundStyle(.white)
+                Spacer(minLength: 4)
+                if let action {
+                    Button {
+                        close()
+                        AccountDeck.current?.open(action.site)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(state.rawValue)
+                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("打开 \(feed.name) 官网")
+                        .accessibilityLabel("\(feed.name) \(state.rawValue)，打开官网")
+                } else {
+                    Text(state.rawValue)
+                }
+            }.font(.caption.bold()).foregroundStyle(state.color)
+            Text(feed.refreshDetail).font(.caption).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            if !feed.timestamp.isEmpty && feed.timestamp != "尚未同步" {
+                Text("上次更新 · " + feed.timestamp).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 8).padding(.trailing, 6)
     }
 }
 
@@ -1035,10 +1163,11 @@ struct MiniPaperPanel: View {
             MiniSource(conference, index.openReviewTotals, "有评分 \(rated)", venues.map { ($0.displayName, index.statistics($0).total) }),
             MiniSource(journal, index.ieeeTotals, "审稿中 \(reviewing)", journals.map { ($0.publication, 1) })
         ]
-        if let cmt=AccountDeck.current?.cmt {
+        if let deck=AccountDeck.current, deck.hasCMTConnection || index.cmtTotals.total > 0 {
+            let cmt=deck.cmt
             let data=store.platformSnapshot(.cmt)
             let badge=SyncBadge("CMT",cmt.displayStatus,SubmissionUpdateTime.recorded(data.date),
-                                limited:cmt.login.limited,paused:cmt.login.paused)
+                                limited:cmt.connected && cmt.login.limited,paused:cmt.connected && cmt.login.paused)
             rows.insert(MiniSource(badge,index.cmtTotals,"在投 \(index.cmtTotals.pending)",data.venues.map{($0.displayName,index.statistics($0).total)}),at:1)
         }
         for journal in [springer] + publishers.stores where journal.active || journal.displaySnapshot != nil {
@@ -1207,7 +1336,7 @@ struct PaperPanel: View {
                                             Text("Microsoft CMT · 在首选项添加账号，或登录后从 My Conferences 读取").font(.caption).foregroundStyle(.secondary)
                                         } else if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }),
                                            journal.displaySnapshot == nil && feed.priority == 2 {
-                                            Text("可在首选项保存账号自动登录，也可在官网登录").font(.caption).foregroundStyle(.secondary)
+                                            Text(feed.id == "bmj" ? "在官网输入稿号，或用 ORCID 查看跨期刊投稿历史" : "可在首选项保存账号自动登录，也可在官网登录").font(.caption).foregroundStyle(.secondary)
                                         } else {
                                             Text(SyncBadge(feed.name,feed.status,feed.timestamp).tooltip)
                                                 .font(.caption).foregroundStyle(feed.priority==0 ? Color.orange : .secondary)
@@ -1338,22 +1467,16 @@ struct PaperPanel: View {
                     }
                 }
             }
-            HStack(alignment: .bottom, spacing: 4) {
-                VStack(alignment:.leading,spacing:3) {
-                    ForEach(updatesToShow.prefix(2)) { feed in
-                        SubmissionUpdate(source:feed.id=="conference" && index.cmtTotals.total==0 ? "会议" : feed.name,
-                                         timestamp:feed.timestamp,status:feed.footerStatus)
-                    }
-                }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+            HStack(alignment: .center, spacing: 6) {
+                if updatesToShow.isEmpty {
+                    Spacer(minLength: 0)
+                } else {
+                    PlatformStatusBar(feeds: updatesToShow)
+                }
                 if ([store.login,ieee.login,springer.login]+publishers.stores.map(\.login)+(AccountDeck.current?.extraLogins ?? [])).contains(where: { $0.enabled && $0.needsLoginRepair }) {
                     Button("恢复自动登录") { Preferences.repairLogin(store,ieee,springer,additional:AccountDeck.current?.extraLogins ?? []) }
                         .buttonStyle(.plain).foregroundStyle(accent).font(.caption.bold())
                         .help("用 PaperDeck 的 App 密码重新绑定钥匙串，并重试失败的平台")
-                }
-                if updatesToShow.count > 2 {
-                    Button("+\(updatesToShow.count-2)") { platformState.wrappedValue=true }
-                        .buttonStyle(.plain).foregroundStyle(accent).font(.caption)
-                        .help("查看全部平台的刷新状态")
                 }
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)

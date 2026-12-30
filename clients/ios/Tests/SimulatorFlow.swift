@@ -36,9 +36,11 @@ final class TestScene: UIResponder, UIWindowSceneDelegate {
         d.set(30,forKey:"period")
         d.set(now,forKey:"lastRun")
         clock.migrate(Digest(updated:["OpenReview":now.timeIntervalSince1970*1000,"IEEE":now.addingTimeInterval(-3600).timeIntervalSince1970*1000]))
-        precondition(clock.due(at:now)==["IEEE","Springer Nature","Taylor & Francis","Wiley"])
+        precondition(clock.due(at:now)==["IEEE","Springer Nature","Taylor & Francis","Wiley","Frontiers","BMJ"])
         d.set(false,forKey:"auto.Taylor & Francis")
         d.set(false,forKey:"auto.Wiley")
+        d.set(false,forKey:"auto.Frontiers")
+        d.set(false,forKey:"auto.BMJ")
         d.set(false,forKey:"auto.Springer Nature")
         let alt="IEEE~00000000000000000000000000000007"
         d.set([alt],forKey:"additionalProfiles")

@@ -4,12 +4,12 @@
   "description": "读取已登录的投稿列表并导入本机 PaperDeck。",
   "version": "1.2.26",
   "permissions": ["nativeMessaging", "storage", "activeTab"],
-  "host_permissions": ["https://openreview.net/*", "https://api2.openreview.net/*", "https://ieee.submission.researchexchange.com/*", "https://webapps.elsevier.cn/st-wechat/manuscript-status*"],
+  "host_permissions": ["https://whereismypaper.bmj.com/manuscript-details*","https://www.frontiersin.org/my-frontiers/*","https://openreview.net/*", "https://api2.openreview.net/*", "https://ieee.submission.researchexchange.com/*", "https://webapps.elsevier.cn/st-wechat/manuscript-status*"],
   "background": {"scripts":["background.js"],"persistent":false},
   "action": {"default_popup":"popup.html","default_title":"PaperDeck"},
   "icons":{"128":"icon.png"},
   "content_scripts": [{
-    "matches":["https://openreview.net/*","https://ieee.submission.researchexchange.com/submission/dashboard*","https://webapps.elsevier.cn/st-wechat/manuscript-status*"],
+    "matches":["https://whereismypaper.bmj.com/manuscript-details*","https://www.frontiersin.org/my-frontiers/*","https://openreview.net/*","https://ieee.submission.researchexchange.com/submission/dashboard*","https://webapps.elsevier.cn/st-wechat/manuscript-status*"],
     "js":["portal.js","capture.js"],"run_at":"document_idle","all_frames":false
   }]
 }

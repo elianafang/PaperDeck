@@ -329,7 +329,7 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         return profiles
     }
     private func begin(_ manual:Bool,only:Portal?,saved:AccountVault.Accounts,scheduled:Set<String>,profile:String?){
-        var targets:[(Portal,AccountSecret?,String,UUID?)]=[(.openReview,saved.review,"OpenReview",nil),(.ieee,saved.ieee,"IEEE",nil),(.springer,saved.springer,"Springer Nature",nil),(.taylor,saved.taylor,"Taylor & Francis",nil),(.wiley,saved.wiley,"Wiley",nil)]
+        var targets:[(Portal,AccountSecret?,String,UUID?)]=[(.openReview,saved.review,"OpenReview",nil),(.ieee,saved.ieee,"IEEE",nil),(.springer,saved.springer,"Springer Nature",nil),(.taylor,saved.taylor,"Taylor & Francis",nil),(.wiley,saved.wiley,"Wiley",nil),(.frontiers,saved.frontiers,"Frontiers",nil),(.bmj,nil,"BMJ",nil)]
         for (p,key,id) in publishProfiles() {
             let secret=saved.extras?.first{$0.profile.key==key && $0.profile.portal==p}?.secret
             targets.append((p,secret,key,id))
@@ -375,6 +375,16 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 backdrop.placeBehind(web)
                 background=web
                 let run=savedPage?.run ?? PortalRun(source,assets:resources,profile:name)
+                if source == .bmj && only == nil && savedPage == nil {
+                    let plan=(try? await home.evaluateJavaScript("window.bmjRefreshPlan()")) as? [String]
+                    guard let plan,!plan.isEmpty else {
+                        if plan != nil {defaults.removeObject(forKey:"connected.BMJ")}
+                        schedule.finish(name)
+                        web.removeFromSuperview();background=nil
+                        continue
+                    }
+                    run.bmjPlan=plan
+                }
                 defer {
                     if visibleRun===run {hideLogin()}
                     web.removeFromSuperview();background=nil
@@ -582,6 +592,8 @@ final class DeckController: UIViewController, WKNavigationDelegate, WKUIDelegate
         switch command.path {
         case "/openreview": start(true,only:.openReview);return
         case "/taylor": start(true,only:.taylor);return
+        case "/bmj": start(true,only:.bmj);return
+        case "/frontiers": start(true,only:.frontiers);return
         case "/wiley": start(true,only:.wiley);return
         case "/springer": start(true,only:.springer);return
         case "/ieee": start(true,only:.ieee);return

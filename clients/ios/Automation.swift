@@ -56,6 +56,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
     let source:Portal
     let profileKey:String
     let root:URL
+    var bmjPlan:[String]=[""]
     var presentPage:((String,String)->Void)?
     var presentLoginFailure:((String,String)->Void)?
     private(set) var showingPage=false
@@ -139,6 +140,14 @@ final class PortalRun: NSObject, WKNavigationDelegate {
         if let until=defaults.object(forKey:retryKey) as? Date,until>Date() {
             throw SubmissionReadError("官网限流至 "+until.formatted(date:.abbreviated,time:.shortened))
         }
+        var pending=[URL](),expected:URL?,collected=[[String:Any]]()
+        if source == .bmj && !visible && !pendingVerification {
+            for id in bmjPlan {
+                guard let target=id.isEmpty ? root : Portal.bmjArticle(id) else {throw SubmissionReadError("BMJ 稿号无效")}
+                pending.append(target)
+            }
+            if !pending.isEmpty {expected=pending.removeFirst()}
+        }
         let token=UUID().uuidString
         func script(_ name:String)throws->String{
             try String(contentsOf:resources.appendingPathComponent(name+".js"),encoding:.utf8)
@@ -177,7 +186,7 @@ final class PortalRun: NSObject, WKNavigationDelegate {
         } else {
             currentHost=root.host ?? ""
             if visible {try show("正在连接 "+source.rawValue)}
-            web.load(URLRequest(url:root))
+            web.load(URLRequest(url:source == .bmj && visible ? Portal.bmjHome : (expected ?? root)))
         }
         while Date()<deadline || (showingPage && (loginFailure != nil || limitedMessage != nil)) {
             try await Task.sleep(nanoseconds:750_000_000)
@@ -231,6 +240,22 @@ final class PortalRun: NSObject, WKNavigationDelegate {
                     throw SubmissionReadError("未读取到列表，请在官网确认")
                 }
                 _=try Shared.validate(bytes,source:source.rawValue)
+                if source == .bmj, let target=expected {
+                    guard target.path==url.path, let object=try JSONSerialization.jsonObject(with:bytes) as? [String:Any],
+                          let rows=object["rows"] as? [[String:Any]],!rows.isEmpty,
+                          target.path==root.path || (rows.count==1 && (rows.first?["number"] as? String)?.lowercased()==target.lastPathComponent.lowercased())
+                    else {throw SubmissionReadError("BMJ 稿号与结果不一致，已保留原记录")}
+                    collected+=rows
+                    pending.removeAll { next in collected.contains(where:{($0["number"] as? String)?.lowercased()==next.lastPathComponent.lowercased()}) }
+                    if !pending.isEmpty {
+                        let next=pending.removeFirst()
+                        expected=next;loaded=false
+                        web.load(URLRequest(url:next))
+                        continue
+                    }
+                    defaults.removeObject(forKey:pauseKey)
+                    return String(decoding:try JSONSerialization.data(withJSONObject:["rows":collected]),as:UTF8.self)
+                }
                 defaults.removeObject(forKey:pauseKey)
                 defaults.removeObject(forKey:deniedKey)
                 return raw
@@ -285,6 +310,10 @@ final class PortalRun: NSObject, WKNavigationDelegate {
                 if presentPage==nil && attempted {presentPage=presentLoginFailure}
                 try show(message)
             case "verify","manual","blocked":
+                if source == .bmj && mode=="manual" {
+                    try show("在 BMJ 官网输入稿号，或使用 ORCID 登录。显示结果后会自动读取。")
+                    continue
+                }
                 // During the redirect our just-filled form is still non-empty.
                 if mode=="manual" && attempted && Date().timeIntervalSince(submitted)<5 {continue}
                 defaults.set(true,forKey:pauseKey)

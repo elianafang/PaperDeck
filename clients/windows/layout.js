@@ -91,7 +91,7 @@
  // The WebView stays mounted in both modes. The native host only receives
  // dimensions, user actions and view options; never send it rendered text.
  $('search').placeholder='搜索标题、刊物或稿号';
- const host=window.chrome?.webview;
+ const host=platform==='linux'?window.linuxHost:window.chrome?.webview;
  const send=(action,data={})=>host?.postMessage(JSON.stringify({cmd:'widget',action,...data}));
  let connected=false,inWidget=false,opacity=75,lastSize='',frame=0,pulses=[];
  const title=(b,label)=>{b.title=label;b.setAttribute('aria-label',label);return b};
