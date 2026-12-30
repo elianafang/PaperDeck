@@ -2,7 +2,7 @@ import struct, sys, shutil, pathlib
 P=pathlib.Path
 root=P(__file__).resolve().parents[1]
 system=sys.argv[1]
-assert system in ('windows','android','ios','web')
+assert system in ('windows','android','ios','web','linux')
 out=P(sys.argv[2])
 if system=='web' and out.resolve()==(root.parent/'site/app').resolve():
     sys.exit('The public web app has been retired. Use a separate test folder.')
@@ -35,7 +35,7 @@ with (ui/'deck.js').open('a',encoding='utf-8') as bundle:
     bundle.write('\n;\n'+(root/'shared/elsevier.js').read_text()+'\n')
 if system=='ios':
     shutil.copyfile(root/'ios/auto-read.in.js',out/'ready.js')
-if system in ('windows','android'):
+if system in ('windows','android','linux'):
     reader=reader.replace('    /*NativePortals*/',(root/'tools/conferences.in.js').read_text())
     for key,filename in [('CMT','CMTPortal'),('Publishing','IEEEPublishing')]:
         reader=reader.replace('/*'+key+'*/',(root.parent/'source'/(filename+'.js')).read_text().strip().rstrip(';'))
@@ -44,6 +44,6 @@ if system=='windows':
     png=(root/'shared/icon.png').read_bytes()
     (out.parent/'logo.ico').write_bytes(struct.pack('<HHHBBBBHHII',0,1,1,192,192,0,0,1,32,len(png),22)+png)
 
-if system in ('windows','android'):
+if system in ('windows','android','linux'):
     from add_auto import add
     add(root,ui,out,system)

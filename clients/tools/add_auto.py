@@ -24,7 +24,7 @@ def add(root,ui,out,system):
         (ui/filename).write_text((auto/filename).read_text().replace('__VERSION__',version).replace('/*RELEASE_LOG*/null',json.dumps(log,ensure_ascii=False)))
     for ext in ('js','css'):
         file=ui/('automation.'+ext)
-        file.write_text(file.read_text()+'\n'+(root/system/('layout.'+ext)).read_text())
+        file.write_text(file.read_text()+'\n'+(root/('windows' if system=='linux' else system)/('layout.'+ext)).read_text())
     if system=='android':
         phone_assets(root,ui,'automation')
     else:
@@ -37,6 +37,9 @@ def add(root,ui,out,system):
         css.write_text(css.read_text()+'\n'+'\n'.join(x for x in styles if x.startswith('.text-size-')))
         for style in [ui/'deck.css',css]:
             style.write_text(re.sub(r'(font(?:-size)?:)\s*([0-9.]+)px',lambda m:m[1]+'calc('+m[2]+'px * var(--text-scale, 1))',style.read_text()))
+    if system=='linux':
+        css.write_text(css.read_text()+'\n.provider-actions [data-login-name]{white-space:normal;overflow-wrap:anywhere;text-align:left}.provider-actions [data-login-name] strong{color:var(--pink)}.provider-actions [data-login-name] small{display:block;margin-top:4px;color:var(--muted)}\n')
+        script.write_text((root/'linux/desktop.js').read_text()+'\n'+script.read_text())
     login_scripts(root,out)
     (out/'update-public.pem').write_bytes((root/'tools/update-public.pem').read_bytes())
 

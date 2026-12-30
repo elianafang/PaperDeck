@@ -15,6 +15,17 @@ Open the [Chinese demo](http://127.0.0.1:8000/zh/), [English demo](http://127.0.
 
 Edit the Chinese template in `site/index.html` and `site/app.js`, translations in `locales/`, and the portable interface in `clients/shared/`. Regenerate after edits. The demo links to official downloads. The local feedback form is disabled until the operator configures a public form ID in `site/feedback/form.js`.
 
+## Linux preview
+
+Build the architecture-independent Debian package and tarball on Linux or macOS.
+
+```sh
+python3 -B clients/linux/build.py "$PWD/build/linux"
+python3 -B clients/linux/tests/test_core.py
+```
+
+The tests require Python's cryptography package. For desktop dependencies, see the [Linux guide](../clients/linux/README.md). Run GUI tests only in an isolated session.
+
 ## macOS
 
 Install Xcode Command Line Tools with the macOS 15 SDK or newer. The script compiles both Apple silicon and Intel and uses ad hoc signing by default.
