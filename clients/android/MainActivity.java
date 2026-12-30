@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
                     }else if(cmd.equals("openreview"))portal("https://openreview.net/");
                     else if(cmd.equals("springer"))portal(Automation.SPRINGER);
                     else if(cmd.equals("taylor"))portal(Automation.TAYLOR);
+                    else if(cmd.matches("scholarone/[a-z0-9][a-z0-9_-]{0,63}"))portal(Automation.SCHOLAR+cmd.substring("scholarone/".length()));
                     else if(cmd.equals("bmj"))portal(Automation.BMJ);
                     else if(cmd.equals("frontiers"))portal(Automation.FRONTIERS);
                     else if(cmd.equals("wiley"))portal(Automation.WILEY);
@@ -103,6 +104,7 @@ public final class MainActivity extends Activity {
     private boolean allowed(Uri u){
         if("publishingportal.ieee.org".equals(host))return Automation.permits("IEEE",u);
         if("rp.tandfonline.com".equals(host))return Automation.permits("Taylor & Francis",u)||Automation.interactiveOrcid("Taylor & Francis",u);
+        if("mc.manuscriptcentral.com".equals(host))return Automation.permits("ScholarOne",u);
         if("whereismypaper.bmj.com".equals(host))return Automation.permits("BMJ",u)||Automation.interactiveOrcid("BMJ",u);
         if("www.frontiersin.org".equals(host))return Automation.permits("Frontiers",u)||Automation.interactiveOrcid("Frontiers",u);
         if("authors.wiley.com".equals(host))return Automation.permits("Wiley",u)||Automation.interactiveOrcid("Wiley",u);
@@ -145,7 +147,7 @@ public final class MainActivity extends Activity {
         reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
-        String identity=profileKey!=null?profileKey:target.equals(Automation.CMT)?"CMT":"rp.tandfonline.com".equals(host)?"Taylor & Francis":"whereismypaper.bmj.com".equals(host)?"BMJ":"www.frontiersin.org".equals(host)?"Frontiers":"authors.wiley.com".equals(host)?"Wiley":null;
+        String identity=profileKey!=null?profileKey:target.equals(Automation.CMT)?"CMT":"rp.tandfonline.com".equals(host)?"Taylor & Francis":"mc.manuscriptcentral.com".equals(host)?"ScholarOne":"whereismypaper.bmj.com".equals(host)?"BMJ":"www.frontiersin.org".equals(host)?"Frontiers":"authors.wiley.com".equals(host)?"Wiley":null;
         site=browser(identity);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
         site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
@@ -184,7 +186,9 @@ public final class MainActivity extends Activity {
                 final Automation.CmtBatch task=cmt;
                 site.postDelayed(()->{if(site!=null&&task==cmt){run++;stop("读取超时，请进入单场会议后重试。");}},95000);
             }
-            poll(++run,bytes.toString("UTF-8").replace("__RUN_ID__",UUID.randomUUID().toString()),90);
+            String script=bytes.toString("UTF-8").replace("__RUN_ID__",UUID.randomUUID().toString());
+            if(start.startsWith(Automation.SCHOLAR))script=script.replace("__SCHOLAR_SITE__",start.substring(Automation.SCHOLAR.length()));
+            poll(++run,script,90);
         }catch(IOException e){stop("无法打开读取工具");}
     }
     private void poll(int token,String script,int left){
@@ -208,7 +212,7 @@ public final class MainActivity extends Activity {
                     result=cmt.result();
                 }
                 String data=android.util.Base64.encodeToString(result.toString().getBytes("UTF-8"),android.util.Base64.NO_WRAP);
-                String name=host.equals("openreview.net")?"OpenReview":host.equals("publishingportal.ieee.org")?"IEEE":host.equals("cmt3.research.microsoft.com")?"CMT":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("whereismypaper.bmj.com")?"BMJ":host.equals("www.frontiersin.org")?"Frontiers":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
+                String name=host.equals("openreview.net")?"OpenReview":host.equals("publishingportal.ieee.org")?"IEEE":host.equals("cmt3.research.microsoft.com")?"CMT":host.equals("link.springernature.com")?"Springer Nature":host.equals("rp.tandfonline.com")?"Taylor & Francis":host.equals("mc.manuscriptcentral.com")?"ScholarOne":host.equals("whereismypaper.bmj.com")?"BMJ":host.equals("www.frontiersin.org")?"Frontiers":host.equals("authors.wiley.com")?"Wiley":"Elsevier";
                 home.evaluateJavascript("window.receivePapers(new TextDecoder().decode(Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))),"+JSONObject.quote(profileKey==null?name:profileKey)+")",null);
                 dismiss();
             }catch(Exception e){stop("无法读取投稿，请检查系统 WebView 版本和登录状态。");}

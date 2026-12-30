@@ -229,6 +229,8 @@ class PaperDeck(Gtk.Application):
                 self.transfer(cmd=="export",r.get("data"))
             elif cmd=="releases":
                 self.external(cmd)
+            elif cmd=="sync" and name=="ScholarOne":
+                self.portals.start(name,policy.destination("scholarone/"+r["article"])[1],"sync")
             elif cmd=="sync" and name=="BMJ":
                 self.portals.start(name,policy.bmj(r["article"]),"sync")
             elif policy.account(name):

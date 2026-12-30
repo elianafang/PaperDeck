@@ -52,10 +52,11 @@ struct WidgetPapers {
             let row = Row(title: paper.title, venue: paper.publication.isEmpty ? paper.source : paper.publication,
                           number: paper.displayNumber, status: paper.status, accepted: paper.category == .accepted,
                           conference: false, rating: nil, assessment: nil,
-                          source: paper.source, submitted: stamp(paper.submittedAt),
+                          source: paper.source, submitted: paper.source=="ScholarOne" ? paper.submittedDay : stamp(paper.submittedAt),
                           roles: index.resolved(paper.attemptID,paper.authorRoles).map(\.rawValue),
                           sourceCount: index.journalTotals(paper.source).total,
-                          retained: paper.retained)
+                          retained: paper.retained,elsevier:paper.scholarProgress,
+                          reviewVersion:paper.reviewVersion.isEmpty ? nil:paper.reviewVersion)
             papers.append((Item(id: paper.attemptID, row: row), paper.submittedAt ?? 0))
         }
         for paper in trackers where !index.excluded(paper.attemptID) {

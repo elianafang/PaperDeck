@@ -153,7 +153,7 @@ sealed partial class PaperDeck {
             if(cmd=="lock"){if(editorID==req["ticket"])LockEditor();return;}
             if(cmd=="check"||cmd=="install"){await Update(cmd=="install");return;}
             if(!req.TryGetValue("name",out name))return;
-            if(name=="BMJ"){
+            if(name=="BMJ"||name=="ScholarOne"){
                 // ORCID stays in the interactive browser. No password or profile operations.
                 string article;
                 if(cmd=="sync"&&req.TryGetValue("article",out article))await Sync(name,article);
@@ -252,10 +252,15 @@ sealed partial class PaperDeck {
                    !System.Text.RegularExpressions.Regex.IsMatch(article,@"\A(?=.*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+\z")){reason="manual";return;}
                 baseUrl+="manuscript-details"+(article==""?"":"/"+article);
             }
+            if(name=="ScholarOne"){
+                baseUrl=Target("https://paperdeck.local/connect/scholarone/"+article);
+                if(baseUrl==null){reason="manual";return;}
+            }
             var host=new Uri(baseUrl).Host;
             var batch=name=="CMT"?new CmtBatch():null;
             string probe=File.ReadAllText(Path.Combine(assets,"probe.js")).Replace("__PROVIDER__",name);
             string reader=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
+            if(name=="ScholarOne")reader=reader.Replace("__SCHOLAR_SITE__",article).Replace("__SCHOLAR_MODE__","sync");
             // A collapsed widget must not turn the publisher dashboard into
             // a phone-sized page while a background refresh is in progress.
             remote=new WebView2{Dock=DockStyle.Fill,TabStop=false,

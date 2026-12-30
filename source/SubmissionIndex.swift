@@ -7,6 +7,7 @@ extension Venue {
 }
 extension IEEEManuscript {
     var attemptID: String {
+        if source=="ScholarOne",let scholarSite {return "ScholarOne:"+scholarSite+":"+scholarBase}
         if source=="BMJ" {return "BMJ:"+number.lowercased()}
         let prefix = publisher.map { $0 + ":" + publication + ":" } ?? (springer == true ? "springer:" + publication + ":" : "ieee:")
         return prefix + (originalNumber ?? number)

@@ -1,12 +1,14 @@
 (() => {
   // Public author dashboards only. No login form filling, profile/API access or editorial actions.
   const url = new URL(location.href);
+  const scholar = url.origin==='https://mc.manuscriptcentral.com' &&
+    /^\/[a-z0-9][a-z0-9_-]{0,63}\/?$/i.test(url.pathname);
   const bmj = url.origin==='https://whereismypaper.bmj.com' &&
     /^\/manuscript-details(?:\/[a-z0-9][a-z0-9._-]{1,79})?\/?$/i.test(url.pathname);
   const frontiers = url.origin === 'https://www.frontiersin.org' &&
     /^\/my-frontiers(?:\/(?:overview|(?:my-)?submissions))?\/?$/.test(url.pathname);
   if (window !== window.top || url.username || url.password || !(
-      bmj || frontiers || url.origin === 'https://rp.tandfonline.com' && /^\/dashboard\/?$/.test(url.pathname) ||
+      scholar || bmj || frontiers || url.origin === 'https://rp.tandfonline.com' && /^\/dashboard\/?$/.test(url.pathname) ||
       url.origin === 'https://authors.wiley.com' && /^\/dashboard\/?$/.test(url.pathname))) return '';
   const visible = n => !!n?.getClientRects().length && !n.closest('[hidden],[aria-hidden=true]') &&
     getComputedStyle(n).visibility !== 'hidden';
@@ -17,8 +19,126 @@
   if (!root) return '';
   let page = text(root);
   if (/too many requests|rate limit exceeded|访问过于频繁/i.test(page)) return 'rate-limited';
+  if(scholar && find(document,'input[type=password],input[autocomplete=one-time-code]').length)return 'not-list';
   if (!page || find(document,'input[type=password],input[autocomplete=one-time-code],[aria-busy=true],[role=progressbar]').length ||
       /^(?:sign in|log in|your session has expired|请登录)/i.test(page)) return '';
+  if (scholar) {
+    // ScholarOne is journal-scoped. Never read reviewer/editor work queues or
+    // carry session parameters into identifiers, links or background jobs.
+    const site=url.pathname.split('/')[1].toLowerCase();
+    if (typeof scholarOneSite!=='string' || scholarOneSite!==site) return 'wrong-site';
+    const label=s=>clean(s).toLowerCase().replace(/[:：*↑↓]+$/,'').trim();
+    const headings=find(root,'h1,h2,h3,h4,h5,h6,[role=heading],caption,.pageTitle,.sectionTitle,legend');
+    const author=/^(?:author (?:dashboard|cent(?:er|re)|main menu)|作者(?:中心|工作台|控制台))\b/i;
+    const submitted=/^(?:\d+\s+)?(?:submitted manuscripts|manuscripts submitted|已提交稿件|已投稿件)(?:\s*\(\d+\))?$/i;
+    const lines=(document.body.innerText||'').split(/\n/).map(clean);
+    const context=[...headings.map(text),...lines.filter(l=>l.length<80)];
+    if (headings.some(h=>/^(?:reviewer|editor|admin(?:istrator)?) (?:dashboard|cent(?:er|re)|main menu|assignment)/i.test(text(h))))return 'wrong-role';
+    const isAuthor=context.some(s=>author.test(s)||/^作者(?:中心|工作台|控制台)$/.test(s));
+    const isList=context.some(s=>submitted.test(s))||find(root,'a').some(a=>submitted.test(text(a)));
+    const names={bmj:'The BMJ',bmjopen:'BMJ Open',bmjcasereports:'BMJ Case Reports',
+      heart:'Heart',thorax:'Thorax',gut:'Gut'};
+    const publication=Object.hasOwn(names,site)?names[site]:
+      (text(find(document,'.journalName,#journalName,[data-testid="journal-name"]')[0]).slice(0,120) || site);
+    // Only navigate a known, already connected journal in a background job.
+    // Follow at most one of each read-only dashboard link, never submit a form.
+    const navigate=(pattern,step)=>{
+      if(typeof scholarOneRun!=='string'||!scholarOneRun)return false;
+      const link=find(document,'a').find(a=>pattern.test(text(a)) && !a.target &&
+        (!a.href || a.protocol==='javascript:' || (a.origin===url.origin && a.pathname===url.pathname)));
+      if(!link)return false;
+      try{
+        const key='PaperDeck.S1.'+site+'.'+step;
+        if(sessionStorage.getItem(key)===scholarOneRun)return false;
+        sessionStorage.setItem(key,scholarOneRun);
+      }catch{return false;}
+      link.click();return true;
+    };
+    if(!isAuthor || !isList){
+      if(navigate(isAuthor?submitted:/^(author|author center|作者)$/i,isAuthor?'submitted':'author'))return '';
+      return 'not-list';
+    }
+    const columns={
+      number:/^(?:(?:manuscript|paper|submission|ms)\s*)?(?:id|number|no\.?|#|稿件编号|稿号)$/i,
+      title:/^(?:(?:manuscript|paper|submission) )?title$|^标题$/i,
+      status:/^(?:(?:manuscript|paper|submission|current) )?status$|^(?:稿件)?状态$/i,
+      sent:/^(?:date submitted|submitted(?: (?:date|on))?|submission date|提交日期)$/i,
+      updated:/^(?:status date|last (?:update[d]?|modified)(?: on)?|updated(?: on)?|status updated(?: on)?|更新时间|更新日期)$/i,
+      invited:/^(?:reviews? invited|reviewers? invited|invitations? sent|review invitations? sent|发出评审邀请|邀请审稿人)$/i,
+      accepted:/^(?:reviews? accepted|reviewers? (?:agreed|accepted)|(?:review )?invitations? accepted|接受评审邀请)$/i,
+      completed:/^(?:reviews? (?:completed|received)|completed reviews|reviewers? completed|评审完成|完成评审)$/i,
+      revision:/^(?:revision(?: (?:number|no\.?|#))?|修订版本)$/i,
+      round:/^(?:review round|round of review|审稿轮次)$/i
+    };
+    const day=value=>{
+      const raw=clean(value).replace(/[T ]\d{1,2}:\d{2}(?::\d{2})?(?: ?(?:AM|PM|UTC|GMT|Z|[+-]\d\d:\d\d))?$/i,'');
+      const iso=raw.match(/^(\d{4})[-年/](\d{1,2})[-月/](\d{1,2})日?$/);
+      const month=raw.match(/^(\d{1,2})[ -]([a-z]{3,9})[ -](\d{4})$/i);
+      const us=raw.match(/^([a-z]{3,9}) (\d{1,2}),? (\d{4})$/i);
+      if(!iso&&!month&&!us)return;
+      const m=iso?+iso[2]:1+'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf((month?.[2]||us[1]).slice(0,3).toLowerCase());
+      const d=+(iso?.[3]||month?.[1]||us[2]),y=+(iso?.[1]||month?.[3]||us[3]);
+      const t=new Date(Date.UTC(y,m-1,d));
+      if(t.getUTCFullYear()===y && t.getUTCMonth()===m-1 && t.getUTCDate()===d)return t.toISOString().slice(0,10);
+    };
+    const stamp=value=>{
+      const date=day(value);
+      const clock=value.match(/[T ]((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: ?(?:AM|PM|UTC|GMT|Z|[+-]\d\d:\d\d))?)$/i);
+      return date&&clock?date+' '+clock[1]:date;
+    };
+    const rows=new Map();
+    for(const table of find(root,'table')){
+      const trs=[...table.rows].filter(visible);
+      const index={};
+      const start=trs.findIndex(tr=>{
+        const keys=[...tr.cells].map(c=>label(text(c)));
+        for(const [key,re] of Object.entries(columns))index[key]=keys.findIndex(k=>re.test(k));
+        return index.number>=0 && index.status>=0 && index.title>=0;
+      });
+      if(start<0)continue;
+      const section=table.caption || headings.filter(h=>h.compareDocumentPosition(table)&4).at(-1);
+      if(section && /(?:draft|unsubmitted|decision|reviewer|withdrawn|revision in progress|invitations?)/i.test(text(section)))continue;
+      for(const tr of trs.slice(start+1)){
+        const at=k=>tr.cells[index[k]],val=k=>text(at(k));
+        if(!text(tr)||tr.querySelector('th')&&val('number')==='ID')continue;
+        if(tr.cells.length===1 && /^(?:page |showing |next|previous|页码)/i.test(text(tr)))continue;
+        const parts=c=>(c?.innerText||'').split(/[\n\t]+/).map(clean).filter(Boolean);
+        const number=(parts(at('number'))[0]||'').replace(/^#\s*/,'');
+        const fields={};
+        const status=parts(at('status')).filter(line=>{
+          if(/^(?:(?:adm|ae|eic|me|ed|se|editor|associate editor|handling editor)\s*:|contact journal|contact editorial office)/i.test(line))return false;
+          const match=line.match(/^(.+?)\s*[:：]\s*(.+)$/);
+          if(match) for(const [k,re] of Object.entries(columns)){
+            if(k!=='status' && re.test(label(match[1]))){fields[k]=match[2];return false;}
+          }
+          return true;
+        }).join(' ').replace(/^(?:current )?status\s*[:：]\s*/i,'');
+        const title=parts(at('title')).filter(v=>!/^(?:view submission|view proof|view pdf|contact journal|view manuscript|view details)$/i.test(v)).join(' ');
+        if(!/^(?=.*\d)[a-z0-9][a-z0-9._/-]{0,79}$/i.test(number) || !title || !status || status.length>150 ||
+           /^(?:unknown|loading|draft|unsubmitted|not submitted|n\/a|-)\s*$/i.test(status))return 'incomplete';
+        const get=k=>val(k)||fields[k]||'';
+        const suffix=number.match(/([._-]|\d)R(\d{1,3})$/i);
+        const rev=suffix?.[2]||get('revision').match(/^R?(\d{1,3})$/i)?.[1];
+        const round=get('round').match(/^(?:round\s*|R)?([1-9]\d{0,2})$/i)?.[1];
+        const data={scholarSite:site,publication,number,title,status};
+        if(+rev>0)data.revision='R'+(+rev);
+        if(round)data.reviewRound=round;
+        const sent=day(get('sent'));
+        if(sent)data.submittedAt=Date.parse(sent)/1000;
+        data.statusUpdatedOn=stamp(get('updated'));
+        for(const k of ['invited','accepted','completed']){
+          const count=get(k).replace(/\s/g,'').replace('＋','+');
+          if(/^\d{1,8}\+?$/.test(count))data['reviews'+k[0].toUpperCase()+k.slice(1)]=count;
+        }
+        const key=number.replace(/[._-]R\d{1,3}$/i,'').replace(/(\d)R\d{1,3}$/i,'$1').toLowerCase();
+        const old=rows.get(key);
+        if(old && old.revision===data.revision && (old.title!==title||old.status!==status))return 'incomplete';
+        if(!old||Number(old.revision?.slice(1)||0)<Number(rev||0))rows.set(key,data);
+      }
+    }
+    if(!rows.size && navigate(submitted,'submitted'))return '';
+    return rows.size?JSON.stringify([...rows.values()]):'not-list';
+  }
   // BMJ Where Is My Paper? uses distinct views for ORCID history and an
   // individual ID. Only read the rendered article data, never session values.
   if (bmj) {

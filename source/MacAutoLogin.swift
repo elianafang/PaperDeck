@@ -171,7 +171,7 @@ enum MacAutoLogin {
             case .springer:selected=accounts.springer
             case .taylor:selected=accounts.taylor
             case .wiley:selected=accounts.wiley
-            case .bmj: selected=nil
+            case .bmj, .scholarOne: selected=nil
             case .frontiers:selected=accounts.frontiers
             case .cmt:selected=accounts.cmt
             }

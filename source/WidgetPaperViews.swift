@@ -155,6 +155,7 @@ struct PaperDetailRow: View {
                 } else {
                     Text(verbatim:row.venue + " · " + row.status)
                         .font(.caption.weight(.medium)).foregroundStyle(PaperInk.muted)
+                    if let version=row.reviewVersion {Text(verbatim:version).font(.caption2).foregroundStyle(PaperInk.rose)}
                     ElsevierProgressView(submitted:row.submitted,progress:progress)
                 }
             } else if !row.conference {

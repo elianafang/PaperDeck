@@ -318,7 +318,7 @@ final class Preferences: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     case .openReview: if !review.refreshing {review.refresh(quiet:true)}
                     case .springer: if !springer.refreshing {springer.refresh(quiet:true)}
                     case .cmt: AccountDeck.current?.cmt.refresh(quiet:true)
-                    case .bmj: break
+                    case .bmj, .scholarOne: break
                     case .taylor, .wiley, .frontiers: AccountDeck.current?.publishers.stores.first{$0.login === login}?.refresh(quiet:true)
                     }
                 }

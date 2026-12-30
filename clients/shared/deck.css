@@ -149,3 +149,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .els-actions button{flex:1}
 .els-control{grid-column:1/-1;justify-content:space-between;line-height:1.4;margin-top:4px}
 .els-control [role=button]{background:#ff83ad17;border-radius:8px;padding:5px 12px;font-size:12px}
+
+.scholar-picker{display:grid;gap:12px;min-width:0}
+.scholar-picker select,.scholar-picker input{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;min-height:44px;
+  background-color:#241b23;border:1px solid #56404e;color:var(--light);border-radius:10px;font:inherit;padding:8px 12px}
+.scholar-picker button.wide{margin:2px 0 0;background:var(--rose);color:#190711;min-height:44px}
+.scholar-picker input:focus,.scholar-picker select:focus{outline:2px solid var(--pink);outline-offset:1px}
+.scholar-picker input[hidden]{display:none}
+.scholar-picker small{color:var(--muted);line-height:1.5}
+.scholar-picker p{margin:0;line-height:1.5}

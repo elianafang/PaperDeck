@@ -715,6 +715,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("打开 Wiley", #selector(openWiley)),
             ("打开 Frontiers", #selector(openFrontiers)),
             ("打开 BMJ（稿号或 ORCID）", #selector(openBMJ)),
+            ("ScholarOne（选择期刊）…", #selector(openScholarOne)),
             ("添加 Elsevier 投稿…", #selector(addElsevierSubmission))
         ] {
             submenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
@@ -742,6 +743,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     @MainActor @objc private func openTaylor() { publishers.open("taylor") }
+    @MainActor @objc private func openScholarOne() { publishers.open("scholarone") }
     @MainActor @objc private func openBMJ() { publishers.open("bmj") }
     @MainActor @objc private func openFrontiers() { publishers.open("frontiers") }
     @MainActor @objc private func openWiley() { publishers.open("wiley") }

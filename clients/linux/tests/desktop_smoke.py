@@ -20,6 +20,13 @@ from gi.repository import Gio
 
 msgs=[]
 def fixture_page(self,url):
+    if self.site == "ScholarOne":
+        assert url == policy.HOME["ScholarOne"]+"gut"
+        self.web.load_html("""
+          <main><h1>Author Dashboard</h1><h2>Submitted Manuscripts</h2>
+          <table><tr><th>Status</th><th>ID</th><th>Title</th><th>Reviews Completed</th></tr>
+          <tr><td>With Editor</td><td>DEMO-2.R1</td><td>Journal example</td><td>0</td></tr></table></main>""",url)
+        return
     if self.site == "Frontiers":
         self.web.load_html("""
           <h2>My Submissions</h2><article data-manuscript-id="303">
@@ -64,7 +71,7 @@ def test():
     pump(1)
     check(lambda:app.ready,20)
     print("PASS WebKit dashboard loaded",js("[platform,Deck.sources.length,document.title]"))
-    assert js("document.querySelectorAll('#sources .source').length")==9
+    assert js("document.querySelectorAll('#sources .source').length")==10
     assert js("document.body.classList.contains('widget')")
     assert js("localStorage.getItem('paperdeck.local.v1')") is None
     app.desktop.send("settings")
@@ -137,6 +144,12 @@ def test():
     check(lambda:app.portals.active is None)
     check(lambda:js("records.some(r=>r.source==='BMJ'&&r.number==='demo-2025-1234')"))
     print("PASS official-view fixture, no native bridge, WebKit → dashboard")
+    js("(connect(Deck.sources.indexOf('ScholarOne')),document.querySelector('#view select').value='gut',document.querySelector('#view button').click(),true)")
+    check(lambda:app.portals.active is not None and app.portals.active.ready)
+    app.portals.active.read.clicked()
+    check(lambda:app.portals.active is None)
+    check(lambda:js("records.some(r=>r.source==='ScholarOne'&&r.scholarSite==='gut'&&r.revision==='R1'&&r.reviewsCompleted==='0')"))
+    print("PASS ScholarOne journal picker, WebKit and manuscript details")
     app.desktop.toggle_side()
     assert not app.desktop.side.get_visible()
     # Model a restart into a locked desktop keyring with an existing profile.

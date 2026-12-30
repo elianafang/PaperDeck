@@ -9,6 +9,29 @@ struct IEEEManuscript: Codable, TrackedSubmission {
     var title: String
     let status: String
     var bmjDirect: Bool? = nil
+    var scholarSite: String? = nil
+    var revision: String? = nil
+    var reviewRound: String? = nil
+    var statusUpdatedOn: String? = nil
+    var reviewsInvited: String? = nil
+    var reviewsAccepted: String? = nil
+    var reviewsCompleted: String? = nil
+    var scholarBase: String {
+        number.replacingOccurrences(of:#"(?:[._-]r|(?<=\d)r)\d{1,3}$"#,with:"",options:[.regularExpression,.caseInsensitive]).lowercased()
+    }
+    var reviewVersion: String {
+        [revision.map{"修订版 "+$0},reviewRound.map{"第 "+$0+" 轮评审"}].compactMap{$0}.joined(separator:" · ")
+    }
+    var submittedDay:String? {
+        guard let submittedAt else {return nil}
+        let formatter=ISO8601DateFormatter()
+        formatter.formatOptions=[.withFullDate,.withDashSeparatorInDate]
+        return formatter.string(from:Date(timeIntervalSince1970:submittedAt))
+    }
+    var scholarProgress: WidgetSnapshot.ElsevierProgress? {
+        guard source=="ScholarOne" else {return nil}
+        return .init(updated:statusUpdatedOn,completed:reviewsCompleted,accepted:reviewsAccepted,invited:reviewsInvited)
+    }
     var publication: String
     let overview: URL?
     var authorRoles: [AuthorRole]? = nil
@@ -32,6 +55,7 @@ struct IEEEManuscript: Codable, TrackedSubmission {
     var alertRow: SubmissionChange {
         let active = category == .pending || category == .accepted
         return SubmissionChange(number:number,status:status,attemptID:attemptID,
+                                reviews:ReviewCounts(invited:reviewsInvited,accepted:reviewsAccepted,completed:reviewsCompleted),
                                 announceNew:active && retained != true,restoreID:removalID)
     }
 
@@ -60,7 +84,8 @@ struct IEEESnapshot: Codable {
 @MainActor
 final class PublisherStores: ObservableObject {
     let taylor=IEEEStore(portal:.taylor), wiley=IEEEStore(portal:.wiley), frontiers=IEEEStore(portal:.frontiers), bmj=IEEEStore(portal:.bmj)
-    var stores:[IEEEStore] { [taylor,wiley,frontiers,bmj] }
+    let scholarOne=IEEEStore(portal:.scholarOne)
+    var stores:[IEEEStore] { [taylor,wiley,frontiers,bmj,scholarOne] }
     private var changes: AnyCancellable?
     init() {
         changes = Publishers.MergeMany(stores.map(\.objectWillChange)).sink { [weak self] in
@@ -88,6 +113,48 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     }
     private var manualSignIn = false
     private var readCurrentDashboard = false
+    private var selectedJournal: String?
+    static let scholarJournals = [("bmj","The BMJ"),("bmjopen","BMJ Open"),
+        ("bmjcasereports","BMJ Case Reports"),("heart","Heart"),("thorax","Thorax"),("gut","Gut")]
+    nonisolated static func journalCode(_ input:String) -> String? {
+        let value=input.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+        guard value.range(of:#"\A(?:https://mc\.manuscriptcentral\.com/)?[a-z0-9][a-z0-9_-]{0,63}/?\z"#,options:.regularExpression) != nil else {return nil}
+        return value.split(separator:"/").last.map(String.init)
+    }
+    private var connectedSites:[String] {
+        Set((snapshot?.manuscripts ?? []).compactMap{$0.scholarSite}.filter{Self.journalCode($0)==$0}).sorted()
+    }
+    private func openJournal() {
+        guard !refreshing,login.canStartRequest() else {return}
+        let known=Self.scholarJournals
+        let sites=connectedSites
+        let items=known+sites.filter{code in !known.contains{$0.0==code}}.map{($0,$0)}
+        let picker=NSComboBox(frame:NSRect(x:0,y:0,width:385,height:28))
+        picker.addItems(withObjectValues:items.map{$0.1})
+        picker.placeholderString="期刊名称、代码或 mc.manuscriptcentral.com 期刊网址"
+        picker.completes=true
+        picker.numberOfVisibleItems=9
+        picker.stringValue=items.first(where:{$0.0==(selectedJournal ?? sites.first)})?.1 ?? ""
+        let prompt=NSAlert()
+        prompt.messageText="ScholarOne · 选择期刊"
+        prompt.informativeText="选择期刊或填写期刊网址。登录后进入 Author → Submitted Manuscripts，点「读取投稿」。仅同步当前页，刷新时复用官网会话。"
+        prompt.addButton(withTitle:"打开期刊官网")
+        prompt.addButton(withTitle:"取消")
+        prompt.accessoryView=picker
+        prompt.window.initialFirstResponder=picker
+        while prompt.runModal() == .alertFirstButtonReturn {
+            let value=picker.stringValue
+            if let code=items.first(where:{$0.1.lowercased()==value.lowercased()})?.0 ?? Self.journalCode(value),
+               let target=URL(string:"https://mc.manuscriptcentral.com/"+code){
+                selectedJournal=code
+                login.show(browser)
+                navigation.load(target,in:browser)
+                login.consoleFeedback(.idle)
+                return
+            }
+            prompt.informativeText="请填入期刊代码或不含登录参数的官网地址，例如 https://mc.manuscriptcentral.com/bmjopen"
+        }
+    }
     static let springerDashboard = URL(string:"https://link.springernature.com/home/")!
     var isSpringer: Bool { login.portal == .springer }
     var active: Bool { snapshot != nil || login.enabled || login.dashboardConnected || login.accountID != nil || login.visible || connecting }
@@ -145,6 +212,14 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         navigation.interactiveSignIn = { [weak login] url in
             login?.visible == true && portal.isORCIDRoute(url)
         }
+        if portal == .scholarOne {
+            login.conferenceList={ [weak self] in self?.openJournal() }
+            login.readConsole={ [weak self] in
+                guard let self,!self.refreshing,self.login.visible,self.login.canStartRequest() else {return}
+                self.readCurrentDashboard=true
+                self.refresh()
+            }
+        }
         if let dashboard=portal.authorDashboard {
             navigation.onFinish = { [weak self] url in
                 guard let self, self.manualSignIn, self.login.visible, !self.refreshing,
@@ -199,6 +274,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
 
     func connect() {
         guard login.canStartRequest() else { status = .failed(login.limitMessage); return }
+        if login.portal == .scholarOne {openJournal();return}
         // The user chose ↗ after a silent login failed. Keep any verification
         // page intact and don't start a second login just to show the form.
         if !refreshing, case .failed = status, navigation.failure == nil,
@@ -255,6 +331,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     private(set) var clock=SubmissionClock()
     func refresh(quiet:Bool=false) {
         guard (login.portal == .ieee || active), !refreshing else { return }
+        if login.portal == .scholarOne && !readCurrentDashboard && (login.visible || connectedSites.isEmpty) {return}
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
         clock.started()
         refreshing = true
@@ -270,6 +347,10 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 login.finish()
             }
             do {
+                if login.portal == .scholarOne {
+                    try await refreshScholarOne()
+                    return
+                }
                 if login.portal == .bmj {
                     try await refreshBMJ()
                     return
@@ -337,6 +418,31 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     nonisolated static func publisherRows(_ json:String, portal:Portal, previous:[IEEEManuscript]) throws -> [IEEEManuscript] {
         guard portal == .springer || portal.usesAuthorDashboard else { throw SubmissionReadError("平台不匹配") }
         var rows = try JSONDecoder().decode([IEEEManuscript].self, from:Data(json.utf8))
+        if portal == .scholarOne {
+            guard let site=rows.first?.scholarSite, journalCode(site)==site,rows.count<=5000 else {throw SubmissionReadError("请核对期刊")}
+            var known=Dictionary(previous.map{($0.attemptID,$0)},uniquingKeysWith:{a,_ in a})
+            var seen=Set<String>()
+            for var p in rows {
+                p.publisher=portal.rawValue
+                p.springer=nil
+                p.originalNumber=nil
+                p.retained=nil
+                guard p.scholarSite==site,!p.title.isEmpty,!p.status.isEmpty,!p.publication.isEmpty,p.overview==nil,
+                      p.number.range(of:#"\A(?=.*\d)[A-Za-z0-9][A-Za-z0-9._/-]{0,79}\z"#,options:.regularExpression) != nil,
+                      seen.insert(p.attemptID).inserted else {throw SubmissionReadError("请核对 ScholarOne 稿件")}
+                if let old=known[p.attemptID] {
+                    if (Int(old.revision?.dropFirst() ?? "") ?? 0) > (Int(p.revision?.dropFirst() ?? "") ?? 0) {continue}
+                    p.submittedAt=p.submittedAt ?? old.submittedAt
+                    p.byline=old.byline
+                    p.authorRoles=old.authorRoles
+                }
+                known[p.attemptID]=p
+            }
+            return known.values.sorted{
+                if $0.submittedAt == $1.submittedAt {return $0.attemptID<$1.attemptID}
+                return ($0.submittedAt ?? 0)>($1.submittedAt ?? 0)
+            }
+        }
         let singleBMJRead = portal == .bmj && rows.count == 1 && rows[0].bmjDirect == true
         var ids=Set<String>()
         for i in rows.indices {
@@ -385,6 +491,51 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
 
     // Read only a page opened by the author or a previously confirmed article.
     // A partial run never replaces the last good snapshot or sends alerts.
+    private func refreshScholarOne() async throws {
+        let manual=readCurrentDashboard
+        let sites=manual ? [selectedJournal].compactMap{$0} : connectedSites
+        guard !sites.isEmpty,manual == login.visible else {throw SubmissionReadError("请选择期刊，在作者列表点「读取投稿」")}
+        guard let file=Bundle.main.url(forResource:"PublisherPortal",withExtension:"js") else {throw SubmissionReadError("找不到投稿读取脚本")}
+        let script="return "+(try String(contentsOf:file,encoding:.utf8))
+        var missed=[String](),count=0
+        login.begin()
+        for site in sites {
+            try Task.checkCancellation()
+            try login.checkLimit()
+            guard manual == login.visible else {throw CancellationError()}
+            if !manual {navigation.load(URL(string:"https://mc.manuscriptcentral.com/"+site)!,in:browser)}
+            let job=manual ? "" : UUID().uuidString
+            let limit=ProcessInfo.processInfo.systemUptime+(manual ? 5:25)
+            var done=false
+            while ProcessInfo.processInfo.systemUptime<limit {
+                try await Task.sleep(nanoseconds:400_000_000)
+                try login.checkLimit()
+                if manual != login.visible {throw CancellationError()}
+                if navigation.failure != nil {break}
+                guard !browser.isLoading,let page=browser.url else {continue}
+                guard login.portal.permits(page),page.path.trimmingCharacters(in:CharacterSet(charactersIn:"/")).lowercased()==site else {break}
+                let result=try? await browser.callAsyncJavaScript(script,arguments:["scholarOneSite":site,"scholarOneRun":job],in:nil,contentWorld:.defaultClient)
+                guard browser.url==page,!browser.isLoading,let value=result as? String else {continue}
+                if value=="rate-limited" {login.limit();throw SubmissionReadError(login.limitMessage)}
+                if value.isEmpty {continue}
+                guard value.hasPrefix("["),let pageRows=try? JSONDecoder().decode([IEEEManuscript].self,from:Data(value.utf8)),
+                      pageRows.first?.scholarSite==site else {break}
+                let old=snapshot?.manuscripts ?? []
+                let rows=blocks.keeping(try Self.publisherRows(value,portal:.scholarOne,previous:old),replacing:old)
+                try Task.checkCancellation()
+                guard manual == login.visible else {throw CancellationError()}
+                try save(IEEESnapshot(date:Date(),manuscripts:rows),notify:old.contains{$0.scholarSite==site})
+                count+=pageRows.count
+                done=true
+                break
+            }
+            if !done {missed.append(Self.scholarJournals.first(where:{$0.0==site})?.1 ?? site)}
+        }
+        if count>0 {login.signedIn()}
+        let detail=missed.joined(separator:"、")+" 请登录后进入 Author → Submitted Manuscripts 读取，已保留原记录"
+        status=missed.isEmpty ? .succeeded("已读取 \(count) 篇") : count>0 ? .partial(detail) : .failed(detail)
+    }
+
     private func refreshBMJ() async throws {
         let previous=snapshot?.manuscripts ?? []
         let portal=Portal.bmj
@@ -590,6 +741,10 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
         let paper = next.manuscripts.remove(at: i)
         try save(next, notify: false)
+        if login.portal == .scholarOne && next.manuscripts.isEmpty {
+            login.setDashboardConnected(false)
+            status = .idle
+        }
         if mode == .permanent { blocks.block(paper.removalID) }
         if case .partial = status {
             // A local deletion is not a successful network refresh.

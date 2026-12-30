@@ -121,6 +121,13 @@ sealed partial class PaperDeck:Form {
         if(command=="https://paperdeck.local/connect/bmj")return "https://whereismypaper.bmj.com/";
         if(command=="https://paperdeck.local/connect/frontiers")return "https://www.frontiersin.org/my-frontiers/overview";
         if(command=="https://paperdeck.local/connect/wiley")return "https://authors.wiley.com/dashboard";
+        const string scholar="https://paperdeck.local/connect/scholarone/";
+        if(command.StartsWith(scholar,StringComparison.Ordinal)){
+            var journal=command.Substring(scholar.Length);
+            if(System.Text.RegularExpressions.Regex.IsMatch(journal,@"\A[a-z0-9][a-z0-9_-]{0,63}\z"))
+                return "https://mc.manuscriptcentral.com/"+journal;
+            return null;
+        }
         const string china="https://paperdeck.local/connect/elsevier-cn";
         const string em="https://paperdeck.local/connect/elsevier-em/";
         if(command==china)return "https://webapps.elsevier.cn/st-wechat/manuscript-query";
@@ -176,7 +183,7 @@ sealed partial class PaperDeck:Form {
         f.FormClosed+=(s,e)=>popup=null;
         f.Show(this);
         try{
-            await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":null));
+            await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="mc.manuscriptcentral.com"?"ScholarOne":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":null));
             if(f.IsDisposed)return;
             Configure(remote);
             var c=remote.CoreWebView2;
@@ -195,6 +202,7 @@ sealed partial class PaperDeck:Form {
                 read.Enabled=false;back.Enabled=false;read.Text="读取中…";
                 try{
                     var script=File.ReadAllText(Path.Combine(assets,"reader.js")).Replace("__RUN_ID__",Guid.NewGuid().ToString("N"));
+                    if(host=="mc.manuscriptcentral.com")script=script.Replace("__SCHOLAR_SITE__",new Uri(target).AbsolutePath.Trim('/'));
                     var start=c.Source;
                     var batch=host=="cmt3.research.microsoft.com"?new CmtBatch():null;
                     for(int i=0;i<90&&!f.IsDisposed&&(batch!=null||c.Source==start);i++){
@@ -212,7 +220,7 @@ sealed partial class PaperDeck:Form {
                                 if(next!=null){pageReady=false;c.Navigate(next);continue;}
                                 result=json.Serialize(batch.Result());
                             }
-                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host=="publishingportal.ieee.org"?"IEEE":host=="cmt3.research.microsoft.com"?"CMT":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
+                            await home.CoreWebView2.ExecuteScriptAsync("window.receivePapers("+json.Serialize(result)+","+json.Serialize(profile??(host=="openreview.net"?"OpenReview":host=="publishingportal.ieee.org"?"IEEE":host=="cmt3.research.microsoft.com"?"CMT":host=="link.springernature.com"?"Springer Nature":host=="rp.tandfonline.com"?"Taylor & Francis":host=="mc.manuscriptcentral.com"?"ScholarOne":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":"Elsevier"))+")");
                             f.Close();return;
                         }
                         await Task.Delay(1000);

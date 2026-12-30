@@ -112,6 +112,32 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     lower.number = "j-7"
     try check(blocks.keeping([lower,second]).map(\.number) == ["J-8"], "IEEE same-title and case")
     try check(IEEEStore(cache:journalURL,defaults:prefs).snapshot?.manuscripts.isEmpty == true, "journal reload")
+    let s1 = #"[{"number":"MS-001.R1","publication":"Heart","scholarSite":"heart","status":"Under Review","title":"Study","revision":"R1","reviewsCompleted":"0","reviewsAccepted":"2","statusUpdatedOn":"2026-03-20"}]"#
+    let v1=try IEEEStore.publisherRows(s1,portal:.scholarOne,previous:[])
+    let nextS1=s1.replacingOccurrences(of:"R1",with:"R2")
+    let v2=try IEEEStore.publisherRows(nextS1,portal:.scholarOne,previous:v1)
+    let secondSite=try IEEEStore.publisherRows(s1.replacingOccurrences(of:"heart",with:"gut"),portal:.scholarOne,previous:v2)
+    let both=try IEEEStore.publisherRows(s1,portal:.scholarOne,previous:secondSite)
+    try check(v1.count==1 && v2.count==1 && v1[0].attemptID==v2[0].attemptID && v1[0].removalID==v2[0].removalID,"S1 revision identity")
+    try check(both.count==2 && both.first(where:{$0.scholarSite=="heart"})?.revision=="R2","S1 sites & version")
+    try check(v2[0].scholarProgress?.completed=="0" && v2[0].scholarProgress?.invited==nil && v2[0].scholarProgress?.updated=="2026-03-20","S1 counters")
+    let urlS1="https://mc.manuscriptcentral.com/heart"
+    try check(IEEEStore.journalCode(urlS1)=="heart" && IEEEStore.journalCode(urlS1+"?token=1")==nil && IEEEStore.journalCode("https://mc.manuscriptcentral.com.evil.org/heart")==nil,"S1 entry")
+    try check(!Portal.scholarOne.passwordPage(URL(string:urlS1)!) && !Portal.scholarOne.permits(URL(string:"https://example.org/heart")!),"S1 no passwords")
+    var s1Updated=v2[0]; s1Updated.reviewsCompleted="1"
+    try check(SubmissionChange.differences([v2[0].alertRow],[s1Updated.alertRow]).first?.reviewCountChanged==true,"S1 review notification")
+    let s1Portable=try PortableExport.data(venues:[],journals:v2,trackers:[])
+    let s1Backup=String(decoding:s1Portable,as:UTF8.self)
+    try check(s1Backup.contains("ScholarOne|heart|ms-001") && s1Backup.contains("reviewsCompleted") && s1Backup.contains("R2"),"S1 portable identity")
+    let s1Index=SubmissionIndex(venues:[],ieee:v2,elsevier:[],choices:[:])
+    let s1Rows=WidgetPapers(s1Index,venues:[],journals:v2,trackers:[]).all
+    try check(s1Rows.first?.elsevier?.completed=="0" && s1Rows.first?.reviewVersion=="修订版 R2","S1 widget")
+    print("PASS ScholarOne journal scoping, revisions, notification, backup, widget and URL checks")
+    let s1url=journalURL.appendingPathExtension("s1")
+    try JSONEncoder().encode(IEEESnapshot(date:Date(),manuscripts:both)).write(to:s1url)
+    let s1store=IEEEStore(portal:.scholarOne,cache:s1url,defaults:prefs)
+    try check(try s1store.removeSubmission(v1[0].attemptID,mode:.permanent),"S1 delete")
+    try check(blocks.keeping(both).count==1 && blocks.keeping(v1).isEmpty,"S1 delete only this journal")
     let bmjPage = #" [{"number":"bmj-2025-123456","title":"bmj-2025-123456","publication":"BMJ","status":"With Editor","bmjDirect":true,"submittedAt":1781222400}]"#
     let bmjList = #"[{"number":"bmj-2025-123456","title":"Example study","publication":"The BMJ","status":"Accepted"}]"#
     let direct=try IEEEStore.publisherRows(bmjPage,portal:.bmj,previous:[])

@@ -24,6 +24,37 @@ let conferenceZone='AoE';
 let removalTokens=new Set();
 // Device-only, populated only by official page imports. An ordinary backup
 // must not opt someone into sending article IDs to a remote service.
+// Only successful local author reads may add a journal to scheduled refresh.
+const scholarJournals=new Map([['bmj','The BMJ'],['bmjopen','BMJ Open'],['bmjcasereports','BMJ Case Reports'],['heart','Heart'],['thorax','Thorax'],['gut','Gut']]);
+let scholarSites=new Set();
+function scholarPlan(){
+  return [...new Set(records.filter(p=>p.source==='ScholarOne' && scholarSites.has(p.scholarSite)).map(p=>p.scholarSite))];
+}
+function scholarPicker(){
+  show('ScholarOne · 选择期刊');
+  const view=$('view'),select=E('select'),input=E('input'),form=E('form');
+  const add=(key,title)=>{const item=E('option',title);item.value=key;select.append(item);};
+  const current=scholarPlan();
+  for(const [key,title] of new Map([...current.map(s=>[s,s]),...scholarJournals]))
+    add(key,title+(current.includes(key)?' · 已连接':''));
+  add('','其他期刊…');
+  select.setAttribute('aria-label','选择期刊');
+  input.placeholder='https://mc.manuscriptcentral.com/期刊代码';
+  input.setAttribute('aria-label','期刊代码或 ScholarOne 网址');
+  input.hidden=true;input.autocapitalize='none';input.autocomplete='off';
+  select.onchange=()=>{input.hidden=!!select.value;input.setCustomValidity('');if(!input.hidden)input.focus();};
+  input.oninput=()=>input.setCustomValidity('');
+  const submit=E('button','打开期刊官网','wide');submit.type='submit';
+  form.className='scholar-picker';
+  form.append(select,input,E('p','登录后进入 Author → Submitted Manuscripts，再点「读取投稿」。'),E('small','只读取当前页。刷新时复用官网会话，未公开的数据用「—」表示。'),submit);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const code=(select.value||input.value.trim()).match(/^(?:https:\/\/mc\.manuscriptcentral\.com\/)?([a-z0-9][a-z0-9_-]{0,63})\/?$/i)?.[1]?.toLowerCase();
+    if(!code){input.setCustomValidity('请填写期刊代码或不含登录参数的 mc.manuscriptcentral.com 期刊地址');input.reportValidity();return;}
+    modal.close();location.href=bridge+'scholarone/'+code;
+  };
+  view.append(form);
+}
 let bmjTracking={};
 window.bmjRefreshPlan=()=>{
   const active=new Set(records.filter(p=>p.source==='BMJ').map(p=>p.id));
@@ -34,6 +65,7 @@ let records=[],author='',filter=0,folded=new Set(),storageOK=true;
 try{
   const data=JSON.parse(localStorage.getItem(key)||'{"papers":[]}');
   records=Deck.restore(data.papers);
+  if(Array.isArray(data.scholarSites))scholarSites=new Set(data.scholarSites.filter(s=>typeof s==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(s)));
   for(const [id,value] of Object.entries(data.bmj||{})){
     if(typeof value==='string' && id.startsWith('BMJ|') && (!value ||
        (value.length<=80 && /^[a-z0-9]+(?:[-._][a-z0-9]+)+$/i.test(value) && id==='BMJ|'+value.toLowerCase())))bmjTracking[id]=value;
@@ -48,12 +80,14 @@ try{
 }catch{
   storageOK=false;notice('无法读取本机数据，已暂停写入。请检查存储权限。');
 }
-function save(next,name=author,zone=conferenceZone,resetView=false,removed=removalTokens,bmj=bmjTracking){
+function save(next,name=author,zone=conferenceZone,resetView=false,removed=removalTokens,bmj=bmjTracking,sites=scholarSites){
   let data;
   try{
     if(!storageOK)throw Error();
     // Commit the removal and its local exclusion together, including on quota failure.
     data={version:1,author:name,conferenceZone:zone,papers:next};
+    const connected=[...sites].filter(s=>next.some(p=>p.source==='ScholarOne'&&p.scholarSite===s));
+    if(connected.length)data.scholarSites=connected;
     const keep=next.filter(p=>p.source==='BMJ' && Object.hasOwn(bmj,p.id));
     if(keep.length)data.bmj=Object.fromEntries(keep.map(p=>[p.id,bmj[p.id]]));
     window.elsevier?.persist(data,next);
@@ -65,6 +99,7 @@ function save(next,name=author,zone=conferenceZone,resetView=false,removed=remov
   }
   if(name!==author && roleFilter){roleFilter='';folded=normalFolds||folded;}
   removalTokens=removed;
+  scholarSites=new Set(data.scholarSites||[]);
   bmjTracking=data.bmj||{};
   records=next;author=name;conferenceZone=zone;
   window.elsevier?.reconcile(data);
@@ -242,7 +277,7 @@ function appendPaper(group,p,journal){
   const previous=!p.active && ['pending','accepted'].includes(p.status);
   const state=previous?'旧稿':journal && p.detail?p.detail:Deck.states[p.status];
   const top=E('div','','paper-summary');
-  top.append(E('span',[number,p.source==='Elsevier'?'':p.date].filter(Boolean).join(' · '),'paper-ref'),
+  top.append(E('span',[number,['Elsevier','ScholarOne'].includes(p.source)?'':p.date].filter(Boolean).join(' · '),'paper-ref'),
     E('span',state,'paper-state '+(previous?'historical':p.status)));
   if(journal){
     const ref=top.firstElementChild;
@@ -253,9 +288,11 @@ function appendPaper(group,p,journal){
     ref.prepend(badge,' ');
   }
   b.append(top,line);
-  if(p.source==='Elsevier'){
+  if(['Elsevier','ScholarOne'].includes(p.source)){
     b.classList.add('elsevier-paper');
     const dates=E('div','','elsevier-dates');
+    if(p.revision)dates.append(E('span','修订版 '+p.revision));
+    if(p.reviewRound)dates.append(E('span','第 '+p.reviewRound+' 轮评审'));
     dates.append(E('span','提交日期 '+(p.date||'—')),E('span','更新时间 '+(p.statusUpdatedOn||'—')));
     const progress=E('div','','elsevier-progress');
     progress.title='邀请数仅供参考，所需评审份数由期刊决定。横线表示官网未提供数据。';
@@ -265,7 +302,7 @@ function appendPaper(group,p,journal){
       progress.append(item);
     }
     b.append(dates,progress);
-    window.elsevier?.paper(b,p);
+    if(p.source==='Elsevier')window.elsevier?.paper(b,p);
   }
   const scores=E('div','','paper-scores');
   const metric=(label,value,kind)=>{
@@ -479,6 +516,7 @@ guide.elements.author.oninput=()=>guide.elements.author.setCustomValidity('');
 const urls=['https://openreview.net/','https://publishingportal.ieee.org/app/dashboard','https://webapps.elsevier.cn/st-wechat/manuscript-query','https://link.springernature.com/home/','https://rp.tandfonline.com/dashboard/','https://authors.wiley.com/dashboard','https://cmt3.research.microsoft.com/','https://www.frontiersin.org/my-frontiers/overview','https://whereismypaper.bmj.com/'];
 const bridge=platform==='ios'?'paperdeck://connect/':'https://paperdeck.local/connect/';
 function connect(i){
+  if(Deck.sources[i]==='ScholarOne')return scholarPicker();
   if(web){window.open(urls[i],'_blank','noopener,noreferrer');return;}
   if(i>=3 && i<urls.length){location.href=bridge+['springer','taylor','wiley','cmt','frontiers','bmj'][i-3];return;}
   if(i<2){location.href=bridge+''+['openreview','ieee'][i];return;}
@@ -488,9 +526,9 @@ function connect(i){
 function trackerForm(container,finish){
   return window.elsevier.form(container,finish);
 }
-Deck.sources.slice(0,platform==="ios"?3:urls.length).forEach((s,i)=>{
+Deck.sources.slice(0,platform==="ios"?3:web?urls.length:urls.length+1).forEach((s,i)=>{
   const row=E('div','','source'),info=E('div');
-  info.append(E('b',s),E('small',['会议投稿','期刊投稿','按稿号查询','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿','Microsoft CMT · 会议投稿（试用）','期刊投稿 · My Submissions','输入稿号或用 ORCID 登录'][i]));
+  info.append(E('b',s),E('small',['会议投稿','期刊投稿','按稿号查询','期刊投稿 · Submitted','官网登录后读取投稿','官网登录后读取投稿','Microsoft CMT · 会议投稿（试用）','期刊投稿 · My Submissions','输入稿号或用 ORCID 登录','按期刊登录 · BMJ 等'][i]));
   row.append(info,button(web?'官网 ↗':i===2?'查询投稿':'连接',()=>connect(i)));$('sources').append(row);
 });
 // Both automatic refresh and official-page imports may assign a final
@@ -504,7 +542,9 @@ function applySyncedRows(rows,profile){
     const id=Deck.fromSite(row).id;
     if(bmj[id]!=='' || !row.bmjDirect)bmj[id]=row.bmjDirect?row.number:'';
   }
-  save(next,author,conferenceZone,false,incoming.removed,bmj);
+  const sites=new Set(scholarSites);
+  for(const p of incoming.rows)if(p.source==='ScholarOne')sites.add(p.scholarSite);
+  save(next,author,conferenceZone,false,incoming.removed,bmj,sites);
   updateDraftIDs(assigned);
   window.linuxHost?.changes(previous,next,assigned,profile,incoming.rows);
   if(incoming.rows.some(p=>p.source==='Elsevier'))window.elsevier?.notify(previous,next,assigned);
@@ -523,9 +563,10 @@ window.receivePapers=(payload,profile)=>{
     if(data.error){notice(data.error);return;}
     const keepScroll=document.querySelector('.scroll-summary.is-pinned');
     const count=applySyncedRows(data.rows,profile);
-    window.manualSaved?.(profile||data.rows[0]?.source,count);
+    const journal=data.rows[0]?.source==='ScholarOne'?data.rows[0].publication:'';
+    window.manualSaved?.(profile||data.rows[0]?.source,count,journal);
     const skipped=data.rows.length-count;
-    notice('已读取 '+count+' 条投稿 · '+new Date().toLocaleTimeString()+'。'+
+    notice((journal?journal+' · 本次读取 ':'已读取 ')+count+' 条投稿 · '+new Date().toLocaleTimeString()+'。'+
       (skipped?'已跳过 '+skipped+' 条永久删除的稿件。':'未返回的本机记录已保留。'));
     if(!keepScroll)window.scrollTo(0,0);
     return true;

@@ -18,10 +18,17 @@
       if (result==='rate-limited') return fail(result);
       return pack(JSON.parse(result).map(row=>({...row,source:'Springer Nature'})));
     }
-    if(['https://whereismypaper.bmj.com','https://rp.tandfonline.com','https://authors.wiley.com','https://www.frontiersin.org'].includes(location.origin)){
+    if(['https://mc.manuscriptcentral.com','https://whereismypaper.bmj.com','https://rp.tandfonline.com','https://authors.wiley.com','https://www.frontiersin.org'].includes(location.origin)){
       const bmjJob='__RUN_ID__';
-      const source=location.hostname==='whereismypaper.bmj.com'?'BMJ':location.hostname==='www.frontiersin.org'?'Frontiers':location.hostname==='rp.tandfonline.com'?'Taylor & Francis':'Wiley';
+      const scholarOneSite='__SCHOLAR_SITE__';
+      const scholarOneRun='__SCHOLAR_MODE__'==='sync'?bmjJob:'';
+      const source=location.hostname==='mc.manuscriptcentral.com'?'ScholarOne':location.hostname==='whereismypaper.bmj.com'?'BMJ':location.hostname==='www.frontiersin.org'?'Frontiers':location.hostname==='rp.tandfonline.com'?'Taylor & Francis':'Wiley';
       const result=/*Publisher*/;
+      if(source==='ScholarOne'){
+        if(result==='wrong-site')return fail('期刊与所选站点不符，请重新连接。');
+        if(result==='wrong-role'||result==='not-list'||!result&&!scholarOneRun)
+          return fail('请登录对应期刊，在 Author → Submitted Manuscripts 中读取。');
+      }
       if(result==='signin')return fail('请登录 BMJ 的 ORCID 账号，或按稿号查询。');
       if(source==='BMJ' && !result && !location.pathname.startsWith('/manuscript-details'))
         return fail('输入稿号或使用 ORCID 登录，看到结果后再读取。');

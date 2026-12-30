@@ -136,12 +136,12 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let view=WKWebView(frame:NSRect(x:0,y:0,width:920,height:700),configuration:config)
-        func load(_ html:String,_ url:URL) async throws -> String {
+        func load(_ html:String,_ url:URL,_ context:[String:Any]=[:]) async throws -> String {
             view.loadHTMLString("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\"><main>"+html+"</main>",baseURL:url)
             for _ in 0..<80 {
                 try await Task.sleep(nanoseconds:100_000_000)
                 if !view.isLoading && view.url?.host==url.host {
-                    return try await view.callAsyncJavaScript("return "+code,arguments:[:],in:nil,contentWorld:.defaultClient) as? String ?? "invalid"
+                    return try await view.callAsyncJavaScript("return "+code,arguments:context,in:nil,contentWorld:.defaultClient) as? String ?? "invalid"
                 }
             }
             throw SubmissionReadError("offline timeout")
@@ -223,6 +223,19 @@ enum IEEEStore { static let dashboard=URL(string:"https://example.invalid/")! }
             precondition(partial=="incomplete")
             print("PASS offline WebKit",portal.rawValue,"list, login boundary, restart, incomplete page")
         }
+        let journal=URL(string:"https://mc.manuscriptcentral.com/heart")!
+        let fixture="""
+        <h1>Author Dashboard</h1><h2>Submitted Manuscripts</h2>
+        <table><tr><th>Status</th><th>ID</th><th>Title</th><th>Submitted</th><th>Reviews Completed</th><th>Last Updated</th></tr>
+        <tr><td>ADM: Example<br>Under Review</td><td>H-2026-001.R2</td><td>Example study</td><td>1-Feb-2026</td><td>0</td><td>2 Mar 2026</td></tr></table>
+        """
+        let authorRows=try await load(fixture,journal,["scholarOneSite":"heart"])
+        let wrongJournal=try await load(fixture,journal,["scholarOneSite":"gut"])
+        let reviewer=try await load(fixture.replacingOccurrences(of:"Author Dashboard",with:"Reviewer Center"),journal,["scholarOneSite":"heart"])
+        guard authorRows.contains("Under Review"),authorRows.contains("2026-03-02"),authorRows.contains(#""revision":"R2""#),
+              authorRows.contains(#""reviewsCompleted":"0""#),!authorRows.contains("ADM:"),wrongJournal=="wrong-site",reviewer=="wrong-role"
+        else {throw SubmissionReadError("ScholarOne boundary or fields: "+authorRows)}
+        print("PASS offline WebKit ScholarOne author list, revision, counts, role and journal")
         let bmj=Portal.bmj
         let paper=Portal.bmjArticle("bmj-2025-123456")!
         precondition(!Portal.managed.contains(bmj) && Portal.tracked.contains(bmj))

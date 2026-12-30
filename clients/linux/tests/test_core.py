@@ -12,7 +12,7 @@ from vault import Vault
 
 class TestPolicy(unittest.TestCase):
     def test_origins(self):
-        self.assertEqual(len(policy.HOME),9)
+        self.assertEqual(len(policy.HOME),10)
         self.assertEqual(len(policy.PASSWORDS),7)
         for name,url in policy.HOME.items():
             self.assertTrue(policy.allowed(name,url))
@@ -28,6 +28,11 @@ class TestPolicy(unittest.TestCase):
         self.assertFalse(policy.password_page("IEEE","https://services10.ieee.org:8443/idp/SSO.saml2"))
         self.assertFalse(policy.password_page("Wiley","https://authors.wiley.com/login"))
         self.assertFalse(policy.account("BMJ"))
+        self.assertFalse(policy.account("ScholarOne"))
+        self.assertEqual(policy.destination("scholarone/bmjopen"), ("ScholarOne", "https://mc.manuscriptcentral.com/bmjopen"))
+        for bad in ["", "..", "id?token=1", "//example.org", "ab/c", "a#b", "%2f", "a"*65]:
+            with self.assertRaises(ValueError):
+                policy.destination("scholarone/" + bad)
         self.assertFalse(policy.account("Elsevier"))
         self.assertTrue(policy.bmj("abc-2026-0123").endswith("/abc-2026-0123"))
         for invalid in ["../", "//invalid.test", "fake?x=3", "a-1#x"]:

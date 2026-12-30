@@ -101,8 +101,9 @@ async function verify(browser,dir) {
  const syncs=()=>page.evaluate(()=>window.sent.filter(x=>x.cmd==='sync').map(x=>x.name));
  assert.deepEqual(await syncs(),[]);
  await page.evaluate(()=>document.getElementById('begin').click());
- assert.equal(await page.locator('#view .source').count(),9);
- assert.equal(await page.locator('#view .source').filter({hasText:'BMJ'}).count(),1);
+ assert.equal(await page.locator('#view .source').count(),10);
+ assert.equal(await page.locator('#view .source').filter({hasText:'ScholarOne'}).count(),1);
+ assert.equal(await page.locator('#view .source b').filter({hasText:/^BMJ$/}).count(),1);
  assert.equal(await page.locator('#view .source').filter({hasText:'Frontiers'}).count(),1);
  assert.ok(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await page.locator('#close').click();

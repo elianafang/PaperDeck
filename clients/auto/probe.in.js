@@ -6,6 +6,11 @@
  const state=(()=>{/*CLASSIFY*/})();
  if(state==='limit'||/^429\b/.test(document.body?.innerText||''))return 'limit';
  if(['denied','verify','blocked'].includes(state))return state==='denied'?'denied':'verify';
+ if(provider==='ScholarOne'){
+   if(host!=='mc.manuscriptcentral.com'||!/^\/[a-z0-9][a-z0-9_-]{0,63}\/?$/i.test(path))return 'manual';
+   if([...document.querySelectorAll('input[type=password],input[autocomplete=one-time-code]')].some(n=>n.getClientRects().length))return 'manual';
+   return 'read';
+ }
  if(provider==='BMJ'){
    if(host!=='whereismypaper.bmj.com')return 'manual';
    if(document.querySelector('.loginrequiredTitle,#notfound-section'))return 'manual';

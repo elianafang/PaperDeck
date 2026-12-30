@@ -14,7 +14,8 @@ SITES = {
     "elsevier-cn": ("Elsevier", "https://webapps.elsevier.cn/st-wechat/manuscript-query"),
 }
 HOME = dict(SITES.values())
-PASSWORDS = set(HOME) - {"BMJ", "Elsevier"}
+HOME["ScholarOne"] = "https://mc.manuscriptcentral.com/"
+PASSWORDS = set(HOME) - {"BMJ", "Elsevier", "ScholarOne"}
 HOSTS = {k: urlsplit(url).hostname for k, url in HOME.items()}
 EM = "www.editorialmanager.com"
 SSO = {"usermanagement.chronoshub.tech", "auth.submission.researchexchange.com",
@@ -41,6 +42,8 @@ def elsevier(identifier):
 
 
 def destination(route):
+    if re.fullmatch("scholarone/[a-z0-9][a-z0-9_-]{0,63}", route):
+        return "ScholarOne", HOME["ScholarOne"] + route.split("/")[1]
     if route in SITES:
         return SITES[route]
     if re.fullmatch("elsevier-em/[a-z0-9][a-z0-9_-]{0,63}", route):

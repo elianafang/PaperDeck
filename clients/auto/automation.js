@@ -2,7 +2,7 @@
 // Runs only in the bundled local UI. No website has access to this channel.
 (() => {
  const names=Deck.sources.slice(0,-1), id='paperdeck.auto.1';
- const dashboard=n=>n==='Taylor & Francis'||n==='Wiley'||n==='CMT'||n==='Frontiers'||n==='BMJ';
+ const dashboard=n=>n==='Taylor & Francis'||n==='Wiley'||n==='CMT'||n==='Frontiers'||n==='BMJ'||n==='ScholarOne';
  let state={profiles:{},sessions:{},period:60,install:true,accounts:{},pause:{},until:{},last:{},messages:{},failed:{}};
  try{Object.assign(state,JSON.parse(localStorage.getItem(id)||'{}'));}catch{}
  // Presence comes from native secure storage. No credentials in web storage.
@@ -14,7 +14,7 @@
    else window.chrome.webview.postMessage(JSON.stringify(data));
  };
  const scalable=(platform==='windows'||platform==='linux')?phoneTextSize():null;
- const sites=names.filter(n=>n!=='Elsevier'&&n!=='BMJ');
+ const sites=names.filter(n=>n!=='Elsevier'&&n!=='BMJ'&&n!=='ScholarOne');
  // Keep imported rows but discard all scheduling state for the retired tracker.
  for(const map of [state.pause,state.until,state.last,state.failed,state.messages,state.sessions,state.profiles,state.accounts])
    delete map.Elsevier;
@@ -82,6 +82,10 @@
        state.pause[name]||state.messages[name]||(name==='Elsevier'?'按稿号复查':state.accounts[name]?'已连接':'本机记录');
      const cell=button('',()=>{
        show(title(name)+' · 刷新状态');
+       if(name==='ScholarOne'){
+         $('view').append(E('p',msg),button('选择期刊',()=>openKey(name),'wide'));
+         return;
+       }
        if(name==='Elsevier'){
          $('view').append(E('p',msg),button('查询 Elsevier 稿件',()=>openKey(name),'wide'));
          return;
@@ -160,6 +164,11 @@
        pair.append(label,button('官网 ↗',()=>openPortal(names.indexOf(n)),'subtle'));
        area.append(pair);
      }
+     if(n==='ScholarOne'){
+       if(!state.sessions[n])area.append(button('ScholarOne　按期刊连接',()=>openKey(n),'wide'));
+       area.append(E('p','首次在期刊官网登录后读取投稿。后续按期刊复用会话，过期后请重新登录。'));
+       continue;
+     }
      if(n==='BMJ'){
        if(!state.sessions[n])area.append(button('BMJ　稿号查询或 ORCID 登录',()=>openKey(n),'wide'));
        area.append(E('p','在 BMJ 官网查询单篇，或用 ORCID 查看跨期刊历史。显示结果后点「读取投稿」。'));
@@ -226,7 +235,7 @@
    if(document.hidden&&editorID){lockEditor();modal.close();}
  });
  function editLogin(name,change=false){
-   if(name==='Elsevier'||name==='BMJ'){openKey(name);return;}
+   if(name==='Elsevier'||name==='BMJ'||name==='ScholarOne'){openKey(name);return;}
    if(!ready){notice('正在读取本机设置，请稍后重试');return;}
    lockEditor();
    const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -312,9 +321,9 @@
    view.append(button('改用官网手动登录',()=>{openKey(name);},'wide'));
  }
  [...$('sources').children].forEach((node,i)=>{
-   node.querySelector('button').textContent=i===2?'查询投稿':'官网';
+   node.querySelector('button').textContent=names[i]==='ScholarOne'?'选择期刊':i===2?'查询投稿':'官网';
    node.querySelector('button').onclick=()=>openPortal(i);
-   if(names[i]!=='Elsevier')node.append(button('设置',()=>editLogin(names[i])));
+   if(names[i]!=='Elsevier'&&names[i]!=='ScholarOne')node.append(button('设置',()=>editLogin(names[i])));
  });
  function queue(list,manual=false,startup=false){
    if(!ready)return;
@@ -335,6 +344,17 @@
    }
    pump();draw();
  }
+ let scholarBatch;
+ function nextScholar(){
+   while(scholarBatch.pending.length){
+     const article=scholarBatch.pending.shift();
+     if(!scholarPlan().includes(article))continue;
+     scholarBatch.expected=article;
+     post({cmd:'sync',name:'ScholarOne',article});return;
+   }
+   const {failed,count}=scholarBatch;
+   finish('ScholarOne','已读取 '+count+' 篇 · '+(failed.length?failed.join('、')+' 请重新登录或检查作者页':clock(Date.now())),!!failed.length);
+ }
  let bmjBatch;
  function nextBMJ(){
    const plan=window.bmjRefreshPlan();
@@ -352,6 +372,11 @@
    waiting=waiting.filter(k=>!(state.until[provider(k)]>Date.now()));
    if(!waiting.length)return;
    active=waiting.shift();state.last[active]=Date.now();save();draw();
+   if(active==='ScholarOne'){
+     scholarBatch={pending:scholarPlan(),failed:[],count:0};
+     if(!scholarBatch.pending.length){delete state.sessions.ScholarOne;finish(active,'请先连接期刊');return;}
+     nextScholar();return;
+   }
    if(active==='BMJ'){
      bmjBatch={pending:window.bmjRefreshPlan(),rows:[]};
      if(!nextBMJ()){delete state.sessions.BMJ;finish('BMJ','请从官网添加 BMJ 稿件');}
@@ -386,6 +411,7 @@
     if(failed)state.failed[name]=true;else delete state.failed[name];
     state.last[name]=Date.now();state.messages[name]=msg;
     if(name==='BMJ')bmjBatch=null;
+    if(name==='ScholarOne')scholarBatch=null;
     if(name===active)active='';
     save();draw();window.linuxHost?.snapshot();pump();
  }
@@ -416,7 +442,7 @@
      if(available&&state.install&&!document.hidden)check(false);
      return;
    }
-   if(!sites.includes(name)&&!extra(name)&&!(kind==='result'&&name==='BMJ'&&active==='BMJ'))return;
+   if(!sites.includes(name)&&!extra(name)&&!(kind==='result'&&(name==='BMJ'||name==='ScholarOne')&&active===name))return;
    if(kind==='editor'||kind==='pinChanged'||kind==='pinError'){
      hasPin=!!event.hasPin;
      if(event.ticket!==editorID||!modal.open)return;
@@ -446,6 +472,19 @@
    if(kind==='duplicate'){drafts.delete(name);notice('该平台已保存此账号，请直接管理原账号');return;}
    if(kind==='vaultError'){drafts.delete(name);notice(title(name)+' 保存失败，请检查设备的安全存储。');return;}
    if(kind==='result'){
+     // Keep good journals current even if another journal's session expired.
+     if(name==='ScholarOne' && scholarBatch && ['ok','manual','error','incomplete','timeout'].includes(event.reason)){
+       const site=scholarBatch.expected;
+       if(scholarPlan().includes(site)){
+         try{
+           const rows=JSON.parse(event.data).rows;
+           if(event.reason!=='ok'||!Array.isArray(rows)||!rows.length||
+              rows.some(p=>p.source!==name||p.scholarSite!==site))throw Error();
+           scholarBatch.count+=applySyncedRows(rows,name);
+         }catch{scholarBatch.failed.push(scholarJournals.get(site)||site);}
+       }
+       nextScholar();return;
+     }
      if(event.reason==='ok'){
        try{
          const rows=JSON.parse(event.data).rows;
@@ -469,7 +508,7 @@
      finish(name,msg,true);
    }
  };
- window.manualSaved=(name,n)=>{
+ window.manualSaved=(name,n,journal='')=>{
     if(!names.includes(name)&&!extra(name))return;
     if(name==='Elsevier'){
       state.messages[name]='手动读取 · '+n+' 篇 · '+clock(Date.now());
@@ -478,8 +517,8 @@
     delete state.pause[name];delete state.until[name];
     if(name==='Springer Nature')state.springerSession=true;
     if((dashboard(name)||platform==='linux')&&!state.accounts[name])state.sessions[name]=true;
-    finish(name,'官网读取 · '+n+' 篇 · '+clock(Date.now()));
-    if((platform==='linux'&&name!=='BMJ')||!dashboard(name)||state.accounts[name])post({cmd:'verified',name});
+    finish(name,(name==='ScholarOne'&&journal?journal:'官网读取')+' · '+n+' 篇 · '+clock(Date.now()));
+    if((platform==='linux'&&name!=='BMJ'&&name!=='ScholarOne')||!dashboard(name)||state.accounts[name])post({cmd:'verified',name});
  };
  window.elsevierStatus=(msg,ok)=>{
    state.messages.Elsevier=msg;state.failed.Elsevier=!ok;

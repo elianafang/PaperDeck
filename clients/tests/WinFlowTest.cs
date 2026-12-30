@@ -177,19 +177,23 @@ sealed partial class PaperDeck {
         if(PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com.evil.invalid/User/Login")) ||
            PasswordPage("CMT",new Uri("https://cmt3.research.microsoft.com/User/Login#alt")) ||
            Allowed(new Uri("https://cmt3.research.microsoft.com.evil.invalid/"),"cmt3.research.microsoft.com"))throw new Exception("CMT isolation");
+        if(Target(connect+"scholarone/bmjopen")!="https://mc.manuscriptcentral.com/bmjopen" ||
+           Target(connect+"scholarone/../ieee")!=null || Target(connect+"scholarone/bmj?code=x")!=null ||
+           Sites.Contains("ScholarOne") || PasswordPage("ScholarOne",new Uri("https://mc.manuscriptcentral.com/heart")))
+            throw new Exception("ScholarOne route/interactive login");
         const string bmj="whereismypaper.bmj.com";
         if(Sites.Contains("BMJ") || Target("https://paperdeck.local/connect/bmj")!="https://"+bmj+"/" ||
            PasswordPage("BMJ",new Uri("https://"+bmj+"/login")) ||
            !InteractiveOrcid(new Uri("https://orcid.org/signin"),bmj) || Allowed(new Uri("https://orcid.org/signin"),bmj))
            throw new Exception("BMJ must be session-only");
-        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT","Frontiers","BMJ"}){
+        foreach(string name in new[]{"OpenReview","IEEE","Springer Nature","Taylor & Francis","Wiley","CMT","Frontiers","BMJ","ScholarOne"}){
             var modes=new[]{"fresh","session","blocked","denied","429","attack"};
-            if(name=="BMJ")modes=new[]{"session","blocked","429","attack"};
+            if(name=="BMJ"||name=="ScholarOne")modes=new[]{"session","blocked","429","attack"};
             if(name=="Springer Nature")modes=modes.Concat(new[]{"503","fallback","post503","fresh"}).ToArray();
             foreach(string mode in modes){
                 WebView2.profiles=0;
                 WebView2.scenario=mode;WebView2.submits=0;WebView2.last="";
-                await app.Sync(name);
+                await app.Sync(name,name=="ScholarOne"?"heart":"");
                 string expect=(mode=="503"||mode=="post503")?"unavailable":mode=="429"?"limit":mode=="blocked"?"verify":mode=="denied"?"denied":mode=="attack"?"manual":"ok";
                 if(!WebView2.last.Contains("\"reason\":\""+expect+"\"")||
                     (mode=="429"&&!WebView2.last.Contains("420000"))||WebView2.submits!=(mode=="fresh"||mode=="fallback"||mode=="post503"?1:0)||

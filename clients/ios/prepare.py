@@ -11,7 +11,9 @@ subprocess.run([sys.executable,'-B',base.parent/'tools/prepare.py','ios',out],ch
 sys.path.insert(0,str(base.parent/'tools'))
 from add_auto import login_scripts,phone_assets
 login_scripts(base.parent,out)
-portal=(source/'PortalLogin.swift').read_text()
+# ScholarOne's journal picker is available only on the four public clients.
+portal=(source/'PortalLogin.swift').read_text().replace(', scholarOne = "ScholarOne"','').replace(', .scholarOne]',']').replace(' || self == .scholarOne','')
+portal='\n'.join(line for line in portal.split('\n') if not line.strip().startswith(('case .scholarOne:', 'if self == .scholarOne {')))
 error=(source/'SubmissionRefresh.swift').read_text().split('struct SubmissionReadError:',1)[1].split('\n}',1)[0]
 vault=(source/'PasswordProtection.swift').read_text().replace('import AppKit','import Foundation')
 # CMT is not yet part of the iOS app. Exclude its cases and optional fields from iOS.

@@ -57,7 +57,14 @@ enum PortableExport {
         }
         for p in journals {
             guard let state=p.category else {continue}
-            append(p.attemptID,p.source,p.publication,p.number,p.title,state,p.byline,p.authorRoles,p.submittedAt,detail:p.status)
+            append(p.attemptID,p.source,p.publication,p.number,p.title,state,p.byline,p.authorRoles,p.submittedAt,detail:p.status,progress:p.scholarProgress)
+            if p.source=="ScholarOne",let site=p.scholarSite {
+                let i=papers.count-1
+                papers[i]["id"]="ScholarOne|"+site+"|"+p.scholarBase
+                papers[i]["scholarSite"]=site
+                papers[i]["revision"]=p.revision
+                papers[i]["reviewRound"]=p.reviewRound
+            }
         }
         for p in trackers {
             let byline=AuthorByline(names:p.firstAuthor.map{[$0]},corresponding:p.correspondingAuthor.map{[$0]},complete:false)

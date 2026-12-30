@@ -3,18 +3,18 @@ import WebKit
 
 enum Portal: String, Codable, Sendable {
     case openReview = "OpenReview", ieee = "IEEE", springer = "Springer Nature"
-    case taylor = "Taylor & Francis", wiley = "Wiley", cmt = "CMT", frontiers = "Frontiers", bmj = "BMJ"
+    case taylor = "Taylor & Francis", wiley = "Wiley", cmt = "CMT", frontiers = "Frontiers", bmj = "BMJ", scholarOne = "ScholarOne"
 
     static let managed:[Portal] = [.openReview,.ieee,.springer,.taylor,.wiley,.cmt,.frontiers]
     // BMJ is connected through an article ID or interactive ORCID only.
-    static let tracked = managed + [Portal.bmj]
+    static let tracked = managed + [Portal.bmj, .scholarOne]
     static let bmjHome = URL(string:"https://whereismypaper.bmj.com/")!
     static func bmjArticle(_ number:String) -> URL? {
         guard (3...80).contains(number.count),
               number.range(of:#"\A(?=[^\n]*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+\z"#,options:.regularExpression) != nil else {return nil}
         return Portal.bmj.authorDashboard?.appendingPathComponent(number)
     }
-    var usesAuthorDashboard: Bool { self == .taylor || self == .wiley || self == .frontiers || self == .bmj }
+    var usesAuthorDashboard: Bool { self == .taylor || self == .wiley || self == .frontiers || self == .bmj || self == .scholarOne }
     var key: String {
         switch self {
         case .openReview: return "openReview"
@@ -22,6 +22,7 @@ enum Portal: String, Codable, Sendable {
         case .springer: return "springer"
         case .taylor: return "taylor"
         case .wiley: return "wiley"
+        case .scholarOne: return "scholarone"
         case .bmj: return "bmj"
         case .frontiers: return "frontiers"
         case .cmt: return "cmt"
@@ -54,6 +55,7 @@ enum Portal: String, Codable, Sendable {
         case .springer: return UUID(uuidString:"E96AD23A-60D5-4E53-AB52-34F7EB934193")!
         case .taylor: return UUID(uuidString:"C090F27A-E344-42CF-B1AB-55B21F6E99B3")!
         case .cmt: return UUID(uuidString:"3021EDAC-81AB-4EA9-880C-3622BFF1E94B")!
+        case .scholarOne: return UUID(uuidString:"CD59E258-23EB-4728-A9D0-2A5985D961A8")!
         case .bmj: return UUID(uuidString:"9167DC2F-5D84-45E1-A2D3-5204761E5D51")!
         case .frontiers: return UUID(uuidString:"82B165E8-A44D-44D8-98B1-9B60C79578A2")!
         case .wiley: return UUID(uuidString:"4B391C85-38F7-4804-94A8-B80B24C8D789")!
@@ -72,6 +74,7 @@ enum Portal: String, Codable, Sendable {
                 || (host == "api.taylorfrancis.com" && url.path == "/v2/auth/user/auth/authorize")
                 || (host == "new-api.taylorfrancis.com" && (url.path == "/user-auth/callback" || url.path.hasPrefix("/user-auth/callback/")))
         }
+        if self == .scholarOne { return host == "mc.manuscriptcentral.com" }
         if self == .bmj { return host == "whereismypaper.bmj.com" }
         if self == .frontiers { return host == "www.frontiersin.org" }
         if self == .wiley { return ["authors.wiley.com","wiley.scienceconnect.io"].contains(host) }
@@ -86,6 +89,7 @@ enum Portal: String, Codable, Sendable {
     func isORCIDRoute(_ url: URL) -> Bool {
         guard usesAuthorDashboard, url.scheme == "https", url.user == nil, url.password == nil,
               url.port == nil || url.port == 443, let host=url.host else { return false }
+        if self == .scholarOne { return false }
         if host == "orcid.org" { return true }
         if self == .taylor {
             return host == "api.taylorfrancis.com" &&
@@ -102,7 +106,7 @@ enum Portal: String, Codable, Sendable {
             return url.host=="accounts.taylorfrancis.com" && url.path=="/identity" &&
                 url.fragment?.split(separator:"?").first == "/login"
         }
-        if self == .bmj { return false }
+        if self == .bmj || self == .scholarOne { return false }
         if self == .frontiers { return url.path == "/people/login" && url.fragment == nil }
         if self == .wiley { return url.host=="wiley.scienceconnect.io" && url.path=="/login" }
         if self == .springer {
@@ -220,6 +224,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         case .succeeded(let s): message=s ?? "已读取"
         default:
             message = portal == .cmt ? "在 My Conferences 批量读取，或选择会议后切换到 Author Console" :
+                portal == .scholarOne ? "在期刊官网登录后，进入 Author → Submitted Manuscripts，点「读取投稿」" :
                 portal == .bmj ? "输入稿号，或用 ORCID 登录。显示结果后点「读取投稿」" : "可在官网登录页选择 ORCID，登录后读取投稿"
         }
         label.stringValue=message
@@ -238,7 +243,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             w.isReleasedWhenClosed = false
             if portal == .cmt || portal.usesAuthorDashboard {
                 let host=NSView(frame:web.frame)
-                let home=NSButton(title:portal == .cmt ? "我的会议" : "重新打开",target:self,action:#selector(showConferenceList))
+                let home=NSButton(title:portal == .cmt ? "我的会议" : portal == .scholarOne ? "选择期刊" : "重新打开",target:self,action:#selector(showConferenceList))
                 let hint=NSTextField(labelWithString:"")
                 hint.lineBreakMode = .byTruncatingTail
                 hint.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)

@@ -29,6 +29,8 @@ window.linuxHost=(()=>{
       }
       if(before.status!==p.status||normalized(before.detail)!==normalized(p.detail))diff.add('status');
       if(['rating','assessment','score'].some(k=>p[k]&&normalized(before[k])!==normalized(p[k])))diff.add('score');
+      if(source==='ScholarOne' && before.revision===p.revision &&
+        ['reviewsInvited','reviewsAccepted','reviewsCompleted'].some(k=>before[k]!=null&&p[k]!=null&&before[k]!==p[k]))diff.add('reviews');
       if(Number.isInteger(before.reviews)&&Number.isInteger(p.reviews)&&before.reviews!==p.reviews)diff.add('reviews');
     }
     if(diff.size)send({cmd:'notify',name:source,reason:diff.size===1?[...diff][0]:'multiple'});

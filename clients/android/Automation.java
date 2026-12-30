@@ -21,6 +21,7 @@ final class Automation {
     static final String IEEE="https://publishingportal.ieee.org/app/dashboard";
     static final String CMT="https://cmt3.research.microsoft.com/";
     static final String TAYLOR="https://rp.tandfonline.com/dashboard/";
+    static final String SCHOLAR="https://mc.manuscriptcentral.com/";
     static final String BMJ="https://whereismypaper.bmj.com/";
     static final String FRONTIERS="https://www.frontiersin.org/my-frontiers/overview";
     static final String WILEY="https://authors.wiley.com/dashboard";
@@ -186,7 +187,7 @@ final class Automation {
             if("lock".equals(cmd)){if(request.getString("ticket").equals(editorID))lockEditor();return;}
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
-            if(!Arrays.asList(SITES).contains(name)&&!extra(name)&&!("BMJ".equals(name)&&"sync".equals(cmd)))return;
+            if(!Arrays.asList(SITES).contains(name)&&!extra(name)&&!(("BMJ".equals(name)||"ScholarOne".equals(name))&&"sync".equals(cmd)))return;
             if(extra(name)&&("openProfile".equals(cmd)||"sync".equals(cmd))&&!profilesAvailable()){
                 emit(obj("kind","result","name",name,"reason","unsupported"));return;
             }
@@ -229,6 +230,9 @@ final class Automation {
             if("sync".equals(cmd)){
                 if(job!=null||activity.site!=null||!foreground){emit(obj("kind","result","name",name,"reason","offline"));return;}
                 String id=request.optString("article","");
+                if("ScholarOne".equals(name) && !id.matches("[a-z0-9][a-z0-9_-]{0,63}")){
+                    emit(obj("kind","result","name",name,"reason","manual"));return;
+                }
                 if("BMJ".equals(name) && (id.length()>80 || !id.isEmpty() && !id.matches("(?=.*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+"))){
                     emit(obj("kind","result","name",name,"reason","manual"));return;
                 }
@@ -261,6 +265,7 @@ final class Automation {
             ("new-api.taylorfrancis.com".equals(h) && ("/user-auth/authorize".equals(u.getEncodedPath()) ||
                 "/user-auth/callback".equals(u.getEncodedPath()) || (u.getEncodedPath()!=null&&u.getEncodedPath().startsWith("/user-auth/callback/")))) ||
             ("api.taylorfrancis.com".equals(h) && "/v2/auth/user/auth/authorize".equals(u.getEncodedPath()));
+        if("ScholarOne".equals(name))return "mc.manuscriptcentral.com".equals(h);
         if("BMJ".equals(name))return "whereismypaper.bmj.com".equals(h);
         if("Frontiers".equals(name))return "www.frontiersin.org".equals(h);
         if("Wiley".equals(name))return Arrays.asList("authors.wiley.com","wiley.scienceconnect.io").contains(h);
@@ -313,6 +318,10 @@ final class Automation {
             if("CMT".equals(name)){start=CMT;cmt=new CmtBatch();}
             if("Springer Nature".equals(name))start=SPRINGER;
             if("Taylor & Francis".equals(name))start=TAYLOR;
+            if("ScholarOne".equals(name)){
+                start=SCHOLAR+article;
+                reader=reader.replace("__SCHOLAR_SITE__",article).replace("__SCHOLAR_MODE__","sync");
+            }
             if("BMJ".equals(name))start=BMJ+"manuscript-details"+(article.isEmpty()?"":"/"+article);
             if("Frontiers".equals(name))start=FRONTIERS;
             if("Wiley".equals(name))start=WILEY;

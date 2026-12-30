@@ -428,7 +428,7 @@ extension PanelFeed {
         case .running(let message):
             return message.contains("请完成") && message.contains("验证") ? .verify : .refreshing
         case .succeeded:
-            return id == "elsevier" || id == "bmj" ? .synced : .signedIn
+            return id == "elsevier" || id == "bmj" || id == "scholarone" ? .synced : .signedIn
         case .partial(let message), .failed(let message):
             if message.contains("安全验证") || message.contains("完成验证") || message.contains("需验证") { return .verify }
             if message.contains("会话已过期") || message.contains("手动登录") || message.contains("请先登录") { return .signIn }
@@ -749,6 +749,10 @@ private struct JournalSection: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     AuthoredTitle(title: paper.title, roles: index.resolved(paper.attemptID,paper.authorRoles))
                                     JournalReference(publication: paper.publication, number: paper.displayNumber, compact: compact)
+                                    if let progress=paper.scholarProgress {
+                                        if !paper.reviewVersion.isEmpty {Text(verbatim:paper.reviewVersion).font(.caption2).foregroundStyle(PaperInk.rose)}
+                                        ElsevierProgressView(submitted:paper.submittedDay,progress:progress)
+                                    }
                                     if paper.retained == true {
                                         Text("官网本次未返回 · 上次记录").font(.caption2).foregroundStyle(.orange)
                                     }
@@ -1329,14 +1333,14 @@ struct PaperPanel: View {
                                             HStack {
                                                 Text(feed.name).bold()
                                                 Spacer()
-                                                Text(feed.id=="elsevier" ? "添加投稿 ＋" : "打开官网 ↗").foregroundStyle(accent)
+                                                Text(feed.id=="elsevier" ? "添加投稿 ＋" : feed.id=="scholarone" ? "选择期刊 ↗" : "打开官网 ↗").foregroundStyle(accent)
                                             }.contentShape(Rectangle())
                                         }.buttonStyle(.plain)
                                         if feed.id == "cmt" && feed.timestamp == "尚未同步" && feed.priority == 2 {
                                             Text("Microsoft CMT · 在首选项添加账号，或登录后从 My Conferences 读取").font(.caption).foregroundStyle(.secondary)
                                         } else if let journal = publishers.stores.first(where:{ $0.login.portal.key == feed.id }),
                                            journal.displaySnapshot == nil && feed.priority == 2 {
-                                            Text(feed.id == "bmj" ? "在官网输入稿号，或用 ORCID 查看跨期刊投稿历史" : "可在首选项保存账号自动登录，也可在官网登录").font(.caption).foregroundStyle(.secondary)
+                                            Text(feed.id == "scholarone" ? "按期刊登录，进入 Author → Submitted Manuscripts 读取" : feed.id == "bmj" ? "在官网输入稿号，或用 ORCID 查看跨期刊投稿历史" : "可在首选项保存账号自动登录，也可在官网登录").font(.caption).foregroundStyle(.secondary)
                                         } else {
                                             Text(SyncBadge(feed.name,feed.status,feed.timestamp).tooltip)
                                                 .font(.caption).foregroundStyle(feed.priority==0 ? Color.orange : .secondary)

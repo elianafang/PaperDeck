@@ -119,6 +119,11 @@ class Browser:
         self.batch = policy.Batch() if self.site == "CMT" else None
         self.probe = (owner.assets/"probe.js").read_text().replace("__PROVIDER__", self.site)
         self.reader = (owner.assets/"reader.js").read_text().replace("__RUN_ID__", uuid.uuid4().hex)
+        if self.site == "ScholarOne":
+            code = urlsplit(url).path.strip("/")
+            if policy.destination("scholarone/" + code)[1] != url:
+                raise ValueError("journal")
+            self.reader = self.reader.replace("__SCHOLAR_SITE__", code).replace("__SCHOLAR_MODE__", mode)
         self.deadline = time.monotonic() + 100
         session = self.app.vault.profile_dir(name)
         self.web = WK.WebView.new_with_context(context(owner.root / session))
