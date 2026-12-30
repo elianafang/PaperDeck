@@ -23,7 +23,7 @@ import WebKit
     // The primary store exists even without an account so the user can open
     // CMT. A saved account with startup refresh turned off still owns its papers.
     var primaryCMTAttached:Bool { cmt.connected || names?.cmt != nil }
-    fileprivate var conferenceStores:[PaperStore] {
+    var conferenceStores:[PaperStore] {
         (primaryCMTAttached ? [review,cmt] : [review]) + reviews
     }
     var hasCMTConnection:Bool {

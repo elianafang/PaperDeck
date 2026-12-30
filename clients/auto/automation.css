@@ -41,3 +41,23 @@ body{padding-bottom:calc(var(--sync-height,54px) + 14px)}
 .release-history ul{padding-left:18px;margin:6px 0 0;font-size:14px}
 .release-history li{margin:6px 0}
 .release-history li::marker{color:var(--pink)}
+.removal-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere}
+.removal-panel strong{font-size:15px;line-height:1.4}
+.removal-panel small{color:var(--muted);font-size:13px}
+.removal-panel p{margin:4px 0 8px}
+.removal-panel .danger{background:#ff837919}
+.removal-panel button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+
+#history-cleanup{display:block;margin:3px 0 4px auto;padding:7px 4px;font-size:13px}
+#cleanup{margin:0 0 10px;color:var(--pink);text-align:left}
+.cleanup-panel .cleanup-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cleanup-panel .cleanup-heading button{margin:0;width:auto;padding:5px 8px}
+.cleanup-panel .cleanup-list{overflow:auto;max-height:min(34vh,285px);background:#ffffff06;border:1px solid var(--line);border-radius:12px}
+.cleanup-panel label{margin:0;padding:10px 12px;display:flex;flex-direction:row;gap:10px;align-items:center;cursor:pointer}
+.cleanup-panel label+label{border-top:1px solid var(--line)}
+.cleanup-panel label input{width:17px;height:17px;margin:0;flex-shrink:0;accent-color:var(--pink)}
+.cleanup-panel label b{display:block;font-size:14px;line-height:1.4}
+.cleanup-panel label small{display:block;margin-top:4px;line-height:1.4}
+.cleanup-panel p{font-size:13px;line-height:1.5;margin:2px 0;color:var(--muted)}
+.cleanup-panel>button{margin:0;width:100%;min-height:39px}
+.cleanup-panel>button:disabled{opacity:.45}

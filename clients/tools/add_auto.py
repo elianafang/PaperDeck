@@ -25,14 +25,15 @@ def add(root,ui,out,system):
     for ext in ('js','css'):
         file=ui/('automation.'+ext)
         file.write_text(file.read_text()+'\n'+(root/('windows' if system=='linux' else system)/('layout.'+ext)).read_text())
+    script=ui/'automation.js'
+    removal=(root/'windows/removal.js').read_text()
+    script.write_text(removal+'\n'+script.read_text())
     if system=='android':
         phone_assets(root,ui,'automation')
     else:
-        script=ui/'automation.js'
         css=ui/'automation.css'
-        removal=(root/'windows/removal.js').read_text()
         sizing=(root/'shared/phone.js').read_text().split('// Keep the original controls')[0]
-        script.write_text('\n'.join([removal,sizing,script.read_text()]))
+        script.write_text('\n'.join([sizing,script.read_text()]))
         styles=(root/'shared/phone.css').read_text().splitlines()
         css.write_text(css.read_text()+'\n'+'\n'.join(x for x in styles if x.startswith('.text-size-')))
         for style in [ui/'deck.css',css]:

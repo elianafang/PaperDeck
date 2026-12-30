@@ -17,6 +17,49 @@ func verifySubmissionRemoval(_ dir: URL) throws {
     let a = Venue(name:"Venue A", detail:"", console:"A/Authors", pending:1, withdrawn:0, rejected:1, papers:[one,old])
     let b = Venue(name:"Venue B", detail:"", console:"B/Authors", pending:1, withdrawn:0, rejected:0, papers:[one])
     let snapshot = Snapshot(date:"example date", venues:[a,b])
+    do {
+        let suite=name+"-batch"
+        let defaults=UserDefaults(suiteName:suite)!
+        defer { defaults.removePersistentDomain(forName:suite) }
+        defaults.set(false,forKey:SubmissionAlerts.key)
+        let withdrawn=Paper(number:"11",title:"Withdrawn",status:.withdrawn,reviews:nil,averageRating:nil)
+        let desk=Paper(number:"12",title:"Desk",status:.deskRejected,reviews:nil,averageRating:nil)
+        let accepted=Paper(number:"13",title:"Accepted",status:.accepted,reviews:nil,averageRating:nil)
+        var venue=a
+        venue.papers=[one,old,withdrawn,desk,accepted]
+        let seed=Snapshot(date:snapshot.date,venues:[venue,b])
+        let index=SubmissionIndex(venues:seed.venues,ieee:[],elsevier:[])
+        let preview=index.historyItems
+        let ids=try SubmissionCleanup.verify(preview,current:preview)
+        try check(ids==Set([a.attemptID(old),a.attemptID(withdrawn),a.attemptID(desk),b.attemptID(one)]) && preview.filter(\.closed).count==3,"all crossed out rows, including transfer")
+        try check(index.totals.total==2,"active count before cleanup")
+        let group=index.decisions[b.attemptID(one)]!.group
+        let separate=SubmissionIndex(venues:seed.venues,ieee:[],elsevier:[],choices:[group:SubmissionIndex.separate])
+        try check(separate.historyItems.count==3 && separate.totals.total==3,"independently counted titles protected")
+        try check((try? SubmissionCleanup.verify(preview,current:separate.historyItems))==nil,"stale selection")
+        try check((try? SubmissionCleanup.verify([],current:preview))==nil,"empty selection")
+        let c=Venue(name:"Venue C",detail:"",console:"C/Authors",pending:1,withdrawn:0,rejected:0,papers:[one])
+        let trio = SubmissionIndex(venues:[venue,b,c],ieee:[],elsevier:[])
+        let originalGroup = trio.decisions[c.attemptID(one)]!.group
+        let pinned = SubmissionIndex(venues:[venue,b,c],ieee:[],elsevier:[],choices:[originalGroup:c.attemptID(one)])
+        let remaining = pinned.survivingChoices(afterRemoving:[b.attemptID(one)])
+        let pair = SubmissionIndex(venues:[venue,c],ieee:[],elsevier:[],choices:remaining)
+        try check(!pair.excluded(c.attemptID(one)) && pair.excluded(a.attemptID(one)),"partial cleanup preserves manual winner")
+        let chosen=try SubmissionCleanup.verify(preview.filter(\.closed),current:preview)
+        let temp=PaperStore(seed:seed,cache:dir.appendingPathComponent("batch-temp.json"),defaults:defaults)
+        try check(try temp.removeSubmissions(chosen,mode:.temporary)==chosen,"temporary subset")
+        try check(temp.snapshot.venues[1].papers?.count==1 && temp.filteredVenue(venue).papers?.count==5,"restore next refresh")
+        let cache=dir.appendingPathComponent("batch-permanent.json")
+        let permanent=PaperStore(seed:seed,cache:cache,defaults:defaults)
+        try check(try permanent.removeSubmissions(ids,mode:.permanent)==ids,"batch suppression")
+        let reload=PaperStore(seed:seed,cache:cache,defaults:defaults)
+        let venues=reload.snapshot.venues
+        let after=SubmissionIndex(venues:venues,ieee:[],elsevier:[])
+        try check(after.historyItems.isEmpty && after.totals.total==2 && after.totals.accepted==1,"active and accepted preserved")
+        try check(WidgetPapers(after,venues:venues,journals:[],trackers:[]).preview().listCount==2,"batch widget count")
+        try check(reload.filteredVenue(venue).papers?.map(\.number)==["7","13"] && reload.filteredVenue(b).papers?.isEmpty==true,"permanent filtering after restart")
+        print("PASS batch cleanup scope, manual choices, stale confirmation, temporary subset, restart and widget")
+    }
     let merged=AccountDeck.merged([snapshot,snapshot])
     try check(merged.venues.count==2 && merged.venues[0].papers?.count==2 && merged.venues[1].count==1,"profile merge venue identity")
     let legacy=try JSONDecoder().decode(AccountVault.Accounts.self,from:Data(#"{"review":{"account":"old","password":"fixture"}}"#.utf8))
@@ -287,5 +330,16 @@ private func verifyDashboardDeletion(_ dir: URL, _ prefs: UserDefaults) throws {
     try require(PanelFeed.summary(active:0,records:1,filtered:false)=="历史 1 篇","history-only venue")
     let restored=IEEEStore(cache:file,defaults:prefs)
     try require(restored.snapshot?.manuscripts.count == 25,"restart after two deletions")
-    print("PASS removal projections: 40 -> 39 -> 39 -> 38, IEEE records 27 -> 26 -> 25, active, historical, author and widget counts")
+    let batch=SubmissionIndex(venues:conference.snapshot.venues,ieee:restored.snapshot!.manuscripts,elsevier:[]).historyItems
+    let ids=Set(batch.map(\.id))
+    try require(ids.count==3,"three remaining historical journal rows")
+    try require(try journal.removeSubmissions(ids,mode:.permanent)==ids,"batch journal cleanup")
+    try checkState(16,22,0)
+    let kept=IEEEStore(cache:file,defaults:prefs).snapshot?.manuscripts
+    try require(kept?.map(\.number)==papers[1..<23].map(\.number),"only the 22 remaining active papers on disk")
+    // The first live journal entry was removed temporarily above. A complete
+    // portal refresh must restore it and skip all four permanent deletions.
+    let returned=SubmissionBlocks(prefs).keeping(papers)
+    try require(returned.map(\.number)==papers.prefix(23).map(\.number),"full journal refresh restores only temporary rows")
+    print("PASS removal projections: 40 -> 39 -> 39 -> 38 -> 38, IEEE records 27 -> 26 -> 25 -> 22, history cleared, author and widget counts")
 }

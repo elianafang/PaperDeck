@@ -65,8 +65,7 @@ async function check(browser,dir,width){
  assert.match(await page.locator('#list').innerText(),/会议投稿\s*CMT/);
  await page.locator('.paper.old').first().click();
  await page.locator('#remove').click();
- if(await page.locator('html').getAttribute('data-platform')==='windows')
-   await page.getByRole('button',{name:'临时删除',exact:true}).click();
+ await page.getByRole('button',{name:'临时删除',exact:true}).click();
  assert.deepEqual(await counts(),['2','1','1','0']);
  await page.locator('#more').click();
  await page.locator('#settings [name=author]').fill('Local Draft');

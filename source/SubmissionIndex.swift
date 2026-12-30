@@ -26,6 +26,13 @@ struct SubmissionIndex {
         let currentLabel: String
     }
 
+    struct HistoryItem: Identifiable, Hashable {
+        let id, title, reference, reason: String
+        let closed: Bool
+        let transferred: Bool
+    }
+    private(set) var historyItems: [HistoryItem] = []
+
     private struct Attempt {
         let id: String
         let title: String
@@ -64,6 +71,20 @@ struct SubmissionIndex {
         if closed.contains(id) { return true }
         guard let current = decisions[id]?.current else { return false }
         return current != id
+    }
+
+    // A manual winner remains current after removing only some older attempts.
+    // Keep the original decision too, in case temporarily deleted rows return.
+    func survivingChoices(afterRemoving ids:Set<String>) -> [String:String] {
+        var result = [String:String]()
+        var seen = Set<String>()
+        for id in ids {
+            guard let decision = decisions[id], decision.manual, let winner = decision.current,
+                  !ids.contains(winner), seen.insert(decision.group).inserted else { continue }
+            let remaining = decision.group.components(separatedBy:"\u{1F}").filter { !ids.contains($0) }
+            if remaining.count > 1 { result[remaining.joined(separator:"\u{1F}")] = winner }
+        }
+        return result
     }
 
     func statistics(_ venue: Venue) -> SubmissionCounts { counts[venue.console] ?? SubmissionCounts() }
@@ -122,6 +143,14 @@ struct SubmissionIndex {
                                     estimated: newest.count != 1 && explicit == nil && !separate,
                                     currentLabel: current?.label ?? "")
             for record in group { decisions[record.id] = decision }
+        }
+        // Offer only records the dashboard has already marked as historical.
+        // Match the stable attempt, never the title or a filtered row number.
+        historyItems = attempts.compactMap { item in
+            guard excluded(item.id) else { return nil }
+            let terminal = item.status == .rejected || item.status == .deskRejected || item.status == .withdrawn
+            let reason = terminal ? (item.status?.label ?? "历史") : "旧稿 · " + (item.status?.label ?? "已替换")
+            return HistoryItem(id:item.id, title:item.title, reference:item.label, reason:reason, closed:terminal, transferred:item.active)
         }
         checklist = attempts.map { item in
             Correspondence.Item(id:item.id,title:item.title,detail:item.label,active:!excluded(item.id),

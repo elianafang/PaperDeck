@@ -736,22 +736,24 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
         return .succeeded(automatic ? "自动登录" : "已复用登录")
     }
 
-    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
-        guard var next = snapshot, let i = next.manuscripts.firstIndex(where: { $0.attemptID == id }) else { return false }
+    func removeSubmissions(_ ids: Set<String>, mode: SubmissionRemoval) throws -> Set<String> {
+        guard var next = snapshot else { return [] }
+        let removed = next.manuscripts.filter { ids.contains($0.attemptID) }
+        guard !removed.isEmpty else { return [] }
         guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
-        let paper = next.manuscripts.remove(at: i)
+        next.manuscripts.removeAll { ids.contains($0.attemptID) }
         try save(next, notify: false)
         if login.portal == .scholarOne && next.manuscripts.isEmpty {
             login.setDashboardConnected(false)
             status = .idle
         }
-        if mode == .permanent { blocks.block(paper.removalID) }
+        if mode == .permanent { blocks.block(Set(removed.map(\.removalID))) }
         if case .partial = status {
             // A local deletion is not a successful network refresh.
             let kept = next.manuscripts.filter { $0.retained == true }.count
             status = .partial(kept > 0 ? "本机 \(next.manuscripts.count) 条 · 其中 \(kept) 条待核对" : "上次官网未返回全部记录")
         }
-        return true
+        return Set(removed.map(\.attemptID))
     }
 
     private func save(_ latest: IEEESnapshot, notify: Bool = true) throws {

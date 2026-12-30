@@ -70,7 +70,7 @@ try{
     if(typeof value==='string' && id.startsWith('BMJ|') && (!value ||
        (value.length<=80 && /^[a-z0-9]+(?:[-._][a-z0-9]+)+$/i.test(value) && id==='BMJ|'+value.toLowerCase())))bmjTracking[id]=value;
   }
-  if((platform==='windows'||platform==='linux') && data.removed!==undefined){
+  if(['windows','linux','android'].includes(platform) && data.removed!==undefined){
     if(!Array.isArray(data.removed)||data.removed.some(t=>typeof t!=='string'))throw Error();
     removalTokens=new Set(data.removed);
   }
@@ -195,6 +195,13 @@ function render(){
   }
   $('empty').hidden=!!records.length;$('search').parentElement.hidden=!records.length;
   $('list').replaceChildren();
+  $('history-cleanup')?.remove();
+  if(filter===3 && bySource.size && window.submissionRemoval){
+    const scope=[...bySource.values()].flatMap(group=>group.rows.map(p=>p.id));
+    const clean=button('清理无效稿件 · '+scope.length+' 篇',()=>window.submissionRemoval.cleanup(scope),'subtle');
+    clean.id='history-cleanup';
+    $('list').before(clean);
+  }
   if(records.length && !bySource.size)$('list').append(E('p',!web&&!active.length&&!filter&&!query&&!roleFilter?'暂无在投或录用稿件，点击「历史」查看过往记录。':'没有符合条件的投稿。'));
   function disclosure(group,key,title,rows,source){
     const open=!compact&&!folded.has(key);
@@ -334,24 +341,38 @@ const liveID=id=>draftIDs.get(id)||id;
 function removeSubmission(id,permanent=false){
   const paper=records.find(r=>r.id===liveID(id));
   if(!paper)throw Error('这篇稿件已变更，请关闭后重新打开。');
-  const removed=permanent?window.submissionRemoval.block(paper):removalTokens;
-  const next=records.filter(r=>r.id!==paper.id);
-  // A “count separately” rule lives on just one member. Move the rule
-  // if that member was deleted, so the other submissions stay independent.
-  const ids=paper.transferMode==='separate'?paper.transferIDs.filter(k=>k!==paper.id):[];
-  const remaining=next.map(r=>{
-    if(ids.length>1 && r.id===ids[0])return {...r,transferMode:'separate',transferIDs:ids};
-    if(!r.transferIDs?.includes(paper.id))return r;
+  removeSubmissions([paper],permanent);
+}
+function removeSubmissions(papers,permanent){
+  const ids=new Set(papers.map(p=>p.id));
+  const removed=permanent?window.submissionRemoval.blockAll(papers):removalTokens;
+  // A separate-count rule lives on only one member. Reassign it once even
+  // when other members of the same group are deleted in this batch.
+  const keep=records.filter(p=>!ids.has(p.id));
+  const live=new Set(keep.map(p=>p.id));
+  const rules=new Map();
+  for(const p of papers){
+    if(p.transferMode!=='separate')continue;
+    const rest=p.transferIDs.filter(k=>live.has(k));
+    if(rest.length>1)rules.set(rest[0],rest);
+  }
+  const remaining=keep.map(r=>{
+    if(rules.has(r.id))return {...r,transferMode:'separate',transferIDs:rules.get(r.id)};
+    if(!r.transferIDs?.some(id=>ids.has(id)))return r;
     const {transferMode,transferIDs,...rest}=r;
-    const members=transferIDs.filter(k=>k!==paper.id);
+    const members=transferIDs.filter(k=>live.has(k));
     return members.length>1?{...rest,transferMode,transferIDs:members}:rest;
   });
-  save(remaining,author,conferenceZone,!remaining.length,removed);
-  window.linuxHost?.removed(paper.id);
-  if(paper.source==='Elsevier')window.elsevier?.removed(paper.id);
   const rows=Deck.describe(remaining,author);
   const active=rows.filter(r=>r.active).length;
-  done((permanent?'已永久删除，不再自动添加':'已从本机删除')+' · 在投与录用 '+active+' 篇 · 历史 '+(rows.length-active)+' 条');
+  // Commit papers and exclusions together before notifying any observer.
+  save(remaining,author,conferenceZone,!remaining.length || (filter===3 && active===rows.length),removed);
+  for(const paper of papers){
+    window.linuxHost?.removed(paper.id);
+    if(paper.source==='Elsevier')window.elsevier?.removed(paper.id);
+  }
+  const action=permanent?'已永久删除，不再自动添加':'已从本机删除';
+  done(action+(papers.length>1?' '+papers.length+' 篇':'')+' · 在投与录用 '+active+' 篇 · 历史 '+(rows.length-active)+' 条');
 }
 function show(title,id){
   draftIDs.clear();
@@ -482,6 +503,11 @@ $('more').onclick=()=>{
     done('已导入 '+(incoming.rows.length-skipped)+' 条记录'+(skipped?'，跳过 '+skipped+' 条已分配稿号的旧记录':'')+
       (excluded?'，跳过 '+excluded+' 条已永久删除的记录':''));
   });
+  if(window.submissionRemoval){
+    const clean=button('清理无效稿件…',()=>window.submissionRemoval.cleanup(),'wide');
+    clean.id='cleanup';
+    $('clear').before(clean);
+  }
   $('clear').onclick=attempt(()=>{
     if(!confirm('清空本机全部论文与备注？此操作无法撤销。'))return;
     save([],author,conferenceZone,true);

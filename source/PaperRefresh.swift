@@ -260,22 +260,36 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
         return kept.count == papers.count ? venue : updatedVenue(venue, papers: kept)
     }
 
-    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
+    func removeSubmissions(_ ids: Set<String>, mode: SubmissionRemoval) throws -> Set<String> {
         var venues = snapshot.venues
-        guard let i = venues.firstIndex(where: { venue in
-            venue.papers?.contains { venue.attemptID($0) == id } == true
-        }), let papers = venues[i].papers else { return false }
-        guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
-        let venue = venues[i]
-        // Keep even an empty console as a sync target; deletion isn't a new refresh.
-        venues[i] = updatedVenue(venue, papers: papers.filter { venue.attemptID($0) != id })
-        try save(venues: venues, date: snapshot.date)
-        if mode == .permanent { blocks.block(id) }
-        else {
-            alerts.report(venue.displayName, before:venue.alertRows, after:venues[i].alertRows,
-                          hasBaseline:true, notify:false)
+        var removed = Set<String>()
+        var affected = [Int]()
+        for (i, venue) in venues.enumerated() {
+            guard let papers = venue.papers else { continue }
+            let keep = papers.filter { paper in
+                let id = venue.attemptID(paper)
+                guard ids.contains(id) else { return true }
+                removed.insert(id)
+                return false
+            }
+            guard keep.count != papers.count else { continue }
+            affected.append(i)
+            // Keep an empty console as a future sync target.
+            venues[i] = updatedVenue(venue, papers: keep)
         }
-        return true
+        guard !removed.isEmpty else { return [] }
+        guard !refreshing else { throw SubmissionReadError(login.portal.rawValue + " 正在刷新，请稍后重试。") }
+        let previous = snapshot
+        try save(venues: venues, date: previous.date)
+        if mode == .permanent { blocks.block(removed) }
+        else {
+            for i in affected {
+                let source = previous.venues[i]
+                alerts.report(source.displayName, before:source.alertRows, after:venues[i].alertRows,
+                              hasBaseline:true, notify:false)
+            }
+        }
+        return removed
     }
 
     private func save(venues: [Venue], date: String = SubmissionUpdateTime.format(Date())) throws {

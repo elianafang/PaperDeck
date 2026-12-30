@@ -378,16 +378,20 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
         return next
     }
 
-    func removeSubmission(_ id: String, mode: SubmissionRemoval) throws -> Bool {
-        guard let i = savedEntries.firstIndex(where: { $0.temporarilyRemoved != true && $0.paper?.attemptID == id }),
-              let paper = savedEntries[i].paper else { return false }
+    func removeSubmissions(_ ids: Set<String>, mode: SubmissionRemoval) throws -> Set<String> {
+        var removed = [ElsevierPaper]()
+        let next = savedEntries.filter { entry in
+            guard entry.temporarilyRemoved != true, let paper = entry.paper,
+                  ids.contains(paper.attemptID) else { return true }
+            removed.append(paper)
+            return false
+        }
+        guard !removed.isEmpty else { return [] }
         guard !busy else { throw SubmissionReadError("Elsevier 正在查询，请完成或取消后重试。") }
-        var next = savedEntries
-        next.remove(at:i)
         try save(next)
-        if mode == .permanent { blocks.block(paper.removalID) }
+        if mode == .permanent { blocks.block(Set(removed.map(\.removalID))) }
         status = pauseHint.map(SubmissionRefreshStatus.partial) ?? .idle
-        return true
+        return Set(removed.map(\.attemptID))
     }
 
     private func save(_ next: [ElsevierEntry]) throws {

@@ -122,7 +122,7 @@ private struct AuthorRoleLegend: View {
     }
 }
 
-@MainActor private final class TransferChoices: ObservableObject {
+@MainActor final class TransferChoices: ObservableObject {
     static let shared = TransferChoices()
     @Published private(set) var values = UserDefaults.standard.dictionary(forKey: SubmissionIndex.choiceKey) as? [String: String] ?? [:]
 
@@ -1235,6 +1235,7 @@ struct PaperPanel: View {
     private let compactJournals = State<Bool>(initialValue: true)
     private let tableHeight = State<CGFloat>(initialValue: 128)
     let minimize: () -> Void
+    @Environment(\.cleanHistory) private var cleanHistory
     private let historyState=State(initialValue:false)
     private let importedID = State<String?>(initialValue: nil)
     private let platformState=State(initialValue:false)
@@ -1396,8 +1397,12 @@ struct PaperPanel: View {
                 Text("\(totals.pending) 在投")
                 Text("\(totals.accepted) 录用")
                 if archiveCount > 0 {
-                    Text("历史 \(archiveCount)").foregroundStyle(.secondary).lineLimit(1)
-                        .help("已划线的拒稿、撤稿和旧稿单独统计")
+                    Button { cleanHistory?(Set(index.historyItems.map(\.id))) } label: {
+                        Label("历史 \(archiveCount)", systemImage:"trash").lineLimit(1)
+                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        .disabled(cleanHistory == nil)
+                        .accessibilityLabel("清理无效稿件，历史 \(archiveCount) 篇")
+                        .help("清理当前列表的划线历史稿件，可选择临时或永久删除")
                 }
                 if history {
                     Spacer(minLength:0)

@@ -471,6 +471,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
             onResizeEnd: { [weak self] in self?.saveSize() },
             minimize: { [weak self] in self?.minimizePanel() }
         ).environment(\.removeSubmission, remove)
+         .environment(\.cleanHistory, { [weak self] ids in self?.showCleanup(scope:ids) })
          .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == "https" else { return .discarded }
             NSWorkspace.shared.open(url)
@@ -506,6 +507,7 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
         desktopMenu.target = self
         menu.addItem(withTitle: "恢复自动大小", action: #selector(restoreAutomaticSize), keyEquivalent: "").target = self
         menu.addItem(withTitle: "导出跨端投稿备份…", action: #selector(exportRecords), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "清理无效稿件…", action: #selector(cleanHistory), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(platformMenuItem())
         menu.addItem(withTitle: "首选项…", action: #selector(setup), keyEquivalent: ",").target = self
@@ -726,6 +728,41 @@ final class PaperWidget: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @MainActor @objc private func openCMT() { AccountDeck.current?.open(.cmt) }
     @MainActor @objc private func openConference() { conferenceStore?.connect() }
+    @MainActor @objc private func cleanHistory() { showCleanup(scope:nil) }
+
+    @MainActor private func showCleanup(scope:Set<String>?) {
+        guard let deck = AccountDeck.current, let tracker = elsevierStore else { return }
+        let preview = SubmissionCleanup.candidates(SubmissionCleanup.index(deck,tracker),deck,scope:scope)
+        guard let (chosen,mode) = SubmissionCleanup.prompt(preview,scoped:scope != nil) else { return }
+        let current = SubmissionCleanup.index(deck,tracker)
+        var removed = Set<String>()
+        defer {
+            for (group,id) in current.survivingChoices(afterRemoving:removed) {
+                TransferChoices.shared.choose(id,for:group)
+            }
+            if mode == .permanent { for id in removed { widgetList.forget(id) } }
+            if !removed.isEmpty { publishWidget() }
+        }
+        do {
+            guard !deck.busy, !deck.review.refreshing, !deck.ieee.refreshing, !deck.springer.refreshing,
+                  !publishers.busy, !tracker.busy else {
+                throw SubmissionReadError("正在刷新或查询投稿，请稍后再试。")
+            }
+            let ids = try SubmissionCleanup.verify(chosen, current:SubmissionCleanup.candidates(current,deck,scope:scope))
+            var stores: [any SubmissionRemoving] = deck.conferenceStores
+            stores += [deck.ieee,deck.springer] + publishers.stores + deck.journals
+            stores.append(tracker)
+            for store in stores {
+                removed.formUnion(try store.removeSubmissions(ids, mode:mode))
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = removed.isEmpty ? "未清理稿件" : "清理未完成，已处理 \(removed.count) 篇"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
+    }
+
     @MainActor @objc private func exportRecords() {
         NSApp.activate(ignoringOtherApps:true)
         PortableExport.save(venues:conferenceStore?.combined().venues ?? [],
