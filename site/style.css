@@ -559,3 +559,5 @@ html .scene .demo #body-arr .score{display:grid;grid-template-columns:44fr 56fr;
 #demo-alert{position:absolute;z-index:6;right:14px;bottom:16px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:11px 16px;border:1px solid #ffb5cf52;border-radius:16px;background:#251c24f7;color:#fff;box-shadow:0 8px 24px #10061070;font-size:13px;line-height:1.4;text-align:left;pointer-events:none}
 #demo-alert span{display:block;color:#ffd2e3;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){#demo-alert{animation:pd-alert-in .24s ease-out}@keyframes pd-alert-in{from{opacity:0;transform:translateY(8px)}}}
+.intro .linux-download{font-size:14px;line-height:1.5;color:#d9b9c7;margin:12px 0 0}
+.linux-download a{color:#ff9cc4;font-weight:650;display:inline-block;padding:4px;text-decoration:underline;text-underline-offset:3px}

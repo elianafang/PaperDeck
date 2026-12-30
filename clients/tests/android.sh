@@ -18,9 +18,9 @@ p=Path(sys.argv[1])
 p.write_text(p.read_text().replace("period:60,install:true","period:60,install:false"))
 PYTEST
 cp dist/android.txt "$build/assets/"
-cp dist/PaperDeck-1.2.27-r2-android.apk "$build/assets/test-release.apk"
+cp dist/PaperDeck-1.2.28-android.apk "$build/assets/test-release.apk"
 cp android/*.java tests/Fixture.java "$build/"
-sed 's/package="app.paperdeck.mobile"/package="app.paperdeck.lab"/;s/android:versionCode="29"/android:versionCode="1"/;s/android:name="\.MainActivity"/android:name="app.paperdeck.mobile.MainActivity"/; /android.permission.INTERNET/d; /receiver android/d' android/AndroidManifest.xml > "$build/AndroidManifest.xml"
+sed 's/package="app.paperdeck.mobile"/package="app.paperdeck.lab"/;s/android:versionCode="30"/android:versionCode="1"/;s/android:name="\.MainActivity"/android:name="app.paperdeck.mobile.MainActivity"/; /android.permission.INTERNET/d; /receiver android/d' android/AndroidManifest.xml > "$build/AndroidManifest.xml"
 python3 - "$build" <<'PY'
 import sys
 from pathlib import Path

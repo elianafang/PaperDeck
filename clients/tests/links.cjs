@@ -42,6 +42,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
    }
  }else{
    assert.equal(await p.locator('[data-device]').count(),3);
+   const linux=await p.locator('.linux-download a[download]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
+   assert.deepEqual(linux,['deb','tar.gz'].map(ext=>'/releases/PaperDeck-'+version+'-linux-all.'+ext));
+   for(const file of linux)assert(fs.statSync(path.join(root,file)).size>0);
+   await p.locator('#platform-picker').evaluate(e=>e.click());
+   assert.equal(await p.locator('#platform-options input').count(),9);
+   for(const key of ['frontiers','bmj']){
+     await p.locator('#platform-options input[value='+key+']').evaluate(e=>e.click());
+     assert(await p.locator('#row-'+key).count());
+   }
+   await p.locator('#demo-platforms form button').evaluate(e=>e.click());
+   assert((await p.locator('.faq-list').textContent()).includes(release.version));
    for(const k in files){
      await p.locator('[data-device='+k+']').evaluate(n=>n.click());
      assert.equal(await p.locator('body').getAttribute('data-os'),k);

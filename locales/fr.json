@@ -9,10 +9,11 @@
     "hero1": "Vos articles,",
     "hero2": "en un coup d’œil.",
     "lead": "Consultez les notes des articles soumis aux conférences, suivez l’évaluation en revue et filtrez vos articles selon votre rôle d’auteur.",
-    "openHelp": "« Ouvrir quand même » introuvable ?"
+    "openHelp": "« Ouvrir quand même » introuvable ?",
+    "linuxPreview": "Aperçu Linux"
   },
   "faq": {
-    "whatsNew": "Quoi de neuf dans la version 1.2.27 ?",
+    "whatsNew": "Quoi de neuf dans la version 1.2.28 ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
     "textScale": "Comment régler la taille du texte ?",
     "submissionAlerts": "Comment recevoir des notifications sur Mac ?",
@@ -36,14 +37,13 @@
   },
   "faqA": {
     "whatsNew": [
-      "Elsevier affiche le numéro du manuscrit, la revue, les dates de soumission et de mise à jour ainsi que le nombre d’invitations envoyées, acceptées et de rapports reçus.",
-      "Sur Mac et Windows, l’application ouverte revérifie les soumissions en cours via les résultats Elsevier enregistrés. Android le fait au retour dans l’application.",
-      "La recherche Elsevier utilise le numéro du manuscrit, suffixe de révision compris, et le nom de l’auteur de correspondance. Le suivi par UUID prend fin.",
-      "Recevez une alerte pour les nouvelles soumissions et les changements de statut ou de nombre d’évaluations. Vous pouvez reprendre une vérification interrompue.",
-      "Sur Mac, la connexion en arrière-plan ouvre moins de fenêtres. Les données des conférences CMT illisibles restent enregistrées.",
-      "Sous Windows, la suppression d’un article met à jour la fenêtre principale et le widget du bureau."
+      "Suivez vos articles dans My Submissions avec plusieurs comptes Frontiers.",
+      "Recherchez un article BMJ par numéro ou autorisez ORCID pour consulter votre historique.",
+      "La version Linux en avant-première propose des widgets, une barre latérale et des notifications.",
+      "Sur Mac, cliquez sur la barre d’état pour voir les actualisations et les vérifications requises.",
+      "Sur Mac, retirer un compte CMT masque ses articles et met fin aux demandes de connexion."
     ],
-    "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
+    "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
     "submissionAlerts": "Autorisez les notifications système. Sur Mac, activez les notifications de bureau dans les préférences. Sur Windows et Android, activez les alertes dans les réglages Elsevier. Après le premier import, les alertes signalent les nouvelles soumissions et les changements de statut ou du nombre d’évaluations. Sur Mac, elles signalent aussi les changements de note.",
     "notificationWidget": "Cliquez sur la date et l’heure, puis sur Modifier les widgets. Ajoutez le widget détaillé de PaperDeck. Choisissez vos articles, classez-les et enregistrez. Le format moyen affiche les 2 premiers, le grand jusqu’à 5. La vue d’ensemble masque les titres.",

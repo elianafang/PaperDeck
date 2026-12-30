@@ -9,10 +9,11 @@
     "hero1": "Your papers.",
     "hero2": "One clear view.",
     "lead": "Check conference review scores, track journal review progress and filter papers by your author role.",
-    "openHelp": "Can’t find “Open Anyway”?"
+    "openHelp": "Can’t find “Open Anyway”?",
+    "linuxPreview": "Linux preview"
   },
   "faq": {
-    "whatsNew": "What’s new in 1.2.27?",
+    "whatsNew": "What’s new in 1.2.28?",
     "multiAccount": "Can I add multiple accounts?",
     "textScale": "How do I resize text?",
     "submissionAlerts": "How do I get submission alerts on Mac?",
@@ -36,14 +37,13 @@
   },
   "faqA": {
     "whatsNew": [
-      "Elsevier now shows the manuscript number, journal, submission and update dates, and counts of invitations, acceptances and completed reviews when available.",
-      "While running, Mac and Windows can recheck active submissions using saved Elsevier results. Android catches up when you return to the app.",
-      "Search Elsevier by manuscript number and corresponding author. Revision suffixes are preserved. Legacy UUID tracking has been retired.",
-      "Get alerts for new submissions and changes in status or review counts. If verification is interrupted, you can resume it later.",
-      "Mac background sign-in opens fewer windows. If a CMT conference cannot be read, PaperDeck keeps its saved papers.",
-      "On Windows, removing a paper now updates both the main window and the desktop widget."
+      "Frontiers preview supports multiple accounts and tracks papers in My Submissions.",
+      "Look up a BMJ submission by manuscript ID or authorize ORCID to view your submission history.",
+      "Try the Linux preview with desktop widgets, a sidebar and submission alerts.",
+      "On Mac, click the compact status bar for refresh times and verification requests.",
+      "Removing a CMT account on Mac now hides its papers and stops sign-in prompts."
     ],
-    "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
+    "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
     "textScale": "Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.",
     "submissionAlerts": "Allow system notifications. On Mac, turn on desktop notifications in Preferences. On Windows and Android, enable alerts in the Elsevier settings. After the first import, you can receive alerts for new submissions and changes in status or review counts. Mac also supports score alerts.",
     "notificationWidget": "Click the date and time on your Mac, choose Edit Widgets and add PaperDeck’s Details widget. Click Choose papers, select and reorder your papers, then save. Medium shows the first 2 and large shows up to 5. Use Overview for counts without titles.",

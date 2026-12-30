@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.27/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.28/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -14,11 +14,14 @@
   <img src="https://img.shields.io/badge/Beta-Springer%20Nature-00867e" alt="Beta Springer Nature" height="20">
   <img src="https://img.shields.io/badge/Beta-Taylor%20%26%20Francis-2a6f97" alt="Beta Taylor &amp; Francis" height="20">
   <img src="https://img.shields.io/badge/Beta-Wiley-7654a7" alt="Beta Wiley" height="20">
+  <img src="https://img.shields.io/badge/Beta-Frontiers-258559" alt="Beta Frontiers" height="20">
+  <img src="https://img.shields.io/badge/Beta-BMJ-1564ad" alt="Beta BMJ" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=Release&amp;color=007ec6" alt="Release" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011%20x64-0078d4" alt="Windows 10 · 11 x64" height="20">
   <img src="https://img.shields.io/badge/Android-8%2B-43a047" alt="Android 8+" height="20">
+  <img src="https://img.shields.io/badge/Linux-Preview-545b6d" alt="Linux preview" height="20">
   <img src="https://img.shields.io/badge/License-MIT-67a71b" alt="License MIT" height="20">
 </p>
 <p align="center">
@@ -40,15 +43,16 @@
 
 ## 📦 Download and install
 
-**1.2.27** adds manuscript lookup, automatic rechecks and review alerts for Elsevier. Mac shows fewer sign-in prompts for CMT and other platforms. On Windows, deleting a paper now updates counts in both the desktop widget and the main window.
+**1.2.28** adds Frontiers and BMJ tracking and a Linux preview. On Mac, click the status bar for refresh details. Removing a CMT account now hides its papers and stops sign-in prompts.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -66,13 +70,15 @@
 | Elsevier | Enter the manuscript number, including any revision suffix, and the corresponding author’s last and first names. Look up legacy UUID entries once by number. | With automatic rechecks enabled, Mac and Windows check active papers while running. Android catches up when you return to the app. Complete any verification on the official page. |
 | Taylor & Francis and Wiley (experimental) | Save your platform credentials or authorize ORCID on the official site. | Mac tries to read the author dashboard on return. On Windows and Android, select **Read submissions**. Keep your ORCID password on the ORCID site. |
 | Springer Nature (experimental) | Sign in to access **Your research → Submitted**. | Titles, journals, status and any IDs and dates visible to the submitting or corresponding author. Tested with simulated papers only. |
+| Frontiers (preview) | Sign in with one or more Frontiers accounts. | Track papers, journals and review stages from My Submissions. |
+| BMJ (preview) | Enter a manuscript ID in Where Is My Paper? or authorize ORCID on the official site. | Look up one article or view your authorized submission history. |
 
 ## ❓ FAQ
 
 <details>
 <summary><strong>How do I add accounts and resize text?</strong></summary>
 
-In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, CMT, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.
+In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.
 
 Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.
 

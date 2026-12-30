@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.27/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.28/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -14,11 +14,14 @@
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Springer%20Nature-00867e" alt="试用 Springer Nature" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Taylor%20%26%20Francis-2a6f97" alt="试用 Taylor &amp; Francis" height="20">
   <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Wiley-7654a7" alt="试用 Wiley" height="20">
+  <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-Frontiers-258559" alt="试用 Frontiers" height="20">
+  <img src="https://img.shields.io/badge/%E8%AF%95%E7%94%A8-BMJ-1564ad" alt="试用 BMJ" height="20">
   <br>
   <img src="https://img.shields.io/github/v/release/elianafang/PaperDeck?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&amp;color=007ec6" alt="最新版本" height="20">
   <img src="https://img.shields.io/badge/macOS-15%2B-1680ba" alt="macOS 15+" height="20">
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011%20x64-0078d4" alt="Windows 10 · 11 x64" height="20">
   <img src="https://img.shields.io/badge/Android-8%2B-43a047" alt="Android 8+" height="20">
+  <img src="https://img.shields.io/badge/Linux-Preview-545b6d" alt="Linux 预览版" height="20">
   <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-67a71b" alt="许可证 MIT" height="20">
 </p>
 <p align="center">
@@ -40,15 +43,16 @@
 
 ## 📦 下载安装
 
-**1.2.27**　Elsevier 支持按稿号查询、自动复查和审稿进度提醒。Mac 减少了 CMT 等平台后台登录时的弹窗。Windows 修复了删除稿件后桌面小组件与主窗口计数不同步的问题。
+**1.2.28**　新增 Frontiers 和 BMJ 投稿追踪，推出 Linux 预览版。Mac 看板的刷新详情可点开查看，删除 CMT 账号后会隐藏相关稿件并停止提醒。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/PaperDeck-1.2.27-r2-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/PaperDeck-1.2.28-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.27-r2/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.28/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -66,13 +70,15 @@
 | Elsevier | 填写稿号和通讯作者的英文姓、名，保留 R1、R2 等后缀。旧 UUID 记录需按稿号重新查询一次。 | 开启自动复查后，Mac 和 Windows 运行时定时检查在投稿件，Android 回到前台时补查。遇到安全验证，请在官网完成。 |
 | Taylor & Francis、Wiley（试用） | 保存平台账号，或在官网选择 ORCID 并完成授权。 | 返回作者看板后，Mac 会尝试自动读取。Windows 和 Android 请点「读取投稿」。请勿把 ORCID 密码填入 PaperDeck。 |
 | Springer Nature（试用） | 登录后读取 **Your research → Submitted** | 投稿人或通讯作者可见的标题、期刊、状态，以及页面提供的稿号和日期。目前仅用模拟数据验证。 |
+| Frontiers（试用） | 登录 Frontiers，可添加多个账号。 | 查看 My Submissions 中的稿件、期刊和审稿阶段。 |
+| BMJ（试用） | 在 Where Is My Paper? 输入稿号，或在官网通过 ORCID 授权。 | 查询单篇进度或查看已授权的投稿历史。 |
 
 ## ❓ 常见问题
 
 <details>
 <summary><strong>怎么添加多个账号和调整字号？</strong></summary>
 
-可以。Mac 在「首选项 → 查看或修改账号」展开平台旁的账号菜单。Windows 和 Android 在设置中找到对应平台。OpenReview、CMT、IEEE、Springer Nature、Taylor & Francis 和 Wiley 都支持添加账号，可汇总查看或按账号筛选。
+可以。Mac 在「首选项 → 查看或修改账号」展开平台旁的账号菜单。Windows 和 Android 在设置中找到对应平台。OpenReview、CMT、Frontiers、IEEE、Springer Nature、Taylor & Francis 和 Wiley 都支持添加账号，可汇总查看或按账号筛选。
 
 在 Mac「首选项 → 全局字号」或 Windows、Android 设置中调节，范围为 80%–150%。选择 100% 可恢复默认字号。
 

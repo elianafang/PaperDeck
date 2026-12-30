@@ -47,6 +47,7 @@ def build(code):
     page = page.replace('href="/poster/?lang=zh"', f'href="/poster/?lang={code}"')
     t = {
         'iOS 与微信小程序开发中':{'zh': 'iOS 与微信小程序开发中', 'en': 'iOS and WeChat Mini Program in development', 'ja': 'iOS 版と WeChat ミニプログラムを開発中', 'ko': 'iOS 앱 및 WeChat 미니 프로그램 개발 중', 'fr': 'iOS et mini-programme WeChat en développement', 'de': 'iOS und WeChat Mini Program in Entwicklung', 'ru': 'iOS и мини-приложение WeChat в разработке', 'hi': 'iOS और WeChat Mini Program पर काम जारी है'}[code],
+        'Linux 预览版':m.linuxPreview,
         '宣传片':{'en':'Video','ko':'영상','ja':'動画','hi':'वीडियो','de':'Video','ru':'Видео','fr':'Vidéo'}[code],
         '语言':m.language,'主导航':m.menu,'如何安装':m.install,'常见问题 · 下载、登录与更新':m.download+' · '+d.mac.login+' · '+a.check,
         '返回首页':m.home,'常见问题':'FAQ','F&amp;Q':'FAQ','F&Q · PaperDeck':'FAQ · PaperDeck',
@@ -90,7 +91,7 @@ def build(code):
     t.update(data["widget"])
     t.update(zip(['投稿平台','勾选平台，查看对应的示例稿件。','完成选择'], [d.demoSources.title, d.demoSources.hint, d.demoSources.done]))
     page = page.replace('lang="zh-CN"',f'lang="{code}"').replace('src="/app.js"',f'src="/{code}/app.js"')
-    page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android</title>',page)
+    page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android, Linux</title>',page)
     page = re.sub('<meta name="description".*?>', '<meta name="description" content="'+html.escape(m.lead)+'">',page)
     page = re.sub('<p class="lead">.*?</p>', '<p class="lead">'+html.escape(m.lead)+'</p>',page)
     faq = []

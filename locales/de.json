@@ -9,10 +9,11 @@
     "hero1": "Alle Beiträge",
     "hero2": "im Blick.",
     "lead": "Sehen Sie die Bewertungen Ihrer Konferenzbeiträge, verfolgen Sie den Stand der Begutachtung bei Fachzeitschriften und filtern Sie nach Ihrer Autorenrolle.",
-    "openHelp": "„Dennoch öffnen“ fehlt?"
+    "openHelp": "„Dennoch öffnen“ fehlt?",
+    "linuxPreview": "Linux-Vorschau"
   },
   "faq": {
-    "whatsNew": "Was ist neu in Version 1.2.27?",
+    "whatsNew": "Was ist neu in Version 1.2.28?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
     "submissionAlerts": "Wie aktiviere ich Benachrichtigungen auf dem Mac?",
@@ -36,14 +37,13 @@
   },
   "faqA": {
     "whatsNew": [
-      "Elsevier zeigt Manuskriptnummer, Zeitschrift, Einreichungs- und Aktualisierungsdatum sowie die Anzahl der Einladungen, Zusagen und abgeschlossenen Gutachten an.",
-      "Mac und Windows prüfen laufende Einreichungen bei geöffneter App über gespeicherte Elsevier-Ergebnisse. Android holt die Prüfung bei der Rückkehr zur App nach.",
-      "Die Elsevier-Suche verwendet die Manuskriptnummer samt Revisionssuffix und den Namen des korrespondierenden Autors. Die UUID-Verfolgung entfällt.",
-      "Benachrichtigungen gibt es für neue Einreichungen, Statusänderungen und geänderte Begutachtungszahlen. Eine unterbrochene Verifizierung lässt sich fortsetzen.",
-      "Auf dem Mac öffnet die Hintergrundanmeldung weniger Fenster. Gespeicherte Daten nicht lesbarer CMT-Konferenzen bleiben erhalten.",
-      "Unter Windows wird das Löschen eines Manuskripts im Hauptfenster und im Desktop-Widget übernommen."
+      "Frontiers unterstützt mehrere Konten und zeigt den Status unter My Submissions an.",
+      "BMJ-Beiträge per Manuskript-ID finden oder den Verlauf über ORCID abrufen.",
+      "Die Linux-Vorschau bietet Desktop-Widgets, eine Seitenleiste und Benachrichtigungen.",
+      "Auf dem Mac zeigt ein Klick auf die Statusleiste Aktualisierungen und nötige Prüfungen an.",
+      "Nach Entfernen eines CMT-Kontos blendet der Mac seine Beiträge aus und fragt nicht mehr nach der Anmeldung."
     ],
-    "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
+    "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
     "submissionAlerts": "Erlauben Sie Systemmitteilungen. Aktivieren Sie am Mac die Desktopmitteilungen in den Einstellungen und unter Windows und Android die Benachrichtigungen in den Elsevier-Einstellungen. Nach dem Erstimport werden neue Einreichungen und Änderungen bei Status oder Begutachtungszahlen gemeldet. Am Mac werden auch Änderungen der Punktzahl gemeldet.",
     "notificationWidget": "Klicken Sie auf Datum und Uhrzeit, wählen Sie „Widgets bearbeiten“ und fügen Sie die Detailansicht von PaperDeck hinzu. Wählen Sie Beiträge aus, ordnen Sie sie und speichern Sie die Auswahl. Das mittlere Widget zeigt die ersten 2, das große bis zu 5. Die Übersicht blendet Titel aus.",

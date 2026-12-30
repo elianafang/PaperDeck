@@ -9,10 +9,11 @@
     "hero1": "내 논문 투고 현황을",
     "hero2": "한눈에.",
     "lead": "학회 논문의 심사 점수와 학술지 논문의 심사 진행 상황을 확인하고, 저자 역할별로 투고 논문을 찾아보세요.",
-    "openHelp": "‘그래도 열기’가 안 보이나요?"
+    "openHelp": "‘그래도 열기’가 안 보이나요?",
+    "linuxPreview": "Linux 미리 보기"
   },
   "faq": {
-    "whatsNew": "1.2.27에서 무엇이 달라졌나요?",
+    "whatsNew": "1.2.28에서 무엇이 달라졌나요?",
     "multiAccount": "계정을 여러 개 추가할 수 있나요?",
     "textScale": "글자 크기를 바꾸려면 어떻게 하나요?",
     "submissionAlerts": "Mac에서 투고 상태 알림을 받으려면 어떻게 하나요?",
@@ -36,14 +37,13 @@
   },
   "faqA": {
     "whatsNew": [
-      "Elsevier의 원고 번호, 학술지, 제출일, 갱신일과 심사 초대·수락·완료 건수를 표시합니다.",
-      "Mac과 Windows는 실행 중에 저장된 Elsevier 결과 페이지에서 심사 중인 원고를 정기적으로 확인합니다. Android는 앱으로 돌아올 때 확인합니다.",
-      "Elsevier는 원고 번호와 교신저자 이름으로 조회합니다. 수정본 접미사는 유지하며 기존 UUID 추적은 종료했습니다.",
-      "새 투고와 상태 또는 심사 건수 변경을 알립니다. 중단한 본인 인증은 나중에 이어서 할 수 있습니다.",
-      "Mac의 백그라운드 로그인 팝업을 줄였습니다. CMT에서 읽지 못한 학회의 기존 기록은 보존됩니다.",
-      "Windows에서 원고를 삭제하면 기본 창과 데스크톱 위젯에 함께 반영됩니다."
+      "여러 Frontiers 계정의 My Submissions에서 투고 진행 상황을 확인할 수 있습니다.",
+      "BMJ 원고 번호로 검색하거나 ORCID 인증으로 투고 이력을 확인하세요.",
+      "Linux 미리 보기에서 데스크톱 위젯, 사이드바, 투고 알림을 이용해 보세요.",
+      "Mac 상태 표시줄을 클릭하면 새로 고침 시간과 필요한 인증이 표시됩니다.",
+      "Mac에서 CMT 계정을 삭제하면 해당 투고와 로그인 안내가 숨겨집니다."
     ],
-    "multiAccount": "Mac의 환경설정에서 플랫폼 옆의 계정 메뉴를 열거나 Windows 및 Android의 설정에서 플랫폼을 선택하세요. OpenReview, Microsoft CMT, IEEE, Springer Nature, Taylor & Francis, Wiley의 투고를 모아 보거나 계정별로 볼 수 있습니다.",
+    "multiAccount": "Mac의 환경설정에서 플랫폼 옆의 계정 메뉴를 열거나 Windows 및 Android의 설정에서 플랫폼을 선택하세요. OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis, Wiley의 투고를 모아 보거나 계정별로 볼 수 있습니다.",
     "textScale": "Mac의 환경설정 또는 Windows와 Android의 설정에서 80%~150%로 조절할 수 있습니다. 기본값은 100%입니다.",
     "submissionAlerts": "시스템 알림을 허용하세요. Mac에서는 환경설정에서 데스크톱 알림을, Windows와 Android에서는 Elsevier 설정에서 알림을 켜세요. 첫 가져오기 이후 새 투고와 상태 또는 심사 건수 변경을 알립니다. Mac은 점수 변경도 알립니다.",
     "notificationWidget": "날짜와 시간을 클릭하고 위젯 편집에서 PaperDeck의 투고 상세 위젯을 추가하세요. 논문 선택을 누르고 순서를 조정해 저장하세요. 중간 크기는 처음 2편, 큰 크기는 최대 5편을 표시합니다. 제목을 숨기려면 요약 위젯을 사용하세요.",

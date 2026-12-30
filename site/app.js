@@ -10,7 +10,8 @@ const venues = {
   arr: {name:'ACL ARR 2026 年 10 月', schedule:'Rebuttal 2026/11/24 – 11/30 | Notification 2026/12/17 · 元评审', brief:'Rebuttal 11/24–11/30 | Notification 12/17'},
   ieee: {name:'IEEE'}, elsevier: {name:'Elsevier'}, springer: {name:'Springer Nature'},
   cmt: {name:'DemoConf 2027', platform:'Microsoft CMT'},
-  taylor: {name:'Taylor & Francis'}, wiley: {name:'Wiley'}
+  taylor: {name:'Taylor & Francis'}, wiley: {name:'Wiley'},
+  frontiers: {name:'Frontiers'}, bmj: {name:'BMJ'}
 };
 // Venue, paper, role, initial outcome, score or editorial stage, review scores or journal.
 const sample = [
@@ -31,7 +32,9 @@ const sample = [
   ['springer','Mapping Forest Canopies','second','pending','With Editor','Scientific Reports'],
   ['cmt','Tracing Changes in Urban Networks','first','pending','—'],
   ['taylor','Learning in Community Archives','corresponding','pending','Under Review','Social History'],
-  ['wiley','Seasonal Trends in River Ecology','last','pending','With Editor','Freshwater Biology']
+  ['wiley','Seasonal Trends in River Ecology','last','pending','With Editor','Freshwater Biology'],
+  ['frontiers','Forest Growth Under Drought','first','pending','With Editor','Frontiers in Plant Science'],
+  ['bmj','Air Quality and Sleep','corresponding','pending','With Editor','BMJ Open']
 ];
 
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
@@ -77,9 +80,9 @@ function paperRow(p) {
     <div>投稿日期　${p.venue==='arr'?'2026-10-':'2026-11-'}${12+p.id}</div>
     ${current(p)?'':'<div>历史投稿 · 不计入统计</div>'}</div></div>`;
 }
-const keys=['conference','ieee','elsevier','springer','cmt','taylor','wiley'];
-const sources=['OpenReview','IEEE','Elsevier','Springer Nature',venues.cmt.platform,venues.taylor.name,venues.wiley.name];
-const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42','2027-02-03 10:24:43','2027-02-03 10:24:44','2027-02-03 10:24:45'];
+const keys=['conference','ieee','elsevier','springer','cmt','taylor','wiley','frontiers','bmj'];
+const sources=['OpenReview','IEEE','Elsevier','Springer Nature',venues.cmt.platform,venues.taylor.name,venues.wiley.name,venues.frontiers.name,venues.bmj.name];
+const initialTimes=['2027-02-03 10:24:36','2027-02-03 10:24:39','2027-02-03 10:24:41','2027-02-03 10:24:42','2027-02-03 10:24:43','2027-02-03 10:24:44','2027-02-03 10:24:45','2027-02-03 10:24:46','2027-02-03 10:24:47'];
 let syncTimes=initialTimes.slice();
 const connected=new Set(keys.slice(0,2));
 const sourceFor=p=>venues[p.venue].schedule?'conference':p.venue;
@@ -354,7 +357,9 @@ const updates = [
   [10,'accepted','Elsevier 新录用 1 篇','Accepted'],
   [15,'accepted',venues.cmt.name+' 新录用 1 篇'],
   [16,'accepted','Taylor & Francis 新录用 1 篇','Accepted'],
-  [17,'pending','Wiley 进入外审','Under Review']
+  [17,'pending','Wiley 进入外审','Under Review'],
+  [18,'pending','Frontiers 进入外审','Under Review'],
+  [19,'pending','BMJ 进入外审','Under Review']
 ];
 el('refresh').onclick = () => {
   previewAlert('');
