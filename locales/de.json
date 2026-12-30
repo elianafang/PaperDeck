@@ -14,6 +14,7 @@
   },
   "faq": {
     "whatsNew": "Was ist neu in Version 1.2.29?",
+    "cleanup": "Wie entferne ich mehrere alte Einreichungen?",
     "scholarOne": "Wie verfolge ich Artikel über ScholarOne?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
     "textScale": "Wie ändere ich die Schriftgröße?",
@@ -38,11 +39,14 @@
   },
   "faqA": {
     "whatsNew": [
+      "Durchgestrichene Einträge lassen sich gemeinsam entfernen, auch ältere Fassungen vor einer erneuten Einreichung.",
+      "Vorübergehend entfernte Einträge können beim Synchronisieren oder Importieren zurückkehren. Nach Bestätigung überspringt dieses Gerät dauerhaft entfernte Einträge.",
       "ScholarOne ist auf macOS, Windows, Android und Linux als Vorschau verfügbar.",
       "Wählen Sie eine BMJ-Zeitschrift oder geben Sie eine andere ScholarOne-Adresse ein.",
       "Status, Version, Begutachtungsrunde, Aktualisierungszeit und Gutachterzahlen erscheinen, soweit verfügbar.",
       "Überarbeitungen zählen nur einmal. Gleiche Nummern verschiedener Zeitschriften bleiben getrennt."
     ],
+    "cleanup": "Auf dem Mac über die Menüleiste oder den Papierkorb beim Verlauf, unter Windows, Android und Linux über Verlauf oder Einstellungen. Entfernen Sie das Häkchen bei Einträgen, die Sie behalten möchten. Die Aktion gilt nur auf diesem Gerät. Ihre Einreichungen werden nicht zurückgezogen.",
     "scholarOne": "Wählen Sie eine Zeitschrift oder geben Sie ihre Adresse auf mc.manuscriptcentral.com ein. Melden Sie sich an und importieren Sie unter Author → Submitted Manuscripts jede Seite einzeln. Aktualisierungen nutzen die Sitzung bis zum Ablauf. Ein Strich steht für fehlende Angaben.",
     "multiAccount": "Öffnen Sie in den Mac-Einstellungen das Kontomenü neben der Plattform. Unter Windows und Android wählen Sie die Plattform in den Einstellungen. Bei OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis und Wiley lassen sich alle Einreichungen gemeinsam oder nach Konto gefiltert anzeigen.",
     "textScale": "Wählen Sie in den Einstellungen unter macOS, Windows oder Android zwischen 80 % und 150 %. Standardwert ist 100 %.",
@@ -266,5 +270,13 @@
     "发出评审邀请": "Eingeladen",
     "接受评审邀请": "Zugesagt",
     "评审完成": "Fertig"
+  },
+  "cleanupDemo": {
+    "清理无效稿件": "Verlauf bereinigen",
+    "临时删除": "Vorübergehend entfernen",
+    "永久删除": "Dauerhaft entfernen",
+    "确认永久删除": "Endgültig bestätigen",
+    "取消": "Abbrechen",
+    "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Beispieldaten. Beim Aktualisieren erscheinen vorübergehend entfernte Einträge wieder. Dauerhaft entfernte erst nach dem Zurücksetzen der Demo."
   }
 }

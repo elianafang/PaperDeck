@@ -41,6 +41,47 @@ const sample = [
 const initialPapers = () => sample.map(([venue,title,role,state,detail,extra],id) =>
   ({venue,title,role,state,detail,id, reviewsCompleted:venue==="elsevier" && state==="accepted"?2:0, scores:venue==='arr'?extra:null, journal:extra && !venues[venue].schedule ? extra : null}));
 let papers = initialPapers();
+const hiddenHistory = new Set(), skippedHistory = new Set();
+const cleanupDialog = document.createElement('dialog');
+cleanupDialog.id = 'demo-cleanup';
+cleanupDialog.setAttribute('aria-labelledby','cleanup-title');
+document.body.append(cleanupDialog);
+function cleanupHistory(rows){
+  cleanupDialog.innerHTML = '<h3 id="cleanup-title">清理无效稿件</h3>'+
+    '<p>示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。</p>'+
+    '<div class="cleanup-list"></div><button id="cleanup-temp">临时删除</button>'+
+    '<button id="cleanup-perm">永久删除</button><button id="cleanup-cancel" autofocus>取消</button>';
+  const fields=rows.map(p=>{
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.type='checkbox';input.checked=true;
+    label.append(input,p.title+' · '+states[p.state]);
+    cleanupDialog.querySelector('.cleanup-list').append(label);
+    return input;
+  });
+  const apply=permanent=>{
+    rows.forEach((p,i)=>{
+      if(!fields[i].checked)return;
+      hiddenHistory.add(p.id);
+      if(permanent)skippedHistory.add(p.id);
+    });
+    selected=null;
+    cleanupDialog.close();
+    render();
+  };
+  cleanupDialog.onchange=()=>{
+    el('cleanup-perm').disabled=el('cleanup-temp').disabled=!fields.some(f=>f.checked);
+  };
+  el('cleanup-temp').onclick=()=>apply(false);
+  el('cleanup-perm').onclick=()=>{
+    fields.forEach(f=>{f.disabled=true;f.parentElement.hidden=!f.checked});
+    el('cleanup-temp').hidden=true;
+    el('cleanup-perm').textContent='确认永久删除';
+    el('cleanup-perm').onclick=()=>apply(true);
+    el('cleanup-cancel').focus();
+  };
+  el('cleanup-cancel').onclick=()=>cleanupDialog.close();
+  cleanupDialog.showModal();
+}
 let filter = '', selected = null, expanded = new Set(['conference','arr']);
 const list = el('submissions');
 const demo = document.querySelector('.demo');
@@ -236,7 +277,7 @@ function render() {
   const scroll = list.scrollTop;
   const records=papers.filter(enabled).filter(current);
   overview(records);
-  const visible = papers.filter(enabled).filter(matches);
+  const visible = papers.filter(enabled).filter(matches).filter(p=>!hiddenHistory.has(p.id));
   const groups = Object.keys(venues).filter(key => visible.some(p=>p.venue===key));
   const hasConference = groups.some(key=>venues[key].schedule);
   const all = groups.length>0 && !compact() && groups.every(isOpen) && (!hasConference || isOpen('conference'));
@@ -246,6 +287,17 @@ function render() {
   el('expand').setAttribute('aria-expanded',String(all));
   demo.querySelector('.summary').innerHTML = makeFilter('', '共 '+records.length+' 篇') +
     Object.entries(states).filter(([key])=>key==='pending'||key==='accepted').map(([key,label]) => makeFilter(key,count(records,key)+' '+label,label)).join('');
+  const historyRows=visible.filter(p=>!current(p));
+  if(historyRows.length){
+    const action=document.createElement('button');
+    action.id='history-cleanup';
+    action.title='清理无效稿件';
+    action.setAttribute('aria-label',action.title+' · '+historyRows.length);
+    action.setAttribute('aria-haspopup','dialog');
+    action.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>'+historyRows.length;
+    action.onclick=()=>{if(!el('refresh').disabled)cleanupHistory(historyRows)};
+    demo.querySelector('.summary').append(action);
+  }
   el('inventory').querySelector('.legend').innerHTML = Object.entries(roles).map(([key,label]) =>
     makeFilter(key,dot(key)+label+' '+count(records,key)+' 篇',label)).join('');
   const groupLabel = (name, n) => `<span>${name==='OpenReview'||name===venues.cmt.platform?'会议':'期刊'}投稿</span><small>${name}</small><b>${n} 篇</b>`;
@@ -371,6 +423,7 @@ el('refresh').onclick = () => {
   overview(papers.filter(enabled).filter(current));
   timer = setTimeout(() => {
     while(step<updates.length && !enabled(papers[updates[step][0]])) step++;
+    for(const id of hiddenHistory)if(!skippedHistory.has(id))hiddenHistory.delete(id);
     const update = updates[step++];
     let message = '已恢复初始示例';
     if (update) {
@@ -396,6 +449,7 @@ el('refresh').onclick = () => {
 el('reset').onclick = () => {
   previewAlert('');
   clearTimeout(timer);
+  hiddenHistory.clear(); skippedHistory.clear();
   pinned=[]; limit=5;
   connected.clear(); keys.slice(0,2).forEach(k=>connected.add(k));
   step = 0;

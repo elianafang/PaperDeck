@@ -561,3 +561,14 @@ html .scene .demo #body-arr .score{display:grid;grid-template-columns:44fr 56fr;
 @media(prefers-reduced-motion:no-preference){#demo-alert{animation:pd-alert-in .24s ease-out}@keyframes pd-alert-in{from{opacity:0;transform:translateY(8px)}}}
 .intro .linux-download{font-size:14px;line-height:1.5;color:#d9b9c7;margin:12px 0 0}
 .linux-download a{color:#ff9cc4;font-weight:650;display:inline-block;padding:4px;text-decoration:underline;text-underline-offset:3px}
+.demo .summary #history-cleanup{display:inline-flex;gap:4px;align-items:center;color:#dccbd4;font-size:13px}
+#demo-cleanup{width:min(380px,92vw);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #ffffff27;border-radius:20px;color:#fefafe;background:#1b171c;margin:auto;box-shadow:0 15px 45px #0006;text-align:left}
+#demo-cleanup::backdrop{background:#08050ac9}
+#demo-cleanup h3{margin:0;font-size:19px}
+#demo-cleanup p{font-size:14px;line-height:1.5;color:#dacfd5;margin:12px 0}
+#demo-cleanup label:not([hidden]){display:flex;gap:10px;padding:10px 6px;align-items:center;font-size:14px;border-top:1px solid #fff2}
+#demo-cleanup input{accent-color:#ff96bd;width:17px;height:17px;flex:none}
+#demo-cleanup button{width:100%;border-radius:10px;padding:10px;margin-top:8px;color:#fefafe;background:#ffffff12;font-size:14px}
+#demo-cleanup button:disabled{opacity:.45}
+#demo-cleanup #cleanup-perm{color:#ffa099;background:#ff89781a}
+#demo-cleanup #cleanup-cancel{background:none;color:#ffabcd}

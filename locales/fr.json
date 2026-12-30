@@ -14,6 +14,7 @@
   },
   "faq": {
     "whatsNew": "Quoi de neuf dans la version 1.2.29 ?",
+    "cleanup": "Comment retirer plusieurs anciens envois ?",
     "scholarOne": "Comment suivre un article avec ScholarOne ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
     "textScale": "Comment régler la taille du texte ?",
@@ -38,11 +39,14 @@
   },
   "faqA": {
     "whatsNew": [
+      "Retirez en une fois les entrées barrées, y compris les anciennes versions soumises ailleurs.",
+      "Les retraits temporaires peuvent être rétablis lors de la synchronisation ou de l’importation. Après confirmation, cet appareil ignore les retraits définitifs.",
       "Le suivi ScholarOne est disponible en version d’essai sur macOS, Windows, Android et Linux.",
       "Sélectionnez une revue BMJ ou saisissez l’adresse d’une autre revue ScholarOne.",
       "Consultez le statut, les révisions, les cycles, les dates et les nombres d’évaluateurs communiqués par la revue.",
       "Les révisions comptent pour un seul article. Deux revues peuvent utiliser le même numéro."
     ],
+    "cleanup": "Sur Mac, utilisez la barre des menus ou la corbeille de l’historique. Sur Windows, Android et Linux, ouvrez l’historique ou les réglages. Décochez les articles à conserver. Seul cet appareil est concerné. Vos soumissions aux revues et conférences restent intactes.",
     "scholarOne": "Choisissez une revue ou indiquez sa page sur mc.manuscriptcentral.com. Connectez-vous et importez chaque page depuis Author → Submitted Manuscripts. La session reste active jusqu’à son expiration. Un tiret indique une donnée indisponible.",
     "multiAccount": "Sur Mac, ouvrez le menu du compte à côté de la plateforme dans les préférences. Sous Windows et Android, choisissez la plateforme dans les paramètres. Pour OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis et Wiley, affichez les soumissions ensemble ou filtrez-les par compte.",
     "textScale": "Choisissez entre 80 % et 150 % dans les préférences sur Mac ou les paramètres sous Windows et Android. La taille par défaut est de 100 %.",
@@ -266,5 +270,13 @@
     "发出评审邀请": "Invitations",
     "接受评审邀请": "Accords",
     "评审完成": "Avis reçus"
+  },
+  "cleanupDemo": {
+    "清理无效稿件": "Nettoyer l’historique",
+    "临时删除": "Retirer temporairement",
+    "永久删除": "Retirer définitivement",
+    "确认永久删除": "Confirmer le retrait définitif",
+    "取消": "Annuler",
+    "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Exemples uniquement. Actualisez pour rétablir les retraits temporaires. Un retrait définitif dure jusqu’à la réinitialisation de la démo."
   }
 }

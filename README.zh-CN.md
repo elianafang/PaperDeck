@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29-r2/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -44,16 +44,16 @@
 
 ## 📦 下载安装
 
-**1.2.29**　新增 ScholarOne 投稿追踪（试用）。选刊登录后，可在同一看板查看多本期刊的稿件进度和评审人数。
+**1.2.29 补丁**　支持一键清理划线历史稿件，可选择临时或永久删除。保留本版新增的 ScholarOne 期刊追踪（试用）。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
-| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -76,6 +76,15 @@
 | ScholarOne（试用） | 选择期刊，在官网登录后读取作者投稿列表。 | 查看状态、修订版本、审稿轮次、评审邀请与进度、更新时间。各项以期刊提供的信息为准。 |
 
 ## ❓ 常见问题
+
+<details>
+<summary><strong>如何一键清理划线的历史稿件？</strong></summary>
+
+Mac 在菜单栏选择「清理无效稿件」，也可点看板「历史」旁的垃圾桶。Windows、Android 和 Linux 在「历史」或设置中选择「清理无效稿件」。从看板进入只清理当前列表，菜单或设置入口可查看本机所有账号的历史稿件。
+
+拒稿、撤稿和转投前的划线旧稿默认全选。取消勾选要保留的记录后，选择「临时删除」或「永久删除」。临时删除后，再次同步、查询或导入时可恢复。永久删除需再次确认，本机以后会跳过这些稿件。两种操作都不会撤回官网投稿。
+
+</details>
 
 <details>
 <summary><strong>如何连接 ScholarOne 期刊？</strong></summary>

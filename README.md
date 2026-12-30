@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29-r2/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -44,16 +44,16 @@
 
 ## 📦 Download and install
 
-**1.2.29** adds ScholarOne tracking in preview. Connect journals to see your submission status and available reviewer counts on one dashboard.
+**1.2.29 patch** lets you remove crossed-out submissions in bulk, temporarily or permanently. It also includes the ScholarOne preview introduced in 1.2.29.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
-| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/PaperDeck-1.2.29-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -76,6 +76,15 @@
 | ScholarOne (preview) | Select a journal and sign in on its official site. | View status, revisions, review rounds, reviewer counts and dates when available. |
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>How do I remove old submissions in bulk?</strong></summary>
+
+On Mac, choose **清理无效稿件** in the menu bar or click the trash icon beside the history count. On Windows, Android and Linux, use History or Settings. The dashboard action covers the current list. The menu or Settings action covers all accounts on this device.
+
+Crossed-out entries, including rejected papers, withdrawals and earlier submissions, start selected. Uncheck any you want to keep. Temporarily removed entries can return when you sync, look them up or import them again. Confirm permanent removal to skip them on this device in the future. Neither action withdraws a paper from a conference or journal.
+
+</details>
 
 <details>
 <summary><strong>How do I connect a ScholarOne journal?</strong></summary>

@@ -45,6 +45,26 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
    const linux=await p.locator('.linux-download a[download]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
    assert.deepEqual(linux,['deb','tar.gz'].map(ext=>'/releases/PaperDeck-'+version+'-linux-all.'+ext));
    for(const file of linux)assert(fs.statSync(path.join(root,file)).size>0);
+   const click=id=>p.locator('#'+id).evaluate(e=>e.click());
+   const historyCount=()=>p.locator('.paper.historical').count();
+   const before=await p.locator('.summary [data-filter=""]').innerText();
+   assert.equal(await historyCount(),2);
+   await click('history-cleanup');
+   assert.equal(await p.locator('#demo-cleanup input:checked').count(),2);
+   await p.locator('#demo-cleanup input').first().uncheck();
+   await click('cleanup-temp');
+   assert.equal(await historyCount(),1);
+   await click('history-cleanup');
+   await click('cleanup-perm');
+   assert.equal(await historyCount(),1);
+   await click('cleanup-perm');
+   assert.equal(await historyCount(),0);
+   assert.equal(await p.locator('.summary [data-filter=""]').innerText(),before);
+   await click('refresh');
+   await p.waitForFunction(()=>!document.getElementById('refresh').disabled);
+   assert.equal(await historyCount(),1);
+   await click('reset');
+   assert.equal(await historyCount(),2);
    await p.locator('#platform-picker').evaluate(e=>e.click());
    assert.equal(await p.locator('#platform-options input').count(),10);
    for(const key of ['frontiers','bmj','scholarone']){

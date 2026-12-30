@@ -14,6 +14,7 @@
   },
   "faq": {
     "whatsNew": "What’s new in 1.2.29?",
+    "cleanup": "How do I remove old submissions in bulk?",
     "scholarOne": "How do I track a paper with ScholarOne?",
     "multiAccount": "Can I add multiple accounts?",
     "textScale": "How do I resize text?",
@@ -38,11 +39,14 @@
   },
   "faqA": {
     "whatsNew": [
+      "Remove crossed-out submissions in one step, including old entries from before a resubmission.",
+      "Temporary removals can return on sync or import. Confirm permanent removal to skip those entries on this device.",
       "ScholarOne tracking is now available in preview on macOS, Windows, Android and Linux.",
       "Choose a BMJ journal or enter another ScholarOne journal URL.",
       "See revisions, review rounds, status updates and reviewer counts when the journal provides them.",
       "Revisions count as one paper. Matching IDs from different journals stay separate."
     ],
+    "cleanup": "On Mac, use the menu bar or the trash icon by the history count. On Windows, Android and Linux, open History or Settings. Uncheck any papers you want to keep. This only affects this device and never withdraws a submission from a journal or conference.",
     "scholarOne": "Choose a journal or enter its home page on mc.manuscriptcentral.com. Sign in, go to Author → Submitted Manuscripts and select Read submissions. Import each page separately. Refresh reuses your session until it expires. A dash means the journal did not report a value.",
     "multiAccount": "In Mac preferences, open the account menu next to a platform. On Windows or Android, find the platform in Settings. Add accounts for OpenReview, Microsoft CMT, Frontiers, IEEE, Springer Nature, Taylor & Francis or Wiley, then view all submissions together or filter by account.",
     "textScale": "Choose a text size from 80% to 150% in Preferences on Mac or Settings on Windows and Android. The default is 100%.",
@@ -266,5 +270,13 @@
     "发出评审邀请": "Invited",
     "接受评审邀请": "Agreed",
     "评审完成": "Completed"
+  },
+  "cleanupDemo": {
+    "清理无效稿件": "Clear submission history",
+    "临时删除": "Remove temporarily",
+    "永久删除": "Remove permanently",
+    "确认永久删除": "Confirm permanent removal",
+    "取消": "Cancel",
+    "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Sample papers only. Refresh restores temporary removals. Permanent removals stay hidden until you reset the demo."
   }
 }
