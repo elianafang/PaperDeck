@@ -168,18 +168,19 @@ final class PaperStore: NSObject, ObservableObject, SubmissionRemoving {
     }
 
     private(set) var clock=SubmissionClock()
-    func refresh(quiet:Bool=false, retryPaused:Bool=false) {
+    func refresh(quiet:Bool=false, retryPaused:Bool=false, retrying:Bool=false) {
         guard !refreshing else { return }
         // Explicit “读取投稿” in an open CMT window is allowed to reconnect.
         guard login.portal != .cmt || connected || (!quiet && login.visible) else { return }
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
+        login.startRefresh(retrying:retrying)
         clock.started()
         refreshing = true
         status = .running("正在连接 " + login.portal.rawValue + "…")
         task = Task {
             defer {
                 if !login.visible { browser.stopLoading() }
-                login.finish()
+                login.finishRefresh(status, notBefore:navigation.failure?.retryAfter)
                 refreshing = false
                 task = nil
             }
@@ -797,8 +798,8 @@ extension PaperStore {
             needsBaseline=false
         }
         if completed>0 { needsBaseline=false }
-        if let firstIssue=failures.first {
-            let message="已核对 \(completed+empty)/\(targets.count) 个会议 · "+firstIssue
+        if let issue=failures.min(by:{SubmissionIssue.classify($0).rawValue < SubmissionIssue.classify($1).rawValue}) {
+            let message="已核对 \(completed+empty)/\(targets.count) 个会议 · "+issue
             status = completed>0 ? .partial(message) : .failed(message)
         } else {
             status = .succeeded(completed>0 ? "已更新 \(completed) 个会议" : "暂无投稿")

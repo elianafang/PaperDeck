@@ -327,6 +327,37 @@ func verifyElsevierQuery() async throws {
               batchStore.papers.count == 4, "multiple prompts or monitored a finished/manual submission")
     print("PASS two challenges in one round show one prompt and skip finished/manual papers")
 
+    let recovering = ElsevierStore(cache:dir.appendingPathComponent("retry.json"),defaults:prefs)
+    for n in ["transient","healthy"] {
+        try recovering.importPapers([samplePaper(n)], from:ElsevierLinks.chinaURL(n)!)
+    }
+    var attempts = [String]()
+    recovering.canInteract = { true }
+    recovering.presentVerification = { _ in preconditionFailure("unexpected retry verification popup") }
+    recovering.readResult = { _,input,url,verify in
+        attempts.append(input.number)
+        switch attempts.count {
+        case 1: throw SubmissionReadError("网站返回 HTTP 502")
+        case 3: throw SubmissionReadError("连接网站超时")
+        case 4: try verify()
+        default: break
+        }
+        return (url,samplePaper(input.number,status:"With Editor"))
+    }
+    let scheduled = Date().addingTimeInterval(3700)
+    await recovering.refresh(automatic:true,now:scheduled)?.value
+    try check(attempts == ["transient","healthy"] && recovering.nextRetry?.number == 1 &&
+              recovering.papers.count == 2 && recovering.refresh(automatic:true,now:scheduled.addingTimeInterval(59)) == nil,
+              "unexpected initial retry interval")
+    await recovering.refresh(automatic:true,now:scheduled.addingTimeInterval(60))?.value
+    try check(attempts.last == "transient" && attempts.count == 3 && recovering.nextRetry?.number == 2,
+              "healthy paper rechecked or wrong retry count")
+    await recovering.refresh(automatic:true,now:scheduled.addingTimeInterval(240))?.value
+    try check(attempts.count == 4 && recovering.nextRetry == nil &&
+              recovering.entries.first(where:{$0.paper?.number == "transient"})?.pause == .verification,
+              "challenge was not paused on a silent retry")
+    print("PASS only failed Elsevier result retried, healthy result kept, challenge stops backoff")
+
     let savedTime = restarted.updatedAt
     response = form("")
     baseURL = ElsevierLinks.query

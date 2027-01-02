@@ -219,6 +219,12 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
     private var pauseHint: String? { entries.lazy.compactMap { $0.pause?.hint }.first }
     var canRefresh: Bool { entries.contains { $0.resultURL != nil && $0.pause == nil } }
     private var lastAttempt = [String:Date]()
+    private var retries = [String:SubmissionRetry]()
+    var nextRetry: SubmissionRetry? { retries.values.min { $0.earliest < $1.earliest } }
+    private func backgroundJob(_ entry: ElsevierEntry, at now: Date) -> SubmissionClock.Background? {
+        let last = max(entry.updatedAt ?? .distantPast, lastAttempt[entry.id] ?? .distantPast)
+        return SubmissionClock(now:last).background(at:now, pending:retries[entry.id])
+    }
     private var monitor: Task<Void,Never>?
     var presentVerification: (ElsevierQueryWindow) -> Void = { $0.show() }
     var canInteract: () -> Bool = { MacAutoLogin.unlocked && !Preferences.editingSecrets && NSApp.modalWindow == nil }
@@ -240,8 +246,7 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
             if let selected { return entry.id == selected.id && entry.pause != .query }
             guard entry.pause == nil else { return false }
             guard automatic else { return true }
-            let last = max(entry.updatedAt ?? .distantPast, lastAttempt[entry.id] ?? .distantPast)
-            return paper.category == .pending && SubmissionClock(now:last).due(at:now)
+            return paper.category == .pending && backgroundJob(entry, at:now) != nil
         }
         guard !batch.isEmpty else { return nil }
         refreshing = true
@@ -260,6 +265,8 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
                       !automatic || (SubmissionClock.enabled(defaults) && canInteract()) else { break }
                 guard let url = entry.resultURL, let paper = entry.paper,
                       savedEntries.contains(where:{ $0.id == entry.id }) else { continue }
+                let retrying = automatic && backgroundJob(entry, at:now) == .retry
+                let previous = retries.removeValue(forKey:entry.id)
                 lastAttempt[entry.id] = now
                 let session = ElsevierQuerySession(dataStore:queryData)
                 session.onLimit = { [weak self] seconds in self?.limited(until:seconds) }
@@ -276,7 +283,7 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
                         guard canInteract() else { throw CancellationError() }
                         challenged = true
                         // Never stack prompts or interrupt again after dismissal.
-                        guard !prompted, selected != nil || !entries.contains(where:{ $0.pause == .verification }) else {
+                        guard !retrying, !prompted, selected != nil || !entries.contains(where:{ $0.pause == .verification }) else {
                             throw CancellationError()
                         }
                         prompted = true
@@ -304,7 +311,13 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
                         do { try save(current); problem = pause.hint }
                         catch { savedEntries = current; problem = "暂停复查的设置未能写入本机。" }
                     } else {
-                        problem = (error as? SubmissionReadError)?.message ?? "暂未更新，已保留上次结果。"
+                        let failure = error as? SubmissionReadError
+                        let message = failure?.message ?? "暂未更新，已保留上次结果。"
+                        problem = message
+                        if !Task.isCancelled, Date() >= retryAt, paper.category == .pending, SubmissionClock.enabled(defaults) {
+                            retries[entry.id] = SubmissionRetry(.failed(message), previous:retrying ? previous : nil,
+                                                                now:max(Date(),now), notBefore:failure?.retryAfter)
+                        }
                     }
                     if challenged || Task.isCancelled || Date() < retryAt { break }
                 }
@@ -404,6 +417,17 @@ final class ElsevierStore: NSObject, ObservableObject, SubmissionRemoving {
             throw SubmissionReadError("写入本机 Elsevier 投稿记录失败 · " + error.localizedDescription)
         }
         let before=papers.map(\.alertRow)
+        // An import, revision, pause or removal invalidates the old retry.
+        let remaining = Set(next.map(\.id))
+        lastAttempt = lastAttempt.filter { remaining.contains($0.key) }
+        if !retries.isEmpty {
+            for item in next where retries[item.id] != nil {
+                if item.pause != nil || savedEntries.first(where: { $0.id == item.id })?.updatedAt != item.updatedAt {
+                    retries[item.id] = nil
+                }
+            }
+            retries = retries.filter { remaining.contains($0.key) }
+        }
         savedEntries = next
         alerts.report("Elsevier", before:before, after:papers.map(\.alertRow), hasBaseline:hasBaseline)
         if next.contains(where:{ $0.paper != nil }) { hasBaseline=true }

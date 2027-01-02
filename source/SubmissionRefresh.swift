@@ -14,6 +14,13 @@ struct SubmissionClock {
         let elapsed=now.timeIntervalSince(last)
         return elapsed >= 3600 || elapsed < 0
     }
+
+    enum Background { case hourly, retry }
+    func background(at now: Date, pending: SubmissionRetry?) -> Background? {
+        if let pending, now < pending.earliest { return nil }
+        if due(at:now) { return .hourly }
+        return pending == nil ? nil : .retry
+    }
 }
 
 enum SubmissionRefreshStatus {
@@ -24,6 +31,60 @@ enum SubmissionRefreshStatus {
     case partial(String)
     case failed(String)
     case cancelled
+
+    var failureMessage: String? {
+        switch self {
+        case .failed(let text), .partial(let text): return text
+        default: return nil
+        }
+    }
+
+    var issue: SubmissionIssue? { failureMessage.map(SubmissionIssue.classify) }
+}
+
+// The footer, account picker and scheduler must agree even when a console
+// prefixes an error with its name or combines several failures.
+enum SubmissionIssue: Int {
+    case verification, signIn, limited, service, network, other
+
+    static func classify(_ text: String) -> Self {
+        func contains(_ fragments: [String]) -> Bool { fragments.contains { text.contains($0) } }
+        if contains(["安全验证","完成验证","需要验证","需验证","完成 OpenReview 验证","验证超时"]) { return .verification }
+        if contains(["会话已过期","会话已失效","手动登录","请先登录","请登录后","需要登录","重新登录",
+                     "拒绝登录","完成登录","在官网登录","继续登录","已暂停自动提交","恢复自动登录",
+                     "仍停留在登录表单","HTTP 401"]) { return .signIn }
+        if contains(["限流","HTTP 429"]) { return .limited }
+        if contains(["HTTP 403","拒绝访问","无法建立安全连接","写入本机"]) { return .other }
+        if text.range(of: #"\bHTTP (?:500|502|503|504|52[0-4])\b"#, options: .regularExpression) != nil {
+            return .service
+        }
+        if contains(["网络未连接","连接网站超时","无法解析网站域名","无法连接网站","网络连接中断",
+                     "官方接口连接超时或中断","页面仍在加载，已超过等待时间","查询超时，请稍后再试","HTTP 408"]) {
+            return .network
+        }
+        return .other
+    }
+}
+
+// In-memory only. The existing wake/minute scheduler consumes one due retry
+// per account (or per saved Elsevier result), never a backlog after sleep.
+struct SubmissionRetry {
+    static let delays: [TimeInterval] = [60, 180, 600]
+    let number: Int
+    let earliest: Date
+
+    init?(_ status: SubmissionRefreshStatus, previous: Self?, now: Date, notBefore: Date? = nil) {
+        guard let issue = status.issue, issue == .service || issue == .network else { return nil }
+        let index = previous?.number ?? 0
+        guard Self.delays.indices.contains(index) else { return nil }
+        number = index + 1
+        earliest = max(now.addingTimeInterval(Self.delays[index]), notBefore ?? .distantPast)
+    }
+
+    var hint: String {
+        let time = SubmissionUpdateTime.format(earliest).suffix(8)
+        return "后台重试 \(number)/\(Self.delays.count) · 北京时间 \(time) 后"
+    }
 }
 
 enum SubmissionUpdateTime {
@@ -50,7 +111,11 @@ enum SubmissionUpdateTime {
 
 struct SubmissionReadError: LocalizedError {
     let message: String
-    init(_ message: String) { self.message = message }
+    let retryAfter: Date?
+    init(_ message: String, retryAfter: Date? = nil) {
+        self.message = message
+        self.retryAfter = retryAfter
+    }
     var errorDescription: String? { message }
 }
 
@@ -101,22 +166,19 @@ final class SubmissionNavigation: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
-            // An interactive identity provider may serve a verification document with HTTP 403.
-            if http.statusCode == 403, let url=http.url, interactiveSignIn?(url) == true {
-                decisionHandler(.allow)
-                return
-            }
-            if http.statusCode == 503 {
-                unavailableURL = http.url
-                failure = SubmissionReadError("官网服务暂不可用（HTTP 503），请稍后刷新")
-                decisionHandler(.allow)
-                return
-            }
-            if http.statusCode == 429 { onLimit?(http.value(forHTTPHeaderField:"Retry-After")) }
-            failure = SubmissionReadError("网站返回 HTTP \(http.statusCode)")
-        }
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse { received(http) }
         decisionHandler(.allow)
+    }
+
+    func received(_ http: HTTPURLResponse) {
+        guard http.statusCode >= 400 else { return }
+        // An interactive identity provider may serve a verification document with HTTP 403.
+        if http.statusCode == 403, let url=http.url, interactiveSignIn?(url) == true { return }
+        let header = http.value(forHTTPHeaderField:"Retry-After")
+        if http.statusCode == 429 { onLimit?(header) }
+        if http.statusCode == 503 { unavailableURL = http.url }
+        let message = http.statusCode == 503 ? "官网服务暂不可用（HTTP 503）" : "网站返回 HTTP \(http.statusCode)"
+        failure = SubmissionReadError(message, retryAfter:PortalLogin.retryDate(header, now:Date()))
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

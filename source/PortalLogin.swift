@@ -132,6 +132,26 @@ final class PortalLogin: NSObject, WKUIDelegate {
     private let defaults: UserDefaults
     private let clock: () -> Date
     private var retryingPause = false
+    private(set) var pendingRetry: SubmissionRetry?
+    private var reuseOnly = false
+
+    // A retry starts at the dashboard. If the preceding attempt already sent
+    // a login form, do not submit it again on an ambiguous transport failure.
+    func startRefresh(retrying: Bool) {
+        if !retrying { pendingRetry = nil }
+        reuseOnly = retrying && (reuseOnly || attempted || identified)
+    }
+
+    func finishRefresh(_ status: SubmissionRefreshStatus, notBefore: Date?) {
+        defer { finish() }
+        guard SubmissionClock.enabled(defaults), !visible, !paused, !limited,
+              !savingPreferences, !needsAttention, !needsLoginRepair else {
+            pendingRetry = nil
+            return
+        }
+        pendingRetry = SubmissionRetry(status, previous:pendingRetry, now:clock(), notBefore:notBefore)
+        if pendingRetry == nil { reuseOnly = false }
+    }
     let portal: Portal
     var profileCaption=""
     private var windowName:String {portal.rawValue+(profileCaption.isEmpty ? "" : " · "+profileCaption)}
@@ -237,6 +257,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
     @objc private func readAuthorConsole() { readConsole?() }
     @objc private func showConferenceList() { conferenceList?() }
     func show(_ web: WKWebView) {
+        pendingRetry = nil
         if window == nil {
             let w = NSWindow(contentRect: web.frame, styleMask:[.titled,.resizable,.closable,.miniaturizable],
                              backing:.buffered, defer:false)
@@ -358,6 +379,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         return f.date(from: value)
     }
     func limit(_ value: String? = nil) {
+        pendingRetry = nil
         let now = clock()
         let supplied = Self.retryDate(value, now: now)
         // No timer initiates a new request. An unspecified retry time gets a five-minute local backoff.
@@ -395,11 +417,12 @@ final class PortalLogin: NSObject, WKUIDelegate {
         clearPause()
     }
     func pause() {
+        pendingRetry = nil
         retryingPause = false
         defaults.set(true,forKey:pausedKey)
         defaults.set(true,forKey:pausedKey+".confirmed")
     }
-    func disable() { needsLoginRepair=false; defaults.set(false,forKey:enabledKey) }
+    func disable() { pendingRetry=nil; needsLoginRepair=false; defaults.set(false,forKey:enabledKey) }
     func apply(_ record: AccountSecret?, automatic: Bool) {
         sessionAccount=record
         if automatic && record != nil {
@@ -421,6 +444,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
         return sessionAccount
     }
     func clear(_ views:[WKWebView]) async {
+        pendingRetry = nil
         hide()
         window?.contentView = nil
         hostObservation = nil
@@ -593,7 +617,7 @@ final class PortalLogin: NSObject, WKUIDelegate {
             if now-(loginPageSince ?? now)>35 { throw manual }
             return
         }
-        guard enabled,hasLogin else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
+        guard !reuseOnly,enabled,hasLogin else { throw SubmissionReadError(site+" 会话已过期，请点 ↗ 手动登录后刷新") }
         guard !paused || retryingPause else { throw SubmissionReadError(site+" 已暂停自动提交，请点 ↗ 验证或在首选项更正账号密码") }
         let args=["provider":site]
         let ready = try? await web.callAsyncJavaScript(Self.validate+"return identify ? 'identify' : 'ready';",arguments:args,in:nil,contentWorld:.defaultClient) as? String

@@ -296,6 +296,7 @@ struct PanelFeed: Identifiable {
     var unresolved = 0
     var includeInUpdates = true
     var configured = false
+    var pendingRetry: SubmissionRetry?
     // The active badge, history and footer must all use the same local snapshot.
     var historyCount: Int { max(0, records - total) }
     static func summary(active: Int, records: Int, filtered: Bool, unresolved: Int = 0) -> String {
@@ -337,22 +338,25 @@ struct PanelFeed: Identifiable {
             let snapshot = store.displaySnapshot
             return Self(id:id,name:store.login.portal.rawValue,total:count,records:snapshot?.manuscripts.count ?? 0,
                  timestamp:snapshot.map { SubmissionUpdateTime.format($0.date) } ?? "尚未同步",status:store.displayStatus,
-                 configured:configured(store.login))
+                 configured:configured(store.login),pendingRetry:AccountDeck.current?.nextRetry(store.login.portal))
         }
         let open=review.platformSnapshot(.openReview), cmt=review.platformSnapshot(.cmt)
         return [
             Self(id:"conference",name:"OpenReview",total:index.openReviewTotals.total,
                  records:open.venues.reduce(0){$0+$1.count},
-                 timestamp:SubmissionUpdateTime.recorded(open.date),status:review.displayStatus,configured:configured(review.login)),
+                 timestamp:SubmissionUpdateTime.recorded(open.date),status:review.displayStatus,configured:configured(review.login),
+                 pendingRetry:AccountDeck.current?.nextRetry(.openReview)),
             Self(id:"cmt",name:"CMT",total:index.cmtTotals.total,
                  records:cmt.venues.reduce(0){$0+$1.count},
                  timestamp:SubmissionUpdateTime.recorded(cmt.date),status:AccountDeck.current?.cmt.displayStatus ?? .idle,
-                 includeInUpdates:AccountDeck.current?.hasCMTConnection == true,configured:true),
+                 includeInUpdates:AccountDeck.current?.hasCMTConnection == true,configured:true,
+                 pendingRetry:AccountDeck.current?.nextRetry(.cmt)),
             journal("ieee",ieee,index.ieeeTotals.total),
             journal("springer",springer,index.springerTotals.total),
             Self(id:"elsevier",name:"Elsevier",total:index.elsevierTotals.total,records:tracker.papers.count,
                  timestamp:tracker.updatedAt.map(SubmissionUpdateTime.format) ?? "尚未同步",status:tracker.status,
-                 unresolved:tracker.entries.count-tracker.papers.count,configured:!tracker.entries.isEmpty)
+                 unresolved:tracker.entries.count-tracker.papers.count,configured:!tracker.entries.isEmpty,
+                 pendingRetry:tracker.nextRetry)
         ] + publishers.stores.map { journal($0.login.portal.key,$0,index.journalTotals($0.login.portal.rawValue).total) }
     }
 }
@@ -385,27 +389,25 @@ struct PanelConnections {
 
 // Keep the recovery action available even when the full status line doesn't fit.
 private extension SubmissionRefreshStatus {
-    func loginAction(for source: String) -> (site: Portal, label: String)? {
+    func loginAction(for source: String) -> (site: Portal, label: String, issue: SubmissionIssue?)? {
         guard let site = source == "会议" ? Portal.openReview : Portal(rawValue:source) else { return nil }
-        let detail:String
-        switch self {
-        case .failed(let error), .partial(let error): detail = error
-        default: return nil
-        }
-        guard detail.contains("↗") else { return nil }
-        return (site, detail.contains("验证") ? "需验证 ↗" : "查看官网 ↗")
+        guard let detail = failureMessage, detail.contains("↗") || issue == .verification || issue == .signIn else { return nil }
+        return (site, issue == .verification ? "需人工验证 ↗" : "查看官网 ↗", issue)
     }
 }
 
 // A local snapshot or a successful article lookup is not proof of a live login.
 enum PanelLoginState: String, CaseIterable {
-    case verify = "需验证", signIn = "需登录", check = "待检查", retry = "可重试"
+    case verify = "需人工验证", signIn = "需重新登录", retry = "可重试"
+    case service = "服务异常", network = "网络异常", limited = "已限流"
+    case failed = "刷新失败", partial = "部分成功"
     case refreshing = "刷新中", signedIn = "已登录", synced = "已同步"
     case waiting = "待刷新", cancelled = "已取消"
 
     var color: Color {
         switch self {
-        case .verify, .signIn, .check, .retry: return Color(red: 1, green: 0.73, blue: 0.49)
+        case .verify, .signIn, .retry, .service, .network, .limited, .failed, .partial:
+            return Color(red: 1, green: 0.73, blue: 0.49)
         case .refreshing: return Color(red: 0.48, green: 0.76, blue: 1)
         case .signedIn, .synced: return Color(red: 0.48, green: 0.88, blue: 0.61)
         case .waiting, .cancelled: return .secondary
@@ -413,27 +415,40 @@ enum PanelLoginState: String, CaseIterable {
     }
     var attention: Bool {
         switch self {
-        case .verify, .signIn, .check, .retry: return true
+        case .verify, .signIn, .retry, .service, .network, .limited, .failed, .partial: return true
         default: return false
+        }
+    }
+}
+
+extension SubmissionRefreshStatus {
+    var panelState: PanelLoginState {
+        switch self {
+        case .idle: return .waiting
+        case .cancelled: return .cancelled
+        case .retryReady: return .retry
+        case .running(let message):
+            return message.contains("请完成") && message.contains("验证") ? .verify : .refreshing
+        case .succeeded: return .signedIn
+        case .partial, .failed:
+            switch issue {
+            case .verification: return .verify
+            case .signIn: return .signIn
+            case .limited: return .limited
+            case .service: return .service
+            case .network: return .network
+            case .other, nil:
+                if case .partial = self { return .partial }
+                return .failed
+            }
         }
     }
 }
 
 extension PanelFeed {
     var loginState: PanelLoginState {
-        switch status {
-        case .idle: return .waiting
-        case .cancelled: return .cancelled
-        case .retryReady: return .retry
-        case .running(let message):
-            return message.contains("请完成") && message.contains("验证") ? .verify : .refreshing
-        case .succeeded:
-            return id == "elsevier" || id == "bmj" || id == "scholarone" ? .synced : .signedIn
-        case .partial(let message), .failed(let message):
-            if message.contains("安全验证") || message.contains("完成验证") || message.contains("需验证") { return .verify }
-            if message.contains("会话已过期") || message.contains("手动登录") || message.contains("请先登录") { return .signIn }
-            return .check
-        }
+        if case .succeeded = status, ["elsevier","bmj","scholarone"].contains(id) { return .synced }
+        return status.panelState
     }
 
     var refreshDetail: String {
@@ -481,12 +496,12 @@ struct PlatformStatusBar: View {
                         Text("共 \(feeds.count) 个平台").foregroundStyle(.secondary)
                         if let signedIn = counts[.signedIn] { indicator(.signedIn, count: signedIn) }
                         if attention > 0 {
-                            Text("待处理 \(attention)").foregroundStyle(PanelLoginState.check.color)
+                            Text("异常 \(attention)").foregroundStyle(PanelLoginState.failed.color)
                         } else if let busy = counts[.refreshing] {
                             indicator(.refreshing, count: busy)
                         }
                     }.fixedSize()
-                    Text(attention > 0 ? "\(attention) 个平台待处理" : "\(counts[.signedIn] ?? 0) 个平台已登录")
+                    Text(attention > 0 ? "\(attention) 个平台异常" : "\(feeds.count) 个平台")
                         .foregroundStyle(attention > 0 ? Color.orange : .secondary).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
@@ -549,7 +564,7 @@ struct PlatformRefreshDetails: View {
                 if let action {
                     Button {
                         close()
-                        AccountDeck.current?.open(action.site)
+                        AccountDeck.current?.open(action.site, issue:action.issue)
                     } label: {
                         HStack(spacing: 3) {
                             Text(state.rawValue)
@@ -563,6 +578,9 @@ struct PlatformRefreshDetails: View {
             }.font(.caption.bold()).foregroundStyle(state.color)
             Text(feed.refreshDetail).font(.caption).foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            if let retry = feed.pendingRetry, SubmissionClock.enabled(), state == .network || state == .service {
+                Text(retry.hint).font(.caption2.monospacedDigit()).foregroundStyle(state.color)
+            }
             if !feed.timestamp.isEmpty && feed.timestamp != "尚未同步" {
                 Text("上次更新 · " + feed.timestamp).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
             }
@@ -913,7 +931,7 @@ private struct SyncBadge {
     let color: Color
     let tooltip: String
     let time: String
-    let loginAction: (site: Portal, label: String)?
+    let loginAction: (site: Portal, label: String, issue: SubmissionIssue?)?
 
     init(_ source: String, _ status: SubmissionRefreshStatus, _ timestamp: String,
          limited: Bool = false, paused: Bool = false) {
@@ -1053,7 +1071,7 @@ private struct MiniOverview: View {
                 Spacer(minLength: 1)
                 Circle().fill(badge.color).frame(width: 6, height: 6)
                 if let action = badge.loginAction {
-                    Button(action.label) { AccountDeck.current?.open(action.site) }
+                    Button(action.label) { AccountDeck.current?.open(action.site, issue:action.issue) }
                         .buttonStyle(.plain).foregroundStyle(badge.color).font(.system(size: 10, weight: .medium))
                 } else {
                     Text(badge.label).foregroundStyle(badge.color).font(.system(size: 10, weight: .medium))

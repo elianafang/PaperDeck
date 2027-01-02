@@ -10,6 +10,7 @@ import WebKit
     let review:PaperStore, cmt:PaperStore, ieee:IEEEStore, springer:IEEEStore
     private(set) var reviews=[PaperStore](), journals=[IEEEStore]()
     private let accountFile:URL
+    private let sessionUnlocked: () -> Bool
     private var names:AccountVault.Names?
     private var observations=[AnyCancellable]()
     private var changes=[AnyCancellable]()
@@ -29,8 +30,10 @@ import WebKit
     var hasCMTConnection:Bool {
         ([cmt]+reviews).contains { $0.login.portal == .cmt && selected($0.login) && $0.connected }
     }
-    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores, cmt:PaperStore?=nil, accountFile:URL=AccountVault.location) {
+    init(_ r:PaperStore,_ i:IEEEStore,_ s:IEEEStore,_ publishers:PublisherStores, cmt:PaperStore?=nil,
+         accountFile:URL=AccountVault.location, sessionUnlocked:@escaping () -> Bool = { MacAutoLogin.unlocked }) {
         self.accountFile=accountFile
+        self.sessionUnlocked=sessionUnlocked
         self.publishers=publishers
         review=r; ieee=i; springer=s
         self.cmt=cmt ?? PaperStore.cmtStore()
@@ -94,7 +97,7 @@ import WebKit
         if !start.isEmpty {refresh(.edited(start))}
     }
     enum Reason {case manual,startup,hourly,edited(Set<UUID>)}
-    func refresh(_ reason:Reason) {
+    func refresh(_ reason:Reason, now:Date = Date()) {
         for site in Portal.tracked where !running.contains(site) {
             let list=logins(site)
             running.insert(site)
@@ -112,6 +115,7 @@ import WebKit
                     }
                     guard !login.limited, !login.savingPreferences else {continue}
                     let quiet:Bool
+                    var retrying = false
                     let sessionRefresh=login.dashboardConnected && login.accountID==nil && j?.automaticRefresh == true
                     if site.usesAuthorDashboard, case .hourly=reason, !(login.enabled || sessionRefresh) { continue }
                     switch reason {
@@ -119,17 +123,20 @@ import WebKit
                         guard r?.connected == true || j?.active == true || login.accountID != nil else {continue}
                         quiet=false
                     case .hourly:
-                        guard (r?.clock.due() ?? j?.clock.due() ?? false),
+                        guard SubmissionClock.enabled(), !Preferences.editingSecrets, NSApp.modalWindow == nil,
+                              let clock = r?.clock ?? j?.clock,
+                              let job = clock.background(at:now, pending:login.pendingRetry),
                               login.enabled || sessionRefresh || (list.count==1 && (r?.connected == true || j?.active == true)) else {continue}
+                        retrying = job == .retry
                         quiet=true
                     case .startup:guard login.enabled || sessionRefresh else {continue}; quiet=true
                     case .edited(let ids):guard let id=login.accountID,ids.contains(id),login.enabled else {continue};quiet=true
                     }
-                    if quiet && (login.paused || login.visible || !MacAutoLogin.unlocked) {continue}
+                    if quiet && (login.paused || login.visible || !sessionUnlocked()) {continue}
                     let alerts=r?.alerts ?? j?.alerts
                     alerts?.round=round
                     defer {alerts?.round=nil}
-                    r?.refresh(quiet:quiet);j?.refresh(quiet:quiet)
+                    r?.refresh(quiet:quiet,retrying:retrying);j?.refresh(quiet:quiet,retrying:retrying)
                     while syncing() {try? await Task.sleep(for:.milliseconds(250))}
                 }
             }
@@ -144,36 +151,45 @@ import WebKit
         guard let id=filter[login.portal] else {return true}
         return id == (login.accountID ?? login.portal.storeID)
     }
-    func open(_ portal:Portal) {
-        if let match=conferenceStores.first(where:{$0.login.portal==portal && selected($0.login)}) {match.connect()}
+    private func status(of login:PortalLogin) -> SubmissionRefreshStatus {
+        if let item=([review,cmt]+reviews).first(where:{$0.login===login}) {return item.status}
+        return ([ieee,springer]+publishers.stores+journals).first(where:{$0.login===login})?.status ?? .idle
+    }
+    func open(_ portal:Portal, issue:SubmissionIssue? = nil) {
+        let options=logins(portal).filter(selected)
+        // Opening the recovery link on an aggregate must not interrupt a healthy account.
+        let target = issue.flatMap { desired in options.first { status(of:$0).issue == desired } } ?? options.first
+        if let match=conferenceStores.first(where:{$0.login === target}) {match.connect()}
         else if portal == .cmt { cmt.connect() }
-        else {([ieee,springer]+publishers.stores+journals).first{$0.login.portal==portal && selected($0.login)}?.connect()}
+        else {([ieee,springer]+publishers.stores+journals).first{$0.login === target}?.connect()}
     }
     func label(_ login:PortalLogin)->String {
         if let p=names?.extras?.first(where:{$0.id==login.accountID}) {return p.alias.isEmpty ? p.name:p.alias}
         return names?.aliases?[login.portal.key] ?? "主账号"
+    }
+    func nextRetry(_ portal:Portal) -> SubmissionRetry? {
+        logins(portal).filter(selected).compactMap(\.pendingRetry).min { $0.earliest < $1.earliest }
     }
     func status(_ portal:Portal, fallback:SubmissionRefreshStatus)->SubmissionRefreshStatus {
         let list=logins(portal)
         guard !list.isEmpty else {return .idle}
         if list.count == 1 && list[0].accountID == nil {return fallback}
         let options=list.filter(selected)
-        let rows=options.map { login -> SubmissionRefreshStatus in
-            if let item=([review,cmt]+reviews).first(where:{$0.login===login}) {return item.status}
-            return ([ieee,springer]+publishers.stores+journals).first(where:{$0.login===login})?.status ?? .idle
-        }
+        let rows=options.map { status(of:$0) }
         if rows.count==1 {return rows[0]}
         if let active=rows.first(where:{if case .running=$0 {return true};return false}) {return active}
-        let failed=rows.filter{switch $0 {case .partial,.failed,.retryReady:return true;default:return false}}.count
-        if failed>0 {return .partial("\(failed) 个账号待检查，请在账号菜单查看")}
+        let failed = rows.filter { $0.failureMessage != nil }
+        if let first = failed.min(by: { ($0.issue ?? .other).rawValue < ($1.issue ?? .other).rawValue }),
+           let message = first.failureMessage {
+            return .partial("\(failed.count) 个账号异常 · " + message + " · 可在账号菜单查看")
+        }
+        if rows.contains(where: { if case .retryReady = $0 {return true}; return false }) {return .retryReady}
         return rows.first(where:{if case .succeeded=$0 {return true};return false}) ?? fallback
     }
     func state(_ login:PortalLogin)->String {
-        let r=([review,cmt]+reviews).first{$0.login === login}
-        let j=([ieee,springer]+publishers.stores+journals).first{$0.login === login}
-        switch r?.status ?? j?.status ?? .idle {
-        case .failed,.partial,.retryReady:return " · 待检查"
-        case .running:return " · 刷新中"
+        let status = status(of:login)
+        switch status {
+        case .failed,.partial,.retryReady,.running:return " · " + status.panelState.rawValue
         case .succeeded:return " · 已刷新"
         default:return ""
         }

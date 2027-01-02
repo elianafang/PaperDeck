@@ -151,11 +151,42 @@ func verifyRoles() {
         feed("Springer",1,.failed("连接网站超时")),
         feed("Taylor",2,.running("正在验证登录…")),zero,
         feed("elsevier",1,.succeeded("已复查 1 篇")),feed("bmj",1,.succeeded())])
-    precondition(details.map(\.loginState) == [.signIn,.verify,.check,.refreshing,.signedIn,.waiting,.synced,.synced])
+    precondition(details.map(\.loginState) == [.signIn,.verify,.network,.refreshing,.signedIn,.waiting,.synced,.synced])
     precondition(details.filter{$0.loginState.attention}.count == 3)
     precondition(details[1].refreshDetail.contains("安全验证") && details[4].refreshDetail.contains("已复用登录"))
     precondition(feed("elsevier",1,.running("请完成 Elsevier 安全验证")).loginState == .verify)
-    precondition(feed("IEEE",1,.partial("1 个账号待检查")).loginState == .check)
+    precondition(feed("IEEE",1,.partial("本机 5 条 · 其中 1 条待核对")).loginState == .partial)
+    let gateway = SubmissionRefreshStatus.failed("网站返回 HTTP 502")
+    precondition(feed("IEEE",1,gateway).loginState.rawValue == "服务异常")
+    precondition(feed("IEEE",1,gateway).refreshDetail == "刷新失败 · 网站返回 HTTP 502")
+    precondition(feed("CMT",1,.partial("已核对 1/2 个会议 · 网络连接中断")).loginState == .network)
+    precondition(feed("OpenReview",1,.partial("会议 · OpenReview 官方接口返回 HTTP 504")).loginState == .service)
+    precondition(feed("Wiley",1,.failed("Wiley 需要登录，请点 ↗ 完成后刷新")).loginState.rawValue == "需重新登录")
+    precondition(feed("IEEE",1,.failed("IEEE 作者页需要验证")).loginState.rawValue == "需人工验证")
+    precondition(feed("IEEE",1,.failed("官网限流中")).loginState == .limited)
+    let start = Date(timeIntervalSince1970:20000)
+    var retry: SubmissionRetry?
+    var now = start
+    for (index,wait) in [60,180,600].enumerated() {
+        let clock = SubmissionClock(now:now)
+        retry = SubmissionRetry(index == 1 ? .failed("连接网站超时") : gateway, previous:retry, now:now)
+        now = now.addingTimeInterval(TimeInterval(wait))
+        precondition(retry?.number == index+1 && retry?.earliest == now)
+        precondition(clock.background(at:now.addingTimeInterval(-1),pending:retry) == nil)
+        precondition(clock.background(at:now,pending:retry) == .retry)
+    }
+    precondition(SubmissionRetry(gateway, previous:retry, now:now) == nil)
+    let later = now.addingTimeInterval(7200)
+    let delayed = SubmissionRetry(gateway, previous:nil, now:now, notBefore:later)
+    precondition(SubmissionClock(now:now).background(at:later.addingTimeInterval(-1),pending:delayed) == nil)
+    precondition(SubmissionClock(now:now).background(at:later,pending:delayed) == .hourly)
+    for result:SubmissionRefreshStatus in [.succeeded(),.cancelled,.retryReady,.failed("HTTP 401"),.failed("HTTP 403"),
+        .failed("HTTP 404"),.failed("HTTP 429"),.failed("无法建立安全连接"),.failed("IEEE 登录超时"),
+        .failed("HTTP 502 · 要求安全验证"),.partial("网络未连接 · 请先登录"),.failed("写入本机投稿记录失败")] {
+        precondition(SubmissionRetry(result, previous:retry, now:now) == nil)
+        precondition(SubmissionRetry(result, previous:nil, now:now) == nil)
+    }
+    print("PASS transport labels, backoff, cap, expiry, Retry-After and no automatic authentication retries")
     precondition(feed("IEEE",1,.cancelled).loginState == .cancelled)
     precondition(feed("IEEE",1,.retryReady).loginState == .retry)
     zero.includeInUpdates = false

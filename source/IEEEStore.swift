@@ -329,10 +329,11 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
     }
 
     private(set) var clock=SubmissionClock()
-    func refresh(quiet:Bool=false) {
+    func refresh(quiet:Bool=false, retrying:Bool=false) {
         guard (login.portal == .ieee || active), !refreshing else { return }
         if login.portal == .scholarOne && !readCurrentDashboard && (login.visible || connectedSites.isEmpty) {return}
         guard login.canStartRequest() else { login.finish(); status = .failed(login.limitMessage); return }
+        login.startRefresh(retrying:retrying)
         clock.started()
         refreshing = true
         status = .running("正在连接 " + login.portal.rawValue + "…")
@@ -344,7 +345,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                     readCurrentDashboard = false
                 }
                 task = nil
-                login.finish()
+                login.finishRefresh(status, notBefore:navigation.failure?.retryAfter)
             }
             do {
                 if login.portal == .scholarOne {
@@ -529,10 +530,15 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
                 done=true
                 break
             }
-            if !done {missed.append(Self.scholarJournals.first(where:{$0.0==site})?.1 ?? site)}
+            if !done {
+                let name = Self.scholarJournals.first(where:{$0.0==site})?.1 ?? site
+                let reason = navigation.failure?.message ?? "请登录后进入 Author → Submitted Manuscripts 读取"
+                missed.append(name + " · " + reason)
+                if let after = navigation.failure?.retryAfter, after > Date() { break }
+            }
         }
         if count>0 {login.signedIn()}
-        let detail=missed.joined(separator:"、")+" 请登录后进入 Author → Submitted Manuscripts 读取，已保留原记录"
+        let detail=missed.joined(separator:"；")+"，已保留原记录"
         status=missed.isEmpty ? .succeeded("已读取 \(count) 篇") : count>0 ? .partial(detail) : .failed(detail)
     }
 
@@ -696,7 +702,7 @@ final class IEEEStore: NSObject, ObservableObject, SubmissionRemoving {
             try await Task.sleep(nanoseconds:500_000_000)
             try login.checkLimit()
             if let error=navigation.failure {
-                if let profile=login.springerFallback(for:navigation.unavailableURL) {
+                if (error.retryAfter ?? .distantPast) <= Date(), let profile=login.springerFallback(for:navigation.unavailableURL) {
                     status = .running("正在通过 Springer Nature 个人主页连接…")
                     navigation.load(profile,in:browser)
                     continue
