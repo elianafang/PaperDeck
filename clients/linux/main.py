@@ -245,8 +245,11 @@ class PaperDeck(Gtk.Application):
                     self.event(kind=kind,name=name)
                 elif cmd=="verified":
                     marker.unlink(missing_ok=True)
-                elif cmd=="openProfile" and name in self.vault.data.get("accounts",[]):
-                    self.portals.start(name,base,"open")
+                elif cmd=="openProfile":
+                    if "~" in name and name not in self.vault.data.get("accounts",[]):
+                        self.event(kind="portal",name=name,status="missing")
+                    else:
+                        self.portals.start(name,base,"open")
                 elif cmd=="sync":
                     self.portals.start(name,base,"sync")
         except (KeyError,ValueError,TypeError,AttributeError,OSError,GLib.Error):

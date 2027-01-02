@@ -137,7 +137,20 @@ public final class MainActivity extends Activity {
     private String nextScript;
     private int nextPolls;
     private void portal(String target){portal(target,null);}
+    void cancelPortalStart(){
+        profileKey=null;
+        if(site!=null)dismiss();
+    }
     void portal(String target,String key){
+        // Create the isolated browser before hiding the dashboard. Profile setup may fail.
+        String identity=key;
+        if(identity==null){
+            if(target.startsWith(Automation.SCHOLAR))identity="ScholarOne";
+            else if(target.equals(Automation.BMJ))identity="BMJ";
+            else for(String account:Automation.SITES)
+                if(target.equals(Automation.accountTarget(account))){identity=account;break;}
+        }
+        site=browser(identity);
         profileKey=key;
         if(automation.job!=null)automation.job.finish("offline",null);
         start=target;host=Uri.parse(target).getHost();
@@ -147,10 +160,10 @@ public final class MainActivity extends Activity {
         reload=action(china?"按稿号查询":"返回列表",v->site.loadUrl(china?"https://webapps.elsevier.cn/st-wechat/manuscript-query":start));
         read=action("读取投稿",v->begin());read.setEnabled(false);
         label=new TextView(this);label.setPadding(dp(10),0,dp(8),dp(6));layout.addView(label);
-        String identity=profileKey!=null?profileKey:target.equals(Automation.CMT)?"CMT":"rp.tandfonline.com".equals(host)?"Taylor & Francis":"mc.manuscriptcentral.com".equals(host)?"ScholarOne":"whereismypaper.bmj.com".equals(host)?"BMJ":"www.frontiersin.org".equals(host)?"Frontiers":"authors.wiley.com".equals(host)?"Wiley":null;
-        site=browser(identity);layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
+        layout.addView(site,new LinearLayout.LayoutParams(-1,0,1));
         site.getSettings().setUseWideViewPort(!china);site.getSettings().setLoadWithOverviewMode(!china);
         site.setWebViewClient(new WebViewClient(){
+            boolean loadFailed;
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(!r.isForMainFrame())return false;
                 if(allowed(r.getUrl()))return false;
@@ -158,13 +171,21 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(v!=site)return;
+                loadFailed=false;
                 run++;
                 if(nextScript==null){cmt=null;read.setText("读取投稿");reload.setEnabled(true);}
                 read.setEnabled(false);
-                label.setText(Uri.parse(url).getHost());
+                label.setText(Uri.parse(url).getHost()+(key==null?"":" · 登录后点「读取投稿」"));
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){
+                if(v==site&&request.isForMainFrame()){
+                    loadFailed=true;nextScript=null;cmt=null;
+                    read.setText("读取投稿");read.setEnabled(false);reload.setEnabled(true);
+                    label.setText("官网加载失败，请检查网络后点「"+reload.getText()+"」重试");
+                }
             }
             @Override public void onPageFinished(WebView v,String url){
-                if(v!=site || !url.equals(v.getUrl()))return;
+                if(v!=site || loadFailed || !url.equals(v.getUrl()))return;
                 if(nextScript!=null){
                     String script=nextScript;nextScript=null;poll(run,script,nextPolls);
                 }else if(reload.isEnabled())read.setEnabled(listHost(Uri.parse(url).getHost()));
@@ -222,6 +243,10 @@ public final class MainActivity extends Activity {
         run++;cmt=null;nextScript=null;WebView old=site;site=null;
         layout.removeView(old);layout.removeView(bar);layout.removeView(label);
         old.destroy();home.setVisibility(View.VISIBLE);
+        if(profileKey!=null){
+            automation.emit(Automation.obj("kind","portal","name",profileKey,"status","closed"));
+            profileKey=null;
+        }
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);

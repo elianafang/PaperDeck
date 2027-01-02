@@ -28,6 +28,18 @@ final class Automation {
     static final String SPRINGER="https://link.springernature.com/home/";
     static boolean extra(String key){return key!=null && key.matches("(OpenReview|IEEE|Springer Nature|Taylor & Francis|Wiley|CMT|Frontiers)~[0-9a-f]{32}");}
     static String provider(String key){return key.split("~",2)[0];}
+    static String accountTarget(String site){
+        switch(site){
+            case "OpenReview":return OR;
+            case "IEEE":return IEEE;
+            case "CMT":return CMT;
+            case "Taylor & Francis":return TAYLOR;
+            case "Frontiers":return FRONTIERS;
+            case "Wiley":return WILEY;
+            case "Springer Nature":return SPRINGER;
+            default:throw new IllegalArgumentException();
+        }
+    }
     static boolean publisher(String key){
         return key!=null && ("CMT".equals(provider(key)) || "Taylor & Francis".equals(provider(key)) || "Frontiers".equals(provider(key)) || "Wiley".equals(provider(key)));
     }
@@ -188,12 +200,22 @@ final class Automation {
             if("check".equals(cmd)){updates.start(false);return;}
             if("install".equals(cmd)){updates.start(true);return;}
             if(!Arrays.asList(SITES).contains(name)&&!extra(name)&&!(("BMJ".equals(name)||"ScholarOne".equals(name))&&"sync".equals(cmd)))return;
-            if(extra(name)&&("openProfile".equals(cmd)||"sync".equals(cmd))&&!profilesAvailable()){
-                emit(obj("kind","result","name",name,"reason","unsupported"));return;
+            if("openProfile".equals(cmd)){
+                String status;
+                if(extra(name)&&!profilesAvailable())status="unsupported";
+                else if(extra(name)&&!prefs.contains(name))status="missing";
+                else if(job!=null||activity.site!=null)status="busy";
+                else try{
+                    activity.portal(accountTarget(provider(name)),name);
+                    status="opened";
+                }catch(RuntimeException e){
+                    activity.cancelPortalStart();
+                    status="error";
+                }
+                emit(obj("kind","portal","name",name,"status",status));return;
             }
-            if("openProfile".equals(cmd)&&extra(name)&&prefs.contains(name)&&job==null&&activity.site==null){
-                String site=provider(name);
-                activity.portal(site.equals("OpenReview")?OR:site.equals("IEEE")?IEEE:site.equals("CMT")?CMT:site.equals("Taylor & Francis")?TAYLOR:site.equals("Frontiers")?FRONTIERS:site.equals("Wiley")?WILEY:SPRINGER,name);return;
+            if(extra(name)&&"sync".equals(cmd)&&!profilesAvailable()){
+                emit(obj("kind","result","name",name,"reason","unsupported"));return;
             }
             if("authorize".equals(cmd)){authorize(name,request);return;}
             if("verified".equals(cmd)){prefs.edit().remove("pending."+name).apply();return;}
@@ -313,18 +335,14 @@ final class Automation {
         void begin()throws Exception{
             probe=read("probe.js").replace("__PROVIDER__",name);
             reader=read("reader.js").replace("__RUN_ID__",token);
-            String start=OR;
-            if("IEEE".equals(name))start=IEEE;
-            if("CMT".equals(name)){start=CMT;cmt=new CmtBatch();}
-            if("Springer Nature".equals(name))start=SPRINGER;
-            if("Taylor & Francis".equals(name))start=TAYLOR;
+            String start;
+            if("CMT".equals(name))cmt=new CmtBatch();
             if("ScholarOne".equals(name)){
                 start=SCHOLAR+article;
                 reader=reader.replace("__SCHOLAR_SITE__",article).replace("__SCHOLAR_MODE__","sync");
             }
-            if("BMJ".equals(name))start=BMJ+"manuscript-details"+(article.isEmpty()?"":"/"+article);
-            if("Frontiers".equals(name))start=FRONTIERS;
-            if("Wiley".equals(name))start=WILEY;
+            else if("BMJ".equals(name))start=BMJ+"manuscript-details"+(article.isEmpty()?"":"/"+article);
+            else start=accountTarget(name);
             browser=activity.browser(profile);
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             browser.setFocusable(false);

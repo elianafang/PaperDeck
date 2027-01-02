@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 namespace System.Windows.Forms { enum DockStyle { Fill } }
 namespace Microsoft.Web.WebView2.Core {
-    class CoreWebView2WebMessageReceivedEventArgs { public string Source; public string TryGetWebMessageAsString()=>""; }
+    class CoreWebView2WebMessageReceivedEventArgs { public string Source,Message; public string TryGetWebMessageAsString()=>Message; }
     enum CoreWebView2WebErrorStatus { OperationCanceled }
     class Options { public string ProfileName; }
     class MockEnvironment { public Options CreateCoreWebView2ControllerOptions()=>new Options(); }
@@ -100,8 +100,13 @@ sealed partial class PaperDeck {
     readonly WebView2 home=new WebView2();
     readonly MockEnvironment env=new MockEnvironment();
     const int Dpi=144;
-    object popup;
-    void Portal(string target,string profile=null)=>throw new Exception("unexpected portal");
+    string popup,location;
+    bool focused;
+    bool FocusPortal(string profile){focused=true;return popup==profile;}
+    void Portal(string target,string profile=null){location=target;popup=profile;}
+    void Open(string name,string origin=Local){
+        Command(null,new CoreWebView2WebMessageReceivedEventArgs{Source=origin,Message=json.Serialize(new{cmd="openProfile",name})});
+    }
     List<WebView2> Controls=new List<WebView2>();
     SimJson json=new SimJson();
     bool IsDisposed=false;
@@ -122,6 +127,29 @@ sealed partial class PaperDeck {
         Console.WriteLine("PASS Elsevier CN and Editorial Manager native routing and isolation");
         var app=new PaperDeck{assets=args[0]};
         Directory.CreateDirectory(DataRoot);
+        foreach(var site in Sites){
+            app.Open(site);
+            if(app.popup!=site||String.IsNullOrEmpty(app.location)||!Allowed(new Uri(app.location),new Uri(app.location).Host))
+                throw new Exception(site+" interactive route");
+            app.popup=null;
+        }
+        string secondary="IEEE~"+new string('b',32);
+        app.Open(secondary);
+        if(app.popup!=null||!WebView2.last.Contains("missing"))throw new Exception("unsaved profile");
+        StoreSecret(secondary,"{}");
+        app.syncing=true;app.Open(secondary);app.syncing=false;
+        if(app.popup!=null||!WebView2.last.Contains("busy"))throw new Exception("busy response");
+        app.Open(secondary,"https://example.invalid/");
+        app.Open("IEEE~../");app.Open("https://example.invalid/");
+        if(app.popup!=null)throw new Exception("unexpected portal");
+        app.Open(secondary);
+        if(app.popup!=secondary||app.location!=Target(connect+"ieee"))throw new Exception("wrong profile");
+        app.Open(secondary);
+        if(!app.focused||!WebView2.last.Contains("opened"))throw new Exception("did not restore popup");
+        app.Open("IEEE");
+        if(app.popup!=secondary||!WebView2.last.Contains("busy"))throw new Exception("switched profile");
+        app.popup=null;File.Delete(FileFor(secondary));
+        Console.WriteLine("PASS manual login routes, origin, account isolation and existing popup");
         string owner=CheckEditor("setup","","fixture-pass");
         if(owner==null||CheckEditor("setup","","other")!=null||CheckEditor("unlock","bad","")!=null||
            CheckEditor("change","fixture-pass","replacement")!=owner||

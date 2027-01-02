@@ -137,6 +137,9 @@ sealed partial class PaperDeck {
     }
     partial void ElsevierCommand(Dictionary<string,string> req);
     partial void DesktopCommand(Dictionary<string,string> req);
+    static string AccountTarget(string site){
+        return Target("https://paperdeck.local/connect/"+(site=="Springer Nature"?"springer":site=="Taylor & Francis"?"taylor":site.ToLowerInvariant()));
+    }
     async void Command(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Local||home.CoreWebView2.Source!=Local)return;
         string name=null;
@@ -160,9 +163,11 @@ sealed partial class PaperDeck {
                 return;
             }
             if(!Sites.Contains(name)&&!Extra(name))return;
-            if(cmd=="openProfile" && Extra(name) && File.Exists(FileFor(name)) && popup==null && !syncing){
-                string site=Provider(name);
-                Portal(Target("https://paperdeck.local/connect/"+(site=="Springer Nature"?"springer":site=="Taylor & Francis"?"taylor":site.ToLowerInvariant())),name);
+            if(cmd=="openProfile"){
+                if(Extra(name) && !File.Exists(FileFor(name)))await Emit(new{kind="portal",name,status="missing"});
+                else if(popup!=null)await Emit(new{kind="portal",name,status=FocusPortal(name)?"opened":"busy"});
+                else if(syncing)await Emit(new{kind="portal",name,status="busy"});
+                else Portal(AccountTarget(Provider(name)),name);
                 return;
             }
             switch(cmd){
@@ -246,7 +251,7 @@ sealed partial class PaperDeck {
         string reason="timeout",data=null;
         WebView2 remote=null;
         try{
-            var baseUrl=Target("https://paperdeck.local/connect/"+(name=="Springer Nature"?"springer":name=="Taylor & Francis"?"taylor":name.ToLowerInvariant()));
+            var baseUrl=AccountTarget(name);
             if(name=="BMJ"){
                 if(article==null || article.Length>80 || article.Length>0 &&
                    !System.Text.RegularExpressions.Regex.IsMatch(article,@"\A(?=.*[0-9])[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+\z")){reason="manual";return;}

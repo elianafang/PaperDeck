@@ -54,6 +54,14 @@ class Portals:
         self.els = None
 
     def start(self, name, url, mode, ticket=None):
+        if mode=="open" and self.active and self.active.interactive:
+            self.active.show()
+            if policy.account(name):
+                same=self.active.mode=="open" and self.active.profile==name
+                self.app.event(kind="portal",name=name,status="opened" if same else "busy")
+            else:
+                self.app.signal("notice","请先关闭已打开的官网窗口。")
+            return
         if mode == "els":
             if self.els:
                 self.app.elsevier(ticket, dict(kind="cancel"))
@@ -69,9 +77,13 @@ class Portals:
         name, url, mode = self.queue.popleft()
         try:
             self.active = Browser(self, name, url, mode)
+            if mode=="open" and policy.account(name):
+                self.app.event(kind="portal",name=name,status="opened")
         except Exception:
             if mode == "sync":
                 self.app.event(kind="result", name=name, reason="locked")
+            elif policy.account(name):
+                self.app.event(kind="portal",name=name,status="error")
             else:
                 self.app.signal("notice", "无法打开官网，请检查系统密钥环和磁盘权限。")
             after(50, self.pump)
@@ -112,6 +124,7 @@ class Browser:
         self.em = urlsplit(url).hostname == policy.EM
         self.done = self.ready = self.busy = self.attempted = self.identified = False
         self.generation = self.submitted = 0
+        self.load_failed = False
         self.tried_home = self.retry = False
         self.interactive = mode == "open"
         self.reading = mode == "sync"
@@ -223,14 +236,23 @@ class Browser:
             return
         if event == WK.LoadEvent.STARTED:
             self.generation += 1
+            self.load_failed = False
+        if self.load_failed:
+            return
         url = web.get_uri()
         self.ready = event == WK.LoadEvent.FINISHED and self.allow(url)
         self.read.set_sensitive(self.ready and policy.readable(self.site,url,self.em))
-        self.label.set_text(urlsplit(url or "").hostname or self.site)
+        host=urlsplit(url or "").hostname or self.site
+        self.label.set_text(host+(" · 登录后点「读取投稿」" if self.mode=="open" and policy.account(self.profile) else ""))
 
     def failed(self, _, event, url, error):
         if error.matches(WK.network_error_quark(), WK.NetworkError.CANCELLED):
             return True
+        if self.done:
+            return True
+        self.load_failed = True
+        self.ready = False
+        self.read.set_sensitive(False)
         self.fail("offline")
         return True
 
@@ -355,7 +377,9 @@ class Browser:
         elif self.interactive:
             self.reading = False
             self.batch = policy.Batch() if self.site=="CMT" else None
-            self.label.set_text("官网暂时限制访问，请稍后再试" if reason=="limit" else "请检查登录状态，待完整列表加载后再读取")
+            message={"offline":"官网加载失败，请检查网络后点「返回列表」重试",
+                     "limit":"官网暂时限制访问，请稍后再试"}
+            self.label.set_text(message.get(reason,"请检查登录状态，待完整列表加载后再读取"))
         elif reason=="verify":
             self.reading = False
             self.show()
@@ -383,4 +407,6 @@ class Browser:
             self.owner.els = None
         else:
             self.owner.active = None
+            if self.mode=="open" and policy.account(self.profile):
+                self.app.event(kind="portal",name=self.profile,status="closed")
             after(10,self.owner.pump)

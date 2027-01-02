@@ -25,17 +25,51 @@
  const title=k=>provider(k)+(extra(k)||keys(k).length>1?' · '+caption(k):'');
  let supportsProfiles=true;
  const drafts=new Map();
+ const manualHint='请打开官网完成登录和读取',verifyHint='需要安全验证，请打开官网';
+ // Interactive and background views share an account's session. Let the
+ // current read finish, then give the user's click priority over queued reads.
+ let pendingPortal=null,opening='',opened='',openTimer;
+ function portalError(name,reason){
+   const messages={busy:'请先关闭已打开的官网或反馈窗口，再试一次。',missing:'请先在设置中保存此账号，再打开官网。',
+     unsupported:'请先升级 Android System WebView，以使用独立账号。',timeout:'登录窗口未响应，请重试。',
+     error:'无法打开登录窗口，请检查系统浏览器组件后重试。'};
+   const message=messages[reason]||messages.error;
+   if(modal.open){$('error').textContent=message;return;}
+   show(title(name)+' · 无法打开官网');
+   $('view').append(E('p',message),button('关闭',()=>modal.close(),'wide'));
+ }
+ function launchPortal(name){
+   if(opening)return;
+   opening=name;draw();
+   const fail=reason=>window.portableEvent({kind:'portal',name,status:reason});
+   openTimer=setTimeout(()=>fail('timeout'),8000);
+   try{post({cmd:'openProfile',name});}catch{fail('error');}
+ }
  function filters(){
    const groups={};
    for(const site of sites)groups[site]=keys(site).map(k=>({key:k,label:caption(k)}));
    accountFilters(groups);
  }
  function openKey(k){
-   if(!extra(k))return openPortal(names.indexOf(k));
+   if(!names.includes(k)&&!extra(k))return;
+   if(!sites.includes(k)&&!extra(k)){
+     if(modal.open)modal.close();
+     return connect(names.indexOf(k));
+   }
+   if(extra(k)&&!supportsProfiles)return portalError(k,'unsupported');
+   if(extra(k)&&!state.accounts[k])return portalError(k,'missing');
+   lockEditor();
    if(modal.open)modal.close();
-   if(!supportsProfiles){notice('请先升级 Android System WebView');return}
-   post({cmd:'openProfile',name:k});
+   if(active){
+     show('即将打开 '+title(k)+' 官网');
+     const cancel=button('取消',()=>modal.close(),'wide');
+     pendingPortal={name:k,cancel};
+     $('view').append(E('p','正在刷新 '+title(active)+'，完成后会自动打开登录窗口。'),cancel);
+     return;
+   }
+   launchPortal(k);
  }
+ window.openAccountPortal=openKey;
  function addProfile(site){
    if(!supportsProfiles){notice('请先升级 Android System WebView 以支持独立账号');return}
    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -49,15 +83,14 @@
  $('connections').hidden=$('foot').hidden=true;
  new ResizeObserver(()=>document.documentElement.style.setProperty('--sync-height',card.offsetHeight+'px')).observe(card);
  function openPortal(i){
-   if(modal.open)modal.close();
-   connect(i);
+   openKey(names[i]);
  }
  const providers=$('sources');
  function choosePlatform(){
    show('连接投稿平台');
    $('view').append(providers,E('p',$('foot').textContent));
  }
- modal.addEventListener('close',()=>{if(!modal.open)$('connections').append(providers);});
+ modal.addEventListener('close',()=>{if(!modal.open){pendingPortal=null;$('connections').append(providers);}});
  $('begin').textContent='连接投稿平台';
  $('begin').onclick=choosePlatform;
  $('empty-copy').textContent='连接投稿平台后，点顶部刷新即可查看进展。也可以手动添加。';
@@ -70,7 +103,7 @@
  let withPapers=new Set(Deck.describe(records,author).filter(p=>p.active).map(p=>p.source));
  window.refreshStatusPanel=next=>{withPapers=next;draw()};
  function draw(){
-   refresh.disabled=!!active||!ready;
+   refresh.disabled=!!(active||opening||opened)||!ready;
    refresh.textContent=active?'刷新中…':'↻ 刷新';
    const rows=[],pulses=[];
    for(const name of names.flatMap(keys)){
@@ -80,7 +113,9 @@
      if(window.desktopUI?.health)pulses.push({source:provider(name),busy:active===name,warning,updated:state.last[name]||0});
      const msg=active===name?'正在刷新…':until>Date.now()?'访问受限，'+new Date(until).toLocaleString()+' 后可刷新':
        state.pause[name]||state.messages[name]||(name==='Elsevier'?'按稿号复查':state.accounts[name]?'已连接':'本机记录');
+     const login=sites.includes(provider(name))&&(msg===manualHint||msg===verifyHint);
      const cell=button('',()=>{
+       if(login)return openKey(name);
        show(title(name)+' · 刷新状态');
        if(name==='ScholarOne'){
          $('view').append(E('p',msg),button('选择期刊',()=>openKey(name),'wide'));
@@ -90,11 +125,17 @@
          $('view').append(E('p',msg),button('查询 Elsevier 稿件',()=>openKey(name),'wide'));
          return;
        }
-       $('view').append(E('p',msg),button('打开官网 ↗',()=>openKey(name),'wide'),
-         button('账号与自动登录',()=>editLogin(name),'wide'));
+       $('view').append(E('p',msg),button('打开官网 ↗',()=>openKey(name),'wide'));
+       if(name!=='BMJ')$('view').append(button('账号与自动登录',()=>editLogin(name),'wide'));
      },'sync-cell');
      cell.title=title(name)+' · '+msg;
-     cell.append(E('b',title(name)),E('span',msg,active!==name && warning?'warn':''));
+     cell.append(E('b',title(name)),E('span',login?(msg===verifyHint?'需安全验证':'需登录'):msg,active!==name && warning?'warn':''));
+     if(login){
+       cell.classList.add('needs-login');
+       cell.append(E('strong',opening===name?'正在打开…':opened===name?'返回官网 ↗':'打开官网 ↗'));
+       cell.disabled=!!opening;
+       cell.setAttribute('aria-label',cell.title);
+     }
      const row=E('div','','sync-row');
      row.append(cell);
      rows.push({node:row,priority:active===name?1:warning?0:2});
@@ -368,7 +409,12 @@
    return false;
  }
  function pump(){
-   if(active || !waiting.length || (platform==='android' && document.hidden))return;
+   if(active||opening||opened)return;
+   if(pendingPortal){
+     const {name,cancel}=pendingPortal;pendingPortal=null;
+     if(modal.open&&cancel.isConnected){modal.close();launchPortal(name);return;}
+   }
+   if(!waiting.length || (platform==='android' && document.hidden))return;
    waiting=waiting.filter(k=>!(state.until[provider(k)]>Date.now()));
    if(!waiting.length)return;
    active=waiting.shift();state.last[active]=Date.now();save();draw();
@@ -387,7 +433,7 @@
  function check(manual){
    if(updating)return;
    if(available){
-     if(active||waiting.length||(!manual&&(!state.install||modal.open||document.hidden||hasDraft())))return;
+     if(active||opening||opened||waiting.length||(!manual&&(!state.install||modal.open||document.hidden||hasDraft())))return;
      if(manual&&!confirm('安装 PaperDeck '+available+'？请先保存编辑中的内容。'))return;
      if(modal.open)modal.close();updating=true;available='';updateText='正在验证安装包…';draw();post({cmd:'install'});return;
    }
@@ -423,6 +469,15 @@
  }
  window.portableEvent=event=>{
    const {kind,name}=event;
+   if(kind==='portal'){
+     if(event.status==='closed'&&opened===name)opened='';
+     if(opening===name){
+       clearTimeout(openTimer);opening='';
+       if(event.status==='opened')opened=name;
+       else if(event.status!=='closed')portalError(name,event.status);
+     }
+     draw();pump();return;
+   }
    if(kind==='init'){
      if(platform==='linux')resumeUnlocked();
      hasPin=!!event.hasPin;state.accounts={...event.accounts};delete state.accounts.Elsevier;save();
@@ -501,7 +556,7 @@
        }catch{finish(name,'写入失败，已保留原数据',true);}
        return;
      }
-     const messages={incomplete:'列表不完整，请在官网清除筛选、展开全部或进入作者控制台后读取',unsupported:'请升级 Android System WebView 以使用多账号',unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:'需要安全验证，请打开官网',denied:'登录失败，请检查账号或密码',manual:'请打开官网完成登录和读取',timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:platform==='linux'?unlockHint:'安全存储不可用，请重新设置'};
+     const messages={incomplete:'列表不完整，请在官网清除筛选、展开全部或进入作者控制台后读取',unsupported:'请升级 Android System WebView 以使用多账号',unavailable:'官网服务暂不可用（HTTP 503），请稍后刷新',limit:'官网访问受限',verify:verifyHint,denied:'登录失败，请检查账号或密码',manual:manualHint,timeout:'等待超时，请重试',offline:'网络异常，请稍后刷新',error:'未读取到投稿，请在官网确认',locked:platform==='linux'?unlockHint:'安全存储不可用，请重新设置'};
      const msg=name==='BMJ'&&event.reason==='manual'?'请在 BMJ 官网核对稿号或重新授权 ORCID':messages[event.reason]||messages.error;
      if(event.reason==='limit')state.until[provider(name)]=state.until[name]=Date.now()+Math.max(30000,Number(event.retry)||300000);
      if(['verify','denied','manual','locked'].includes(event.reason))state.pause[name]=msg;
@@ -515,6 +570,7 @@
       save();draw();return;
     }
     delete state.pause[name];delete state.until[name];
+    waiting=waiting.filter(k=>k!==name);
     if(name==='Springer Nature')state.springerSession=true;
     if((dashboard(name)||platform==='linux')&&!state.accounts[name])state.sessions[name]=true;
     finish(name,(name==='ScholarOne'&&journal?journal:'官网读取')+' · '+n+' 篇 · '+clock(Date.now()));

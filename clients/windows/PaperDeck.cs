@@ -88,7 +88,7 @@ sealed partial class PaperDeck:Form {
                     return;
                 }
                 string target=Target(e.Uri);
-                if(target!=null && c.Source==Local && popup==null)BeginInvoke(new Action(()=>Portal(target)));
+                if(target!=null && c.Source==Local)BeginInvoke(new Action(()=>Portal(target)));
             };
             c.Navigate(Local);
         }catch(Exception){
@@ -111,6 +111,11 @@ sealed partial class PaperDeck:Form {
             view.CoreWebView2.NavigationStarting+=(s,e)=>{e.Cancel=e.Uri!=url;};
             view.CoreWebView2.Navigate(url);
         }catch{if(!f.IsDisposed){MessageBox.Show(f,"无法打开反馈，请稍后重试。","PaperDeck");f.Close();}}
+    }
+    bool FocusPortal(string profile){
+        if(popup.WindowState==FormWindowState.Minimized)popup.WindowState=FormWindowState.Normal;
+        popup.Show();popup.BringToFront();popup.Activate();
+        return profile!=null && (popup.Tag as string)==profile;
     }
     static string Target(string command){
         if(command=="https://paperdeck.local/connect/openreview")return "https://openreview.net/";
@@ -171,8 +176,9 @@ sealed partial class PaperDeck:Form {
             new[]{"usermanagement.chronoshub.tech","auth.submission.researchexchange.com","ieee.submission.researchexchange.com","ieee-rex.scienceconnect.io","scienceconnect.io"}.Contains(u.Host));
     }
     async void Portal(string target,string profile=null){
+        if(popup!=null){FocusPortal(profile);return;}
         var host=new Uri(target).Host;
-        var f=popup=new Form{Text="PaperDeck · "+host,Width=1120,Height=800,MinimumSize=new Size(490,410),StartPosition=FormStartPosition.CenterParent};
+        var f=popup=new Form{Text="PaperDeck · "+host,Tag=profile,Width=1120,Height=800,MinimumSize=new Size(490,410),StartPosition=FormStartPosition.CenterParent};
         var remote=new WebView2 { Dock=DockStyle.Fill };
         var bar=new FlowLayoutPanel {Dock=DockStyle.Top,Height=45,Padding=new Padding(4),WrapContents=false};
         var back=new Button{Text="返回列表",AutoSize=true};
@@ -180,9 +186,14 @@ sealed partial class PaperDeck:Form {
         var domain=new Label{AutoSize=true,Padding=new Padding(6,6,0,0)};
         bar.Controls.AddRange(new Control[]{back,read,domain});
         f.Controls.Add(remote);f.Controls.Add(bar);
-        f.FormClosed+=(s,e)=>popup=null;
-        f.Show(this);
+        f.FormClosed+=async (s,e)=>{
+            popup=null;
+            if(profile!=null&&!Disposing&&!IsDisposed)await Emit(new{kind="portal",name=profile,status="closed"});
+        };
         try{
+            f.Show(this);
+            if(profile!=null)await Emit(new{kind="portal",name=profile,status="opened"});
+            if(f.IsDisposed)return;
             await InitProfile(remote,profile ?? (host=="cmt3.research.microsoft.com"?"CMT":host=="rp.tandfonline.com"?"Taylor & Francis":host=="mc.manuscriptcentral.com"?"ScholarOne":host=="whereismypaper.bmj.com"?"BMJ":host=="www.frontiersin.org"?"Frontiers":host=="authors.wiley.com"?"Wiley":null));
             if(f.IsDisposed)return;
             Configure(remote);
@@ -190,11 +201,16 @@ sealed partial class PaperDeck:Form {
             c.NavigationStarting+=(s,e)=>{
                 Uri url;
                 if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out url)||(!Allowed(url,host)&&!InteractiveOrcid(url,host))){e.Cancel=true;domain.Text="仅允许平台官方网站";return;}
-                domain.Text=url.Host+(url.Host=="orcid.org"?" · 请完成 ORCID 登录与授权":"");read.Enabled=false;
+                domain.Text=url.Host+(url.Host=="orcid.org"?" · 请完成 ORCID 登录与授权":profile==null?"":" · 登录后点「读取投稿」");read.Enabled=false;
             };
             bool pageReady=false;
             c.NavigationStarting+=(s,e)=>pageReady=false;
-            c.NavigationCompleted+=(s,e)=>{pageReady=e.IsSuccess;read.Enabled=back.Enabled && pageReady && IsListHost(host,remote.Source.Host);};
+            c.NavigationCompleted+=(s,e)=>{
+                pageReady=e.IsSuccess;
+                read.Enabled=back.Enabled && pageReady && IsListHost(host,remote.Source.Host);
+                if(!pageReady && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)
+                    domain.Text="官网加载失败，请检查网络后点「"+back.Text+"」重试";
+            };
             if(host=="webapps.elsevier.cn")back.Text="按稿号查询";
             back.Click+=(s,e)=>c.Navigate(host=="webapps.elsevier.cn"?"https://webapps.elsevier.cn/st-wechat/manuscript-query":target);
             read.Click+=async (s,e)=>{

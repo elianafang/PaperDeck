@@ -16,7 +16,7 @@
    if(source){
      const provider=Deck.sources.indexOf(source);
      if(provider>=0&&provider<urls.length){
-       const link=button('↗',()=>connect(provider),'portal');
+       const link=button('↗',()=>window.openAccountPortal(profileFilters.get(source)||source),'portal');
        link.title=provider===2?'查询 Elsevier 投稿':'打开 '+source+' 官网';
        link.setAttribute('aria-label',link.title);
        group.append(link);
