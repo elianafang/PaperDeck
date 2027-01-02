@@ -226,10 +226,35 @@ picker.onclick=e=>{
 function moreSources(ids){
   return ids.length>2?'<button class="more-sources" aria-label="投稿平台 +'+(ids.length-2)+'">+'+(ids.length-2)+'</button>':'';
 }
+const refreshDetails=document.createElement('dialog');
+refreshDetails.id='demo-refresh-details';
+refreshDetails.setAttribute('aria-labelledby','refresh-heading');
+document.body.append(refreshDetails);
+let retryExample;
+refreshDetails.onclose=()=>clearTimeout(retryExample);
+function showRefreshDetails(){
+  refreshDetails.innerHTML='<h3 id="refresh-heading">刷新详情</h3>'+
+    activeIndices().map(i=>'<div><b>'+sources[i]+'</b><time>'+syncTimes[i]+'</time></div>').join('')+
+    '<p role="status"></p><button id="demo-retry" type="button">模拟网络异常</button>'+
+    '<button type="button" id="close-refresh">关闭详情</button>';
+  const example=el('demo-retry'), line=refreshDetails.querySelector('p');
+  example.onclick=()=>{
+    example.disabled=true;
+    line.textContent='网络异常 · 1 分钟后自动重试（演示已加速）';
+    line.classList.remove('success');
+    retryExample=setTimeout(()=>{
+      line.textContent='重试成功';
+      line.classList.add('success');
+      example.disabled=false;
+    },2800);
+  };
+  el('close-refresh').onclick=()=>refreshDetails.close();
+  refreshDetails.showModal();
+}
 function showTimes(){
   const ids=activeIndices();
-  el('sync-times').innerHTML=ids.slice(0,2).map((i,j)=>'<div title="'+syncTimes[i]+'">'+sources[i]+' <time>'+
-    syncTimes[i].slice(-8)+'</time>'+(j===1?moreSources(ids):'')+'</div>').join('');
+  el('sync-times').innerHTML=ids.slice(0,2).map((i,j)=>'<div><button type="button" class="show-refresh" aria-haspopup="dialog" title="刷新详情">'+sources[i]+' <time>'+
+    syncTimes[i].slice(-8)+'</time> ›</button>'+(j===1?moreSources(ids):'')+'</div>').join('');
 }
 const shortRoles = {first:'一作',second:'二作',corresponding:'通讯',last:'尾作'};
 function miniSource(rows, i) {
@@ -347,6 +372,7 @@ function reveal(node) {
 demo.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
+  if(button.classList.contains('show-refresh')) return showRefreshDetails();
   if(button.classList.contains('more-sources')) return pickSources();
   const {section:key, paper, filter:choice} = button.dataset;
   if (choice !== undefined) {

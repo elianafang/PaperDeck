@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29-r2/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.3.0/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>投稿进展，一眼看清。</strong><br>
@@ -44,16 +44,16 @@
 
 ## 📦 下载安装
 
-**1.2.29 补丁**　支持一键清理划线历史稿件，可选择临时或永久删除。保留本版新增的 ScholarOne 期刊追踪（试用）。
+**1.3.0**　Windows、Android 和 Linux 可从登录提示直接打开对应账号的官网。Mac 遇到临时服务或网络异常时，可在后台自动重试。
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
-| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
+| macOS 15+ | [通用版 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-mac.zip) | 解压后将 PaperDeck 拖到「应用程序」并打开。支持 Apple 芯片和 Intel。 |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-windows-x64.zip) | 完整解压后运行 `PaperDeck.exe`，保留同目录文件。需要 .NET Framework 4.8 和 WebView2。 |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-android.apk) | 打开 APK 并按提示安装。需要 Android System WebView。 |
+| Linux（预览版） | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-linux-all.tar.gz) | 已测试 Debian 13 ARM64 桌面。请先阅读[依赖与安装说明](clients/linux/README.md)。 |
 
-> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
+> **安装前请核对来源。** Mac 测试版尚未通过 Apple 公证，Windows 程序没有 Authenticode 签名。请对照 [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/SHA256SUMS) 校验安装包。分步操作见[官网安装引导](https://paperdeck.pilab.work/zh/#install)。
 
 **iPhone、iPad 和微信小程序仍在开发中。** 旧网页版用户可在原浏览器中[找回本地备份](https://paperdeck.pilab.work/app/)。
 
@@ -76,6 +76,15 @@
 | ScholarOne（试用） | 选择期刊，在官网登录后读取作者投稿列表。 | 查看状态、修订版本、审稿轮次、评审邀请与进度、更新时间。各项以期刊提供的信息为准。 |
 
 ## ❓ 常见问题
+
+<details>
+<summary><strong>刷新失败后怎么继续？</strong></summary>
+
+在 Windows、Android 和 Linux 上，点击底部「需登录」或「需安全验证」所在行。若其他账号正在刷新，当前读取结束后会自动打开官网，也可以取消等待。完成登录或验证后，返回作者列表并点「读取投稿」。仅关闭窗口会保留提示。
+
+Mac 用户可展开刷新详情查看失败原因和下一次重试时间。开启每小时后台刷新后，临时服务或网络异常最多自动重试三次，依次至少等待 1、3、10 分钟。需要登录、验证或已限流时不会触发这组重试。
+
+</details>
 
 <details>
 <summary><strong>如何一键清理划线的历史稿件？</strong></summary>

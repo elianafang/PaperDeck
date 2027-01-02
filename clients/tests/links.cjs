@@ -46,6 +46,14 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
    assert.deepEqual(linux,['deb','tar.gz'].map(ext=>'/releases/PaperDeck-'+version+'-linux-all.'+ext));
    for(const file of linux)assert(fs.statSync(path.join(root,file)).size>0);
    const click=id=>p.locator('#'+id).evaluate(e=>e.click());
+   assert.match(await p.locator('.release-notes').first().innerText(),/Windows.*Android.*Linux.*Mac/s);
+   await p.locator('.show-refresh').first().evaluate(button=>button.click());
+   assert.equal(await p.locator('#demo-refresh-details time').count(),2);
+   await click('demo-retry');
+   const state=p.locator('#demo-refresh-details p');
+   assert.ok((await state.textContent()).includes('1'));
+   await state.locator('..').locator('p.success').waitFor({state:'attached',timeout:6000});
+   await click('close-refresh');
    const historyCount=()=>p.locator('.paper.historical').count();
    const before=await p.locator('.summary [data-filter=""]').innerText();
    assert.equal(await historyCount(),2);

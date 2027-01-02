@@ -4,10 +4,10 @@ Linux 测试版与 macOS 共用投稿页面读取脚本，桌面看板与 Window
 
 ## 安装
 
-推荐 Debian 13 或 Ubuntu 24.04 的图形桌面。以下以官网下载的 1.2.29 为例，请在下载目录执行命令，其他版本请替换文件名。安装软件需要系统授权，使用时请以普通用户运行。
+推荐 Debian 13 或 Ubuntu 24.04 的图形桌面。以下以官网下载的 1.3.0 为例，请在下载目录执行命令，其他版本请替换文件名。安装软件需要系统授权，使用时请以普通用户运行。
 
 ```sh
-sudo apt install ./PaperDeck-1.2.29-r2-linux-all.deb
+sudo apt install ./PaperDeck-1.3.0-linux-all.deb
 paperdeck
 ```
 
@@ -16,7 +16,7 @@ paperdeck
 ```sh
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-cryptography python3-secretstorage gir1.2-ayatanaappindicator3-0.1 fonts-noto-cjk
 mkdir -p PaperDeck
-tar -xzf PaperDeck-1.2.29-r2-linux-all.tar.gz -C PaperDeck
+tar -xzf PaperDeck-1.3.0-linux-all.tar.gz -C PaperDeck
 ./PaperDeck/paperdeck
 ```
 

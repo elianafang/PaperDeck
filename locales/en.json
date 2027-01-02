@@ -13,7 +13,7 @@
     "linuxPreview": "Linux preview"
   },
   "faq": {
-    "whatsNew": "What’s new in 1.2.29?",
+    "whatsNew": "What’s new in 1.3.0?",
     "cleanup": "How do I remove old submissions in bulk?",
     "scholarOne": "How do I track a paper with ScholarOne?",
     "multiAccount": "Can I add multiple accounts?",
@@ -39,12 +39,11 @@
   },
   "faqA": {
     "whatsNew": [
-      "Remove crossed-out submissions in one step, including old entries from before a resubmission.",
-      "Temporary removals can return on sync or import. Confirm permanent removal to skip those entries on this device.",
-      "ScholarOne tracking is now available in preview on macOS, Windows, Android and Linux.",
-      "Choose a BMJ journal or enter another ScholarOne journal URL.",
-      "See revisions, review rounds, status updates and reviewer counts when the journal provides them.",
-      "Revisions count as one paper. Matching IDs from different journals stay separate."
+      "On Windows, Android and Linux, select the sign-in or verification prompt to open the official site for that account.",
+      "If another account is refreshing, the sign-in window opens after the current read. You can cancel the wait. Failed launches now show an explanation.",
+      "On Windows and Linux, the link beside a submission group now opens the account selected in the filter.",
+      "On Mac, open refresh details to see whether a failure involves the service, network, sign-in or rate limit, and when the next retry is due.",
+      "With hourly background refresh enabled, Mac retries temporary service and network failures up to three times. It pauses if you need to sign in or verify your identity."
     ],
     "cleanup": "On Mac, use the menu bar or the trash icon by the history count. On Windows, Android and Linux, open History or Settings. Uncheck any papers you want to keep. This only affects this device and never withdraws a submission from a journal or conference.",
     "scholarOne": "Choose a journal or enter its home page on mc.manuscriptcentral.com. Sign in, go to Author → Submitted Manuscripts and select Read submissions. Import each page separately. Refresh reuses your session until it expires. A dash means the journal did not report a value.",
@@ -278,5 +277,12 @@
     "确认永久删除": "Confirm permanent removal",
     "取消": "Cancel",
     "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Sample papers only. Refresh restores temporary removals. Permanent removals stay hidden until you reset the demo."
+  },
+  "refreshDemo": {
+    "刷新详情": "Refresh details",
+    "模拟网络异常": "Simulate a network error",
+    "网络异常 · 1 分钟后自动重试（演示已加速）": "Network error · Retrying in 1 minute (demo sped up)",
+    "重试成功": "Retry succeeded",
+    "关闭详情": "Close details"
   }
 }

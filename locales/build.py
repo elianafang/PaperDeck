@@ -90,6 +90,7 @@ def build(code):
     }
     t.update(data["widget"])
     t.update(data["cleanupDemo"])
+    t.update(data["refreshDemo"])
     t.update(zip(['投稿平台','勾选平台，查看对应的示例稿件。','完成选择'], [d.demoSources.title, d.demoSources.hint, d.demoSources.done]))
     page = page.replace('lang="zh-CN"',f'lang="{code}"').replace('src="/app.js"',f'src="/{code}/app.js"')
     page = re.sub('<title>.*?</title>', '<title>PaperDeck · '+html.escape(m.download)+' · macOS, Windows, Android, Linux</title>',page)

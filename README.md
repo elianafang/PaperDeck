@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.2.29-r2/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
+<p align="center"><img src="https://cdn.jsdelivr.net/gh/elianafang/PaperDeck@v1.3.0/brand/PaperDeck.svg" width="96" alt="PaperDeck"></p>
 <h1 align="center">PaperDeck</h1>
 <p align="center">
   <strong>Your submissions at a glance.</strong><br>
@@ -44,16 +44,16 @@
 
 ## 📦 Download and install
 
-**1.2.29 patch** lets you remove crossed-out submissions in bulk, temporarily or permanently. It also includes the ScholarOne preview introduced in 1.2.29.
+**1.3.0** opens the right account from sign-in prompts on Windows, Android and Linux. On Mac, PaperDeck can retry temporary service and network errors in the background.
 
 | System | Download | Installation |
 | --- | --- | --- |
-| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
-| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
-| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
-| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/PaperDeck-1.2.29-r2-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
+| macOS 15+ | [Universal ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-mac.zip) | Unzip, drag PaperDeck into Applications and open it. Supports Apple silicon and Intel. |
+| Windows 10 / 11 | [x64 ZIP](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-windows-x64.zip) | Extract the entire folder and run `PaperDeck.exe`. Keep the other files alongside it. Requires .NET Framework 4.8 and WebView2. |
+| Android 8+ | [APK](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-android.apk) | Open the APK and follow the prompts. Requires Android System WebView. |
+| Linux (preview) | [DEB](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-linux-all.deb) · [tar.gz](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/PaperDeck-1.3.0-linux-all.tar.gz) | Tested on Debian 13 ARM64. See [dependencies and setup](clients/linux/README.md). |
 
-> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.2.29-r2/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
+> **Verify your download before installing.** Apple has not notarized the Mac beta. The Windows executables lack Authenticode signatures. Check the source and compare the file against [SHA256SUMS](https://github.com/elianafang/PaperDeck/releases/download/v1.3.0/SHA256SUMS). See the [installation walkthrough](https://paperdeck.pilab.work/en/#install) for platform-specific steps.
 
 **PaperDeck for iOS and the WeChat Mini Program are still in development.** Former web app users can [recover a local backup](https://paperdeck.pilab.work/app/) in their original browser profile.
 
@@ -76,6 +76,15 @@
 | ScholarOne (preview) | Select a journal and sign in on its official site. | View status, revisions, review rounds, reviewer counts and dates when available. |
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>What should I do if a refresh fails?</strong></summary>
+
+On Windows, Android and Linux, click the sign-in or verification prompt at the bottom. If another account is refreshing, the site opens when that read finishes. You can cancel the wait. Sign in or complete verification, return to the author list and choose **读取投稿** to import submissions. Closing the window keeps the reminder.
+
+On Mac, expand refresh details to see the error and next retry time. With hourly background refresh enabled, PaperDeck retries temporary service and network errors up to three times, waiting at least 1, 3 and 10 minutes respectively. These retries stop for sign-in, verification or rate limits.
+
+</details>
 
 <details>
 <summary><strong>How do I remove old submissions in bulk?</strong></summary>

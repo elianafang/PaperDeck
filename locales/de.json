@@ -13,7 +13,7 @@
     "linuxPreview": "Linux-Vorschau"
   },
   "faq": {
-    "whatsNew": "Was ist neu in Version 1.2.29?",
+    "whatsNew": "Was ist neu in Version 1.3.0?",
     "cleanup": "Wie entferne ich mehrere alte Einreichungen?",
     "scholarOne": "Wie verfolge ich Artikel über ScholarOne?",
     "multiAccount": "Kann ich mehrere Konten hinzufügen?",
@@ -39,12 +39,11 @@
   },
   "faqA": {
     "whatsNew": [
-      "Durchgestrichene Einträge lassen sich gemeinsam entfernen, auch ältere Fassungen vor einer erneuten Einreichung.",
-      "Vorübergehend entfernte Einträge können beim Synchronisieren oder Importieren zurückkehren. Nach Bestätigung überspringt dieses Gerät dauerhaft entfernte Einträge.",
-      "ScholarOne ist auf macOS, Windows, Android und Linux als Vorschau verfügbar.",
-      "Wählen Sie eine BMJ-Zeitschrift oder geben Sie eine andere ScholarOne-Adresse ein.",
-      "Status, Version, Begutachtungsrunde, Aktualisierungszeit und Gutachterzahlen erscheinen, soweit verfügbar.",
-      "Überarbeitungen zählen nur einmal. Gleiche Nummern verschiedener Zeitschriften bleiben getrennt."
+      "Unter Windows, Android und Linux öffnet ein Klick auf den Anmelde- oder Prüfhinweis die offizielle Seite des betreffenden Kontos.",
+      "Wird gerade ein anderes Konto aktualisiert, öffnet sich die Anmeldung direkt danach. Sie können das Warten abbrechen. Probleme beim Öffnen werden erläutert.",
+      "Unter Windows und Linux berücksichtigt der Link neben einer Einreichungsgruppe den Kontofilter.",
+      "Auf dem Mac zeigen die Details Dienst- und Netzwerkfehler, abgelaufene Anmeldungen, Zugriffslimits und den nächsten Versuch an.",
+      "Bei stündlicher Hintergrundaktualisierung wiederholt der Mac fehlgeschlagene Anfragen bei vorübergehenden Dienst- oder Netzwerkfehlern bis zu dreimal. Bei erforderlicher Anmeldung oder Bestätigung pausiert er."
     ],
     "cleanup": "Auf dem Mac über die Menüleiste oder den Papierkorb beim Verlauf, unter Windows, Android und Linux über Verlauf oder Einstellungen. Entfernen Sie das Häkchen bei Einträgen, die Sie behalten möchten. Die Aktion gilt nur auf diesem Gerät. Ihre Einreichungen werden nicht zurückgezogen.",
     "scholarOne": "Wählen Sie eine Zeitschrift oder geben Sie ihre Adresse auf mc.manuscriptcentral.com ein. Melden Sie sich an und importieren Sie unter Author → Submitted Manuscripts jede Seite einzeln. Aktualisierungen nutzen die Sitzung bis zum Ablauf. Ein Strich steht für fehlende Angaben.",
@@ -278,5 +277,12 @@
     "确认永久删除": "Endgültig bestätigen",
     "取消": "Abbrechen",
     "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Beispieldaten. Beim Aktualisieren erscheinen vorübergehend entfernte Einträge wieder. Dauerhaft entfernte erst nach dem Zurücksetzen der Demo."
+  },
+  "refreshDemo": {
+    "刷新详情": "Aktualisierungsdetails",
+    "模拟网络异常": "Netzwerkfehler simulieren",
+    "网络异常 · 1 分钟后自动重试（演示已加速）": "Netzwerkfehler · Neuer Versuch in 1 Minute (Demo beschleunigt)",
+    "重试成功": "Erneuter Versuch erfolgreich",
+    "关闭详情": "Details schließen"
   }
 }

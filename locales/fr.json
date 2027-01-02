@@ -13,7 +13,7 @@
     "linuxPreview": "Aperçu Linux"
   },
   "faq": {
-    "whatsNew": "Quoi de neuf dans la version 1.2.29 ?",
+    "whatsNew": "Quoi de neuf dans la version 1.3.0 ?",
     "cleanup": "Comment retirer plusieurs anciens envois ?",
     "scholarOne": "Comment suivre un article avec ScholarOne ?",
     "multiAccount": "Puis-je ajouter plusieurs comptes ?",
@@ -39,12 +39,11 @@
   },
   "faqA": {
     "whatsNew": [
-      "Retirez en une fois les entrées barrées, y compris les anciennes versions soumises ailleurs.",
-      "Les retraits temporaires peuvent être rétablis lors de la synchronisation ou de l’importation. Après confirmation, cet appareil ignore les retraits définitifs.",
-      "Le suivi ScholarOne est disponible en version d’essai sur macOS, Windows, Android et Linux.",
-      "Sélectionnez une revue BMJ ou saisissez l’adresse d’une autre revue ScholarOne.",
-      "Consultez le statut, les révisions, les cycles, les dates et les nombres d’évaluateurs communiqués par la revue.",
-      "Les révisions comptent pour un seul article. Deux revues peuvent utiliser le même numéro."
+      "Sur Windows, Android et Linux, sélectionnez le message de connexion ou de vérification pour ouvrir le site officiel du compte concerné.",
+      "Si un autre compte est en cours d’actualisation, la fenêtre s’ouvre juste après. Vous pouvez annuler l’attente. Les échecs d’ouverture sont expliqués.",
+      "Sur Windows et Linux, le lien du groupe de soumissions suit le compte sélectionné dans le filtre.",
+      "Sur Mac, les détails distinguent les problèmes de service, de réseau, de connexion et de limitation des requêtes. Ils indiquent aussi le prochain essai.",
+      "Quand l’actualisation horaire est activée sur Mac, PaperDeck réessaie jusqu’à trois fois en cas de panne temporaire du service ou du réseau. Les essais s’arrêtent si une connexion ou une vérification est requise."
     ],
     "cleanup": "Sur Mac, utilisez la barre des menus ou la corbeille de l’historique. Sur Windows, Android et Linux, ouvrez l’historique ou les réglages. Décochez les articles à conserver. Seul cet appareil est concerné. Vos soumissions aux revues et conférences restent intactes.",
     "scholarOne": "Choisissez une revue ou indiquez sa page sur mc.manuscriptcentral.com. Connectez-vous et importez chaque page depuis Author → Submitted Manuscripts. La session reste active jusqu’à son expiration. Un tiret indique une donnée indisponible.",
@@ -278,5 +277,12 @@
     "确认永久删除": "Confirmer le retrait définitif",
     "取消": "Annuler",
     "示例稿件。临时删除后刷新可恢复，永久删除后本次演示将跳过这些稿件。": "Exemples uniquement. Actualisez pour rétablir les retraits temporaires. Un retrait définitif dure jusqu’à la réinitialisation de la démo."
+  },
+  "refreshDemo": {
+    "刷新详情": "Détails de l’actualisation",
+    "模拟网络异常": "Simuler une panne réseau",
+    "网络异常 · 1 分钟后自动重试（演示已加速）": "Erreur réseau · Nouvel essai dans 1 minute (démo accélérée)",
+    "重试成功": "Nouvel essai réussi",
+    "关闭详情": "Fermer les détails"
   }
 }
